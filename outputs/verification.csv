@@ -1,10 +1,10 @@
 #!spec_sha256=dd0946a620a156dffde08429ed7ed648b34154c631d622d826c54827a54e8239
-#!code_commit=737e141
+#!code_commit=951662f
 #!code_dirty=True
 #!seed=20260819
 #!python=3.14.4
 #!networkx=3.6.1
-#!generated_utc=2026-08-19T09:10:52+00:00
+#!generated_utc=2026-08-19T17:59:29+00:00
 step,case,expected,dp,backtracking,brute_force,status,note
 27,path_4,1,1,,1,pass,only one vertex on the frontier at any step
 27,star_4,6,6,,6,pass,all leaves eligible immediately
