@@ -61,10 +61,19 @@ def load_graph(path: Path = SPEC_PATH, recompute_metrics: bool = True) -> nx.Gra
 
 
 def count_ecmp_ties(G: nx.Graph) -> list[tuple[str, str, int]]:
-    """Ordered pairs with more than one shortest path (Step 9)."""
+    """Ordered pairs with more than one shortest path (Step 9).
+
+    Unreachable pairs are skipped rather than raised on, so that a
+    disconnected graph is reported by the Step 7 connectivity check instead of
+    crashing this one. A diagnostic that throws a traceback tells you less than
+    one that reports which precondition failed.
+    """
     out = []
     for u, d in permutations(sorted(G.nodes()), 2):
-        n = len(list(nx.all_shortest_paths(G, u, d, weight="weight")))
+        try:
+            n = len(list(nx.all_shortest_paths(G, u, d, weight="weight")))
+        except (nx.NetworkXNoPath, nx.NodeNotFound):
+            continue
         if n > 1:
             out.append((u, d, n))
     return out

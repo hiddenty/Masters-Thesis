@@ -1,0 +1,15 @@
+#!spec_sha256=dd0946a620a156dffde08429ed7ed648b34154c631d622d826c54827a54e8239
+#!code_commit=323b511
+#!code_dirty=True
+#!seed=20260819
+#!python=3.14.4
+#!networkx=3.6.1
+#!generated_utc=2026-08-19T08:27:40+00:00
+step,check,expected,observed,status,guards
+6,node count,11,11,pass,spec file parsed and complete
+6,link count,14,14,pass,spec file parsed and complete
+7,connected,True,True,pass,flooding reaches every node; frontier never empties
+8,bridges,0,0,pass,every single-link failure survivable; TI-LFA has a post-convergence path; no-dead-end lemma (Step 22)
+9,equal-cost ties (of 110 ordered pairs),0,0,pass,"forwarding entry is a single next hop, so the loop indicator L(A,C) is deterministic"
+4,metric drift (stated vs derived),0,0,pass,"metrics derived from the stated rule, not hand-entered"
+17,cascade size n = N - |S|,9,9,pass,"ordering runs over the global cascade, not the per-destination affected set"
