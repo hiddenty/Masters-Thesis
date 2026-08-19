@@ -42,6 +42,43 @@ def sha256_file(path: Path) -> str:
     return h.hexdigest()
 
 
+def content_hash(path: Path) -> str:
+    """SHA-256 of an artefact's CONTENT, ignoring its provenance header.
+
+    Provenance carries a timestamp, which changes on every run. Hashing raw
+    bytes would therefore report every legitimate regeneration as tampering,
+    and a check that always fires is a check that gets ignored. What must be
+    reproducible is the data; the timestamp is metadata about when it was
+    produced.
+
+    JSON written by write_json  -> canonical hash of the `data` payload.
+    CSV written by write_csv    -> hash of the non-`#!` lines.
+    Anything else               -> hash of the raw bytes.
+    """
+    raw = path.read_bytes()
+
+    if path.suffix == ".json":
+        try:
+            body = json.loads(raw)
+            if isinstance(body, dict) and "_provenance" in body and "data" in body:
+                canon = json.dumps(body["data"], sort_keys=True,
+                                   separators=(",", ":")).encode()
+                return hashlib.sha256(canon).hexdigest()
+        except (json.JSONDecodeError, UnicodeDecodeError):
+            pass
+
+    if path.suffix == ".csv":
+        try:
+            lines = [ln for ln in raw.decode().splitlines()
+                     if not ln.startswith(_STAMP_PREFIX)]
+            if len(lines) < len(raw.decode().splitlines()):
+                return hashlib.sha256("\n".join(lines).encode()).hexdigest()
+        except UnicodeDecodeError:
+            pass
+
+    return hashlib.sha256(raw).hexdigest()
+
+
 def _git(*args: str) -> str:
     try:
         return subprocess.run(["git", *args], cwd=ROOT, capture_output=True,
@@ -125,7 +162,7 @@ def update_manifest(directory: Path | None = None) -> list[dict]:
         if p.is_file() and p.name != "README.md":
             rows.append({
                 "path": str(p.relative_to(ROOT)),
-                "sha256": sha256_file(p),
+                "sha256": content_hash(p),
                 "bytes": p.stat().st_size,
             })
     if not rows:
@@ -157,7 +194,7 @@ def verify_manifest() -> tuple[bool, list[str]]:
         p = ROOT / path
         if not p.exists():
             problems.append(f"missing: {path} — regenerate")
-        elif sha256_file(p) != row["sha256"]:
+        elif content_hash(p) != row["sha256"]:
             problems.append(f"differs from manifest: {path}")
 
     present = {str(p.relative_to(ROOT)) for p in DERIVED.rglob("*")

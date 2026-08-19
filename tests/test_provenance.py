@@ -121,3 +121,46 @@ def test_manifest_detects_a_changed_spec(tmp_path, monkeypatch):
     ok, problems = P.verify_manifest()
     assert not ok
     assert any("spec changed" in p for p in problems)
+
+
+# --- content hashing: regeneration must not look like tampering ------------
+
+def test_content_hash_ignores_the_timestamp(tmp_path, monkeypatch):
+    """Two writes of identical data differ in bytes but not in content."""
+    a, b = tmp_path / "a.json", tmp_path / "b.json"
+    payload = {"orderings": [["A", "B"], ["B", "A"]]}
+    P.write_json(a, payload)
+    import time; time.sleep(1.1)
+    P.write_json(b, payload)
+
+    assert a.read_bytes() != b.read_bytes(), "timestamps should differ"
+    assert P.content_hash(a) == P.content_hash(b)
+    assert P.sha256_file(a) != P.sha256_file(b)
+
+
+def test_content_hash_still_detects_changed_data(tmp_path):
+    a, b = tmp_path / "a.json", tmp_path / "b.json"
+    P.write_json(a, {"orderings": [["A", "B"]]})
+    P.write_json(b, {"orderings": [["B", "A"]]})
+    assert P.content_hash(a) != P.content_hash(b)
+
+
+def test_content_hash_ignores_csv_provenance_lines(tmp_path):
+    a, b = tmp_path / "a.csv", tmp_path / "b.csv"
+    rows = [{"k": 2, "n": 14}]
+    P.write_csv(a, rows)
+    import time; time.sleep(1.1)
+    P.write_csv(b, rows)
+    assert P.content_hash(a) == P.content_hash(b)
+
+
+def test_regeneration_verifies_clean(tmp_path, monkeypatch):
+    """The end-to-end case: write, manifest, rewrite, verify."""
+    derived = _manifest_over(tmp_path, monkeypatch, {})
+    P.write_json(derived / "o.json", {"count": 1696})
+    P.update_manifest()
+
+    import time; time.sleep(1.1)
+    P.write_json(derived / "o.json", {"count": 1696})     # same data, later
+    ok, problems = P.verify_manifest()
+    assert ok, problems
