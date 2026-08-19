@@ -1,0 +1,14 @@
+# Environment — rebuilt from requirements.lock, never committed
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# OS noise
+.DS_Store
+*~
+
+# Deliberately NOT ignored, these are the provenance trail:
+#   requirements.txt, requirements.lock, env_provenance.json
+#   spec/topology.yaml   (Step 4)
+#   outputs/*.csv        (Phase 3-7 artefacts)

@@ -1,0 +1,13 @@
+# Objective 1 — direct dependencies
+# Resolved 19 August 2026 on Python 3.14.4. Exact pins, no ranges.
+# Reproduce with: pip install -r requirements.lock
+
+networkx==3.6.1      # graph handling, enumeration, shortest paths
+numpy==2.5.2         # array arithmetic
+pandas==3.0.5        # CSV artefacts (measure, frontier, verification tables)
+pytest==9.1.1        # Phase 4 verification suite
+PyYAML==6.0.3        # frozen topology spec file (Step 4), if YAML rather than JSON
+matplotlib==3.11.1   # non-uniformity figure (Step 37)
+
+# Python 3.11 or later. Pinned and verified against 3.14.4.
+# fractions.Fraction (Step 35, exact measure arithmetic) is stdlib — no pin needed.
