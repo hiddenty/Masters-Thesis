@@ -8,6 +8,7 @@ byte-identical output. A fixed RNG seed alone does not pass that test.
 Run:  pytest tests/ -v
 """
 
+import os
 import subprocess
 import sys
 import textwrap
@@ -67,13 +68,14 @@ def test_survives_hash_randomisation():
         print(",".join(config.draw_uniform(rng, NODES) for _ in range(40)))
     """)
 
+    src_dir = os.path.dirname(os.path.abspath(config.__file__))
+
     results = []
     for hashseed in ("0", "1", "42", "random"):
+        env = {**os.environ, "PYTHONHASHSEED": hashseed, "PYTHONPATH": src_dir}
         out = subprocess.run(
             [sys.executable, "-c", script],
-            capture_output=True, text=True, check=True,
-            env={"PYTHONHASHSEED": hashseed, "PATH": "/usr/bin:/bin",
-                 "PYTHONPATH": "."},
+            capture_output=True, text=True, check=True, env=env,
         )
         results.append(out.stdout.strip())
 
@@ -96,10 +98,10 @@ def test_naive_approach_would_fail():
     """)
     results = []
     for hashseed in ("0", "1", "42"):
+        env = {**os.environ, "PYTHONHASHSEED": hashseed}
         out = subprocess.run(
             [sys.executable, "-c", script],
-            capture_output=True, text=True, check=True,
-            env={"PYTHONHASHSEED": hashseed, "PATH": "/usr/bin:/bin"},
+            capture_output=True, text=True, check=True, env=env,
         )
         results.append(out.stdout.strip())
 
