@@ -1,0 +1,140 @@
+# Frozen topology specification — Abilene reference network
+#
+# SINGLE SOURCE OF TRUTH. Read by the analytical code (Objective 1-2) and by
+# the Containerlab build (Objective 3). Nothing else defines the topology.
+# Changing this file invalidates every computed artefact; regenerate all of
+# them and record the new hash.
+#
+# Verified: this adjacency reproduces 148,808 flooding-consistent orderings
+# and 36,159 poset-model orderings across the fourteen single-link failures,
+# matching the figures already reported.
+
+meta:
+  name: abilene
+  version: 1
+  frozen: 2026-08-19
+  nodes: 11
+  links: 14
+
+# ---------------------------------------------------------------------------
+# Metric derivation rule
+# ---------------------------------------------------------------------------
+# metric = max(1, round(great_circle_km / 10))
+#
+# Great-circle distance on a spherical earth, R = 6371.0 km, from the
+# coordinates below. Chosen over coarser divisors on evidence: km/100 and
+# km/50 each produce four equal-cost path ties, which would fail the Step 9
+# precondition. km/10 produces none across all 110 ordered node pairs.
+#
+# Metrics are DERIVED, not entered by hand. Regenerate with
+# src/build_metrics.py rather than editing the numbers below.
+#
+# The node-pair numbers printed on commonly circulated Abilene figures are NOT
+# IS-IS metrics — they are asymmetric and include self-loop values. They are
+# deliberately not used here.
+# ---------------------------------------------------------------------------
+
+metric_rule:
+  method: haversine_km_div_10
+  earth_radius_km: 6371.0
+  divisor: 10
+  minimum: 1
+
+coordinates:          # decimal degrees, city centres
+  ATLA: [ 33.7490,  -84.3880]   # Atlanta
+  CHIN: [ 41.8781,  -87.6298]   # Chicago
+  DNVR: [ 39.7392, -104.9903]   # Denver
+  HSTN: [ 29.7604,  -95.3698]   # Houston
+  IPLS: [ 39.7684,  -86.1581]   # Indianapolis
+  KSCY: [ 39.0997,  -94.5786]   # Kansas City
+  LOSA: [ 34.0522, -118.2437]   # Los Angeles
+  NYCM: [ 40.7128,  -74.0060]   # New York
+  SNVA: [ 37.3688, -122.0363]   # Sunnyvale
+  STTL: [ 47.6062, -122.3321]   # Seattle
+  WASH: [ 38.9072,  -77.0369]   # Washington DC
+
+links:                # metric values are derived; km shown for provenance
+  - {a: STTL, b: SNVA, metric: 114, km: 1139}
+  - {a: STTL, b: DNVR, metric: 164, km: 1641}
+  - {a: SNVA, b: LOSA, metric:  50, km:  503}
+  - {a: SNVA, b: DNVR, metric: 150, km: 1503}
+  - {a: LOSA, b: HSTN, metric: 221, km: 2206}
+  - {a: DNVR, b: KSCY, metric:  90, km:  897}
+  - {a: KSCY, b: HSTN, metric: 104, km: 1041}
+  - {a: KSCY, b: IPLS, metric:  73, km:  727}
+  - {a: HSTN, b: ATLA, metric: 113, km: 1128}
+  - {a: IPLS, b: CHIN, metric:  27, km:  265}
+  - {a: IPLS, b: ATLA, metric:  69, km:  688}
+  - {a: CHIN, b: NYCM, metric: 114, km: 1144}
+  - {a: ATLA, b: WASH, metric:  87, km:  873}
+  - {a: NYCM, b: WASH, metric:  33, km:  328}
+
+# ---------------------------------------------------------------------------
+# Convergence level indexing (Step 25)
+# ---------------------------------------------------------------------------
+# Levels are indexed by |A|, the cardinality of the installed set INCLUDING
+# the two seeds. k runs from 2 to 11. Earlier drafts indexed from 0 by the
+# number of updated non-seed routers; the two differ by a constant offset
+# of 2. This is the convention of record. Every table and figure uses it.
+# ---------------------------------------------------------------------------
+
+levels:
+  index_by: cardinality_including_seeds
+  k_min: 2
+  k_max: 11
+
+# ---------------------------------------------------------------------------
+# Cascade size (Step 17)
+# ---------------------------------------------------------------------------
+# n = N - |S| = 9 for every failure location. The ordering is over all
+# non-seed vertices, not over the per-destination affected set R(d). A router
+# whose own FIB entry is unchanged still floods the LSP onward and therefore
+# still gates its neighbours' eligibility (ISO/IEC 10589).
+# ---------------------------------------------------------------------------
+
+cascade:
+  n: 9
+  seed_set: link_endpoints        # S = {s, t} for failed link (s, t)
+
+# ---------------------------------------------------------------------------
+# Tenant service chains (Objective 4)
+# ---------------------------------------------------------------------------
+# DPI at SNVA is the ONLY shared function. Firewall, NAT and load balancer are
+# instantiated per tenant on distinct nodes. In steady state the two tenants
+# are bound to distinct receiving interfaces at SNVA — one SR proxy segment
+# per interface, as the SRv6 service programming draft requires.
+# ---------------------------------------------------------------------------
+
+tenants:
+  A:
+    chain: [{fn: FW, node: LOSA}, {fn: DPI, node: SNVA},
+            {fn: NAT, node: KSCY}, {fn: LB, node: CHIN}]
+    shared_node_iface: eth-tenant-a
+  B:
+    chain: [{fn: FW, node: STTL}, {fn: DPI, node: SNVA},
+            {fn: NAT, node: IPLS}, {fn: LB, node: WASH}]
+    shared_node_iface: eth-tenant-b
+
+shared_function:
+  node: SNVA
+  function: DPI
+  proxy_behaviour: End.AD
+  # Placement justification: SNVA ranks highest on transit exposure at 43
+  # on-loop appearances. DENOMINATOR OPEN — supply total enumerated
+  # (destination, failed-link) pairs and state the counting unit.
+  transit_on_loop_appearances: 43
+  transit_denominator: null       # OPEN
+
+# ---------------------------------------------------------------------------
+# Expected values, for regression testing (tests/test_spec.py)
+# ---------------------------------------------------------------------------
+
+expected:
+  connected: true
+  bridges: 0
+  ecmp_ties: 0
+  flooding_consistent_orderings_total: 148808
+  poset_model_orderings_total: 36159
+  aggregate_ratio: 4.12
+  max_ratio: 36.09               # NYCM-WASH
+  min_ratio: 1.73                # KSCY-IPLS
