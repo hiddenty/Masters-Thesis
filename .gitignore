@@ -1,14 +1,21 @@
-# Environment — rebuilt from requirements.lock, never committed
+# Environment — rebuilt from requirements.lock
 .venv/
 __pycache__/
 *.pyc
 .pytest_cache/
 
+# Regenerable enumeration dumps: full ordering sets, 14 failure locations.
+# Deterministic given spec hash + code, so the code reproduces them exactly
+# and storing them buys nothing. Integrity guarded by outputs/manifest.csv,
+# which IS committed.
+derived/
+
 # OS noise
 .DS_Store
 *~
 
-# Deliberately NOT ignored, these are the provenance trail:
+# Committed deliberately — the provenance trail:
 #   requirements.txt, requirements.lock, env_provenance.json
-#   spec/topology.yaml   (Step 4)
-#   outputs/*.csv        (Phase 3-7 artefacts)
+#   spec/topology.yaml     (Step 4)
+#   outputs/*.csv          counts, Omega_k, P(A), frontier sizes, comparisons
+#   outputs/manifest.csv   SHA-256 of every file under derived/ (Step 5)
