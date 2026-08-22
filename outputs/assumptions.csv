@@ -1,10 +1,10 @@
 #!spec_sha256=dd0946a620a156dffde08429ed7ed648b34154c631d622d826c54827a54e8239
-#!code_commit=968d4b8
+#!code_commit=0a34d7e
 #!code_dirty=True
 #!seed=20260819
 #!python=3.14.4
 #!networkx=3.6.1
-#!generated_utc=2026-08-19T18:15:28+00:00
+#!generated_utc=2026-08-22T06:27:50+00:00
 id,statement,holds_when,status,tested_in,source
 A0,Install order equals LSP reception order.,per-node install jitter is small relative to inter-hop flooding delay,"stated, testable",Objective 3: ordering row of the validation table; CV of install gaps,ISO/IEC 10589; Francois et al. (2005)
 A1,Conditional-mean homogeneity of G_k across orderings within a level.,"Cov(L_k, G_k) = 0 within each level","stated, residual carried",Step 43 computes Var(L | k); Objective 3 measures the covariance residual,Kemeny and Snell (1960)

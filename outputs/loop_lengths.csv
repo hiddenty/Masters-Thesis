@@ -1,0 +1,9 @@
+#!spec_sha256=dd0946a620a156dffde08429ed7ed648b34154c631d622d826c54827a54e8239
+#!code_commit=0a34d7e
+#!code_dirty=True
+#!seed=20260819
+#!python=3.14.4
+#!networkx=3.6.1
+#!generated_utc=2026-08-22T06:26:12+00:00
+cycle_length,occurrences
+2,2600
