@@ -1,0 +1,42 @@
+#!spec_sha256=dd0946a620a156dffde08429ed7ed648b34154c631d622d826c54827a54e8239
+#!code_commit=1311717
+#!code_dirty=True
+#!seed=20260819
+#!python=3.12.3
+#!networkx=3.6.1
+#!generated_utc=2026-08-19T09:04:51+00:00
+step,case,expected,dp,backtracking,brute_force,status,note
+27,path_4,1,1,,1,pass,only one vertex on the frontier at any step
+27,star_4,6,6,,6,pass,all leaves eligible immediately
+27,complete_4,6,6,,6,pass,every remaining vertex always eligible
+27,cycle_4,4,4,,4,pass,binary choice of end until one side exhausts
+27,path_5,1,1,,1,pass,only one vertex on the frontier at any step
+27,star_5,24,24,,24,pass,all leaves eligible immediately
+27,complete_5,24,24,,24,pass,every remaining vertex always eligible
+27,cycle_5,8,8,,8,pass,binary choice of end until one side exhausts
+27,path_6,1,1,,1,pass,only one vertex on the frontier at any step
+27,star_6,120,120,,120,pass,all leaves eligible immediately
+27,complete_6,120,120,,120,pass,every remaining vertex always eligible
+27,cycle_6,16,16,,16,pass,binary choice of end until one side exhausts
+27,path_7,1,1,,1,pass,only one vertex on the frontier at any step
+27,star_7,720,720,,720,pass,all leaves eligible immediately
+27,complete_7,720,720,,720,pass,every remaining vertex always eligible
+27,cycle_7,32,32,,32,pass,binary choice of end until one side exhausts
+27,path_8,1,1,,1,pass,only one vertex on the frontier at any step
+27,star_8,5040,5040,,5040,pass,all leaves eligible immediately
+27,complete_8,5040,5040,,5040,pass,every remaining vertex always eligible
+27,cycle_8,64,64,,64,pass,binary choice of end until one side exhausts
+26,ATLA-HSTN,,20160,20160,20160,pass,"all 362,880 permutations filtered by definition"
+26,ATLA-IPLS,,15456,15456,15456,pass,"all 362,880 permutations filtered by definition"
+26,ATLA-WASH,,8384,8384,8384,pass,"all 362,880 permutations filtered by definition"
+26,CHIN-IPLS,,10016,10016,10016,pass,"all 362,880 permutations filtered by definition"
+26,CHIN-NYCM,,1984,1984,1984,pass,"all 362,880 permutations filtered by definition"
+26,DNVR-KSCY,,19656,19656,19656,pass,"all 362,880 permutations filtered by definition"
+26,DNVR-SNVA,,4536,4536,4536,pass,"all 362,880 permutations filtered by definition"
+26,DNVR-STTL,,2688,2688,2688,pass,"all 362,880 permutations filtered by definition"
+26,HSTN-KSCY,,20160,20160,20160,pass,"all 362,880 permutations filtered by definition"
+26,HSTN-LOSA,,12320,12320,12320,pass,"all 362,880 permutations filtered by definition"
+26,IPLS-KSCY,,26208,26208,26208,pass,"all 362,880 permutations filtered by definition"
+26,LOSA-SNVA,,4536,4536,4536,pass,"all 362,880 permutations filtered by definition"
+26,NYCM-WASH,,1696,1696,1696,pass,"all 362,880 permutations filtered by definition"
+26,SNVA-STTL,,1008,1008,1008,pass,"all 362,880 permutations filtered by definition"

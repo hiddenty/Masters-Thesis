@@ -114,34 +114,27 @@ def check_all() -> None:
            max_depth <= 1, f"max {max_depth}")
 
     # I10 ------------------------------------------------------------------
-    ok, detail = _xfail_intact()
-    record("I10 Step 43 xfail intact", "Step 49, closes it", ok, detail)
+    ok, detail = _step43_closed()
+    record("I10 Step 43 implemented", "Step 49, closed by Objective 2",
+           ok, detail)
 
 
-def _xfail_intact() -> tuple[bool, str]:
-    """The deferral must be the expected one.
-
-    A suite reporting '1 xfailed' is satisfied by any xfail. If the Step 43
-    marker were removed and a different test marked instead, the count would
-    be unchanged and the deferral silently lost.
+def _step43_closed() -> tuple[bool, str]:
+    """Objective 1 deferred Step 43 pending the loop map; Objective 2 supplied
+    it. The invariant now checks the function works rather than that its
+    deferral is intact.
     """
-    import pathlib
-    sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tests"))
+    from fractions import Fraction as Fr
+    G = T.load_graph()
+    s, t = T.failure_locations(G)[0]
+    Gf, S = T.post_failure(G, s, t), frozenset({s, t})
     try:
-        import test_levels
-        fn = test_levels.test_within_level_loop_variance
-    except (ImportError, AttributeError) as exc:
-        return False, f"marker not found: {exc}"
-
-    for m in getattr(fn, "pytestmark", []):
-        if m.name == "xfail":
-            strict = m.kwargs.get("strict") is True
-            raises = m.kwargs.get("raises") is NotImplementedError
-            reason = "43" in str(m.kwargs.get("reason", ""))
-            if strict and raises and reason:
-                return True, "strict, NotImplementedError"
-            return False, f"strict={strict} raises={raises} reason={reason}"
-    return False, "no xfail mark"
+        v = L.within_level_loop_variance(Gf, S, lambda A: Fr(1) if "KSCY" in A else Fr(0))
+    except NotImplementedError:
+        return False, "still raising NotImplementedError"
+    if not v or any(x < 0 for x in v.values()):
+        return False, "negative or empty variance"
+    return True, f"{len(v)} levels, non-negative"
 
 
 def main() -> int:

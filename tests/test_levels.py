@@ -101,11 +101,33 @@ def test_everything_is_exact_rational(G):
 
 # --- Step 43 ---------------------------------------------------------------
 
-@pytest.mark.xfail(reason="Step 43 blocked on the Objective 2 loop map",
-                   raises=NotImplementedError, strict=True)
 def test_within_level_loop_variance(G):
+    """Deferred through Objective 1, closed by Objective 2 Phase 3.
+
+    The loop map is now available and is passed as the reward argument, the
+    same one decompose() takes.
+    """
     Gf, S = _case(G, "NYCM", "WASH")
-    L.within_level_loop_variance(Gf, S)
+    var = L.within_level_loop_variance(
+        Gf, S, lambda A: Fraction(1) if "KSCY" in A else Fraction(0))
+    assert var and all(v >= 0 for v in var.values())
+
+
+def test_variance_is_zero_for_a_constant_reward(G):
+    """A reward that does not vary cannot vary within a level."""
+    Gf, S = _case(G, "NYCM", "WASH")
+    var = L.within_level_loop_variance(Gf, S, lambda A: Fraction(1))
+    assert all(v == 0 for v in var.values())
+
+
+def test_variance_matches_the_indicator_identity(G):
+    """For a zero-one reward, Var = pi (1 - pi)."""
+    Gf, S = _case(G, "IPLS", "KSCY")
+    reward = lambda A: Fraction(1) if "ATLA" in A else Fraction(0)
+    var = L.within_level_loop_variance(Gf, S, reward)
+    dec = L.decompose(Gf, S, reward)
+    for k in var:
+        assert var[k] == dec[k]["pi_k"] * (1 - dec[k]["pi_k"])
 
 
 # --- Step 44 ---------------------------------------------------------------

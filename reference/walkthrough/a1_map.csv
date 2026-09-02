@@ -1,0 +1,260 @@
+#!spec_sha256=dd0946a620a156dffde08429ed7ed648b34154c631d622d826c54827a54e8239
+#!code_commit=1311717
+#!code_dirty=True
+#!seed=20260819
+#!python=3.12.3
+#!networkx=3.6.1
+#!generated_utc=2026-08-22T07:13:44+00:00
+failure,tenant,level_k,var_L,var_L_float,cov_k,cov_k_float,status
+ATLA-HSTN,A,2,0,0.0,0,0.0,exact: L constant in level
+ATLA-HSTN,A,3,0,0.0,0,0.0,exact: L constant in level
+ATLA-HSTN,A,4,0,0.0,0,0.0,exact: L constant in level
+ATLA-HSTN,A,5,0,0.0,0,0.0,exact: L constant in level
+ATLA-HSTN,A,6,0,0.0,0,0.0,exact: L constant in level
+ATLA-HSTN,A,7,0,0.0,0,0.0,exact: L constant in level
+ATLA-HSTN,A,8,0,0.0,0,0.0,exact: L constant in level
+ATLA-HSTN,A,9,0,0.0,0,0.0,exact: L constant in level
+ATLA-HSTN,A,10,0,0.0,0,0.0,exact: L constant in level
+ATLA-HSTN,B,2,0,0.0,0,0.0,exact: L constant in level
+ATLA-HSTN,B,3,0,0.0,0,0.0,exact: L constant in level
+ATLA-HSTN,B,4,0,0.0,0,0.0,exact: L constant in level
+ATLA-HSTN,B,5,0,0.0,0,0.0,exact: L constant in level
+ATLA-HSTN,B,6,0,0.0,0,0.0,exact: L constant in level
+ATLA-HSTN,B,7,0,0.0,0,0.0,exact: L constant in level
+ATLA-HSTN,B,8,0,0.0,0,0.0,exact: L constant in level
+ATLA-HSTN,B,9,0,0.0,0,0.0,exact: L constant in level
+ATLA-HSTN,B,10,0,0.0,0,0.0,exact: L constant in level
+ATLA-IPLS,A,2,0,0.0,0,0.0,exact: L constant in level
+ATLA-IPLS,A,3,0,0.0,0,0.0,exact: L constant in level
+ATLA-IPLS,A,4,0,0.0,0,0.0,exact: L constant in level
+ATLA-IPLS,A,5,0,0.0,0,0.0,exact: L constant in level
+ATLA-IPLS,A,6,0,0.0,0,0.0,exact: L constant in level
+ATLA-IPLS,A,7,0,0.0,0,0.0,exact: L constant in level
+ATLA-IPLS,A,8,0,0.0,0,0.0,exact: L constant in level
+ATLA-IPLS,A,9,0,0.0,0,0.0,exact: L constant in level
+ATLA-IPLS,A,10,0,0.0,0,0.0,exact: L constant in level
+ATLA-IPLS,B,2,0,0.0,0,0.0,exact: L constant in level
+ATLA-IPLS,B,3,0,0.0,0,0.0,exact: L constant in level
+ATLA-IPLS,B,4,0,0.0,0,0.0,exact: L constant in level
+ATLA-IPLS,B,5,0,0.0,0,0.0,exact: L constant in level
+ATLA-IPLS,B,6,0,0.0,0,0.0,exact: L constant in level
+ATLA-IPLS,B,7,0,0.0,0,0.0,exact: L constant in level
+ATLA-IPLS,B,8,0,0.0,0,0.0,exact: L constant in level
+ATLA-IPLS,B,9,0,0.0,0,0.0,exact: L constant in level
+ATLA-IPLS,B,10,0,0.0,0,0.0,exact: L constant in level
+ATLA-WASH,A,2,0,0.0,0,0.0,exact: L constant in level
+ATLA-WASH,A,3,0,0.0,0,0.0,exact: L constant in level
+ATLA-WASH,A,4,0,0.0,0,0.0,exact: L constant in level
+ATLA-WASH,A,5,0,0.0,0,0.0,exact: L constant in level
+ATLA-WASH,A,6,0,0.0,0,0.0,exact: L constant in level
+ATLA-WASH,A,7,0,0.0,0,0.0,exact: L constant in level
+ATLA-WASH,A,8,0,0.0,0,0.0,exact: L constant in level
+ATLA-WASH,A,9,0,0.0,0,0.0,exact: L constant in level
+ATLA-WASH,A,10,0,0.0,0,0.0,exact: L constant in level
+ATLA-WASH,B,2,0,0.0,0,0.0,exact: L constant in level
+ATLA-WASH,B,3,2/9,0.2222222222222222,1/108,0.009259259259259259,A1-dependent
+ATLA-WASH,B,4,323/1296,0.2492283950617284,29/7776,0.003729423868312757,A1-dependent
+ATLA-WASH,B,5,4559/20736,0.21985918209876543,-63689/3732480,-0.017063453789437584,A1-dependent
+ATLA-WASH,B,6,376271/2073600,0.18145785108024692,-13737191/746496000,-0.01840222988468793,A1-dependent
+ATLA-WASH,B,7,118189751/829440000,0.14249343050733024,-263999869/17915904000,-0.014735503661997742,A1-dependent
+ATLA-WASH,B,8,807193151/7464960000,0.1081309412240655,-372520459/80621568000,-0.004620605481153629,A1-dependent
+ATLA-WASH,B,9,78105071/1049760000,0.07440278825636336,0,0.0,exact: residual zero despite variance
+ATLA-WASH,B,10,163090271/4199040000,0.038839894594955036,0,0.0,exact: residual zero despite variance
+CHIN-IPLS,A,2,0,0.0,0,0.0,exact: L constant in level
+CHIN-IPLS,A,3,2/9,0.2222222222222222,1/108,0.009259259259259259,A1-dependent
+CHIN-IPLS,A,4,323/1296,0.2492283950617284,119/77760,0.0015303497942386831,A1-dependent
+CHIN-IPLS,A,5,28679/129600,0.22128858024691359,-28211/1458000,-0.019349108367626888,A1-dependent
+CHIN-IPLS,A,6,4264271/23040000,0.18508120659722221,-265686293/12441600000,-0.021354672469778808,A1-dependent
+CHIN-IPLS,A,7,152632111/1024000000,0.1490547958984375,-50261711/3686400000,-0.013634361707899306,A1-dependent
+CHIN-IPLS,A,8,85147986191/746496000000,0.11406355317510074,-5875580891/1343692800000,-0.004372711449372952,A1-dependent
+CHIN-IPLS,A,9,33045296399/419904000000,0.07869726508678174,0,0.0,exact: residual zero despite variance
+CHIN-IPLS,A,10,69204344399/1679616000000,0.04120247985194235,0,0.0,exact: residual zero despite variance
+CHIN-IPLS,B,2,0,0.0,0,0.0,exact: L constant in level
+CHIN-IPLS,B,3,0,0.0,0,0.0,exact: L constant in level
+CHIN-IPLS,B,4,0,0.0,0,0.0,exact: L constant in level
+CHIN-IPLS,B,5,0,0.0,0,0.0,exact: L constant in level
+CHIN-IPLS,B,6,0,0.0,0,0.0,exact: L constant in level
+CHIN-IPLS,B,7,0,0.0,0,0.0,exact: L constant in level
+CHIN-IPLS,B,8,0,0.0,0,0.0,exact: L constant in level
+CHIN-IPLS,B,9,0,0.0,0,0.0,exact: L constant in level
+CHIN-IPLS,B,10,0,0.0,0,0.0,exact: L constant in level
+CHIN-NYCM,A,2,0,0.0,0,0.0,exact: L constant in level
+CHIN-NYCM,A,3,0,0.0,0,0.0,exact: L constant in level
+CHIN-NYCM,A,4,0,0.0,0,0.0,exact: L constant in level
+CHIN-NYCM,A,5,0,0.0,0,0.0,exact: L constant in level
+CHIN-NYCM,A,6,0,0.0,0,0.0,exact: L constant in level
+CHIN-NYCM,A,7,0,0.0,0,0.0,exact: L constant in level
+CHIN-NYCM,A,8,0,0.0,0,0.0,exact: L constant in level
+CHIN-NYCM,A,9,0,0.0,0,0.0,exact: L constant in level
+CHIN-NYCM,A,10,0,0.0,0,0.0,exact: L constant in level
+CHIN-NYCM,B,2,0,0.0,0,0.0,exact: L constant in level
+CHIN-NYCM,B,3,0,0.0,0,0.0,exact: L constant in level
+CHIN-NYCM,B,4,0,0.0,0,0.0,exact: L constant in level
+CHIN-NYCM,B,5,0,0.0,0,0.0,exact: L constant in level
+CHIN-NYCM,B,6,0,0.0,0,0.0,exact: L constant in level
+CHIN-NYCM,B,7,0,0.0,0,0.0,exact: L constant in level
+CHIN-NYCM,B,8,0,0.0,0,0.0,exact: L constant in level
+CHIN-NYCM,B,9,0,0.0,0,0.0,exact: L constant in level
+CHIN-NYCM,B,10,0,0.0,0,0.0,exact: L constant in level
+DNVR-KSCY,A,2,0,0.0,0,0.0,exact: L constant in level
+DNVR-KSCY,A,3,0,0.0,0,0.0,exact: L constant in level
+DNVR-KSCY,A,4,15/256,0.05859375,-1211/230400,-0.005256076388888889,A1-dependent
+DNVR-KSCY,A,5,29834519/207360000,0.14387788869598767,-111435539/6220800000,-0.017913377539866254,A1-dependent
+DNVR-KSCY,A,6,39650477399/186624000000,0.21246183448538236,-129911315377/5598720000000,-0.023203752889410435,A1-dependent
+DNVR-KSCY,A,7,41485167624791/167961600000000,0.24699197688513921,-6197409046321/201553920000000,-0.03074814444849795,A1-dependent
+DNVR-KSCY,A,8,1478319931492799/6046617600000000,0.2444870883670234,-48011249662507/1813985280000000,-0.02646727632900472,A1-dependent
+DNVR-KSCY,A,9,2892754130323919/13604889600000000,0.2126260642588323,0,0.0,exact: residual zero despite variance
+DNVR-KSCY,A,10,7522960947668159/54419558400000000,0.13824002194894985,0,0.0,exact: residual zero despite variance
+DNVR-KSCY,B,2,0,0.0,0,0.0,exact: L constant in level
+DNVR-KSCY,B,3,0,0.0,0,0.0,exact: L constant in level
+DNVR-KSCY,B,4,15/256,0.05859375,-1211/230400,-0.005256076388888889,A1-dependent
+DNVR-KSCY,B,5,29834519/207360000,0.14387788869598767,-111435539/6220800000,-0.017913377539866254,A1-dependent
+DNVR-KSCY,B,6,39650477399/186624000000,0.21246183448538236,-129911315377/5598720000000,-0.023203752889410435,A1-dependent
+DNVR-KSCY,B,7,41485167624791/167961600000000,0.24699197688513921,-6197409046321/201553920000000,-0.03074814444849795,A1-dependent
+DNVR-KSCY,B,8,1478319931492799/6046617600000000,0.2444870883670234,-48011249662507/1813985280000000,-0.02646727632900472,A1-dependent
+DNVR-KSCY,B,9,2892754130323919/13604889600000000,0.2126260642588323,0,0.0,exact: residual zero despite variance
+DNVR-KSCY,B,10,7522960947668159/54419558400000000,0.13824002194894985,0,0.0,exact: residual zero despite variance
+DNVR-SNVA,A,2,0,0.0,0,0.0,exact: L constant in level
+DNVR-SNVA,A,3,0,0.0,0,0.0,exact: L constant in level
+DNVR-SNVA,A,4,0,0.0,0,0.0,exact: L constant in level
+DNVR-SNVA,A,5,0,0.0,0,0.0,exact: L constant in level
+DNVR-SNVA,A,6,0,0.0,0,0.0,exact: L constant in level
+DNVR-SNVA,A,7,0,0.0,0,0.0,exact: L constant in level
+DNVR-SNVA,A,8,0,0.0,0,0.0,exact: L constant in level
+DNVR-SNVA,A,9,0,0.0,0,0.0,exact: L constant in level
+DNVR-SNVA,A,10,0,0.0,0,0.0,exact: L constant in level
+DNVR-SNVA,B,2,0,0.0,0,0.0,exact: L constant in level
+DNVR-SNVA,B,3,0,0.0,0,0.0,exact: L constant in level
+DNVR-SNVA,B,4,0,0.0,0,0.0,exact: L constant in level
+DNVR-SNVA,B,5,0,0.0,0,0.0,exact: L constant in level
+DNVR-SNVA,B,6,0,0.0,0,0.0,exact: L constant in level
+DNVR-SNVA,B,7,0,0.0,0,0.0,exact: L constant in level
+DNVR-SNVA,B,8,0,0.0,0,0.0,exact: L constant in level
+DNVR-SNVA,B,9,0,0.0,0,0.0,exact: L constant in level
+DNVR-SNVA,B,10,0,0.0,0,0.0,exact: L constant in level
+DNVR-STTL,A,2,0,0.0,0,0.0,exact: L constant in level
+DNVR-STTL,A,3,0,0.0,0,0.0,exact: L constant in level
+DNVR-STTL,A,4,0,0.0,0,0.0,exact: L constant in level
+DNVR-STTL,A,5,0,0.0,0,0.0,exact: L constant in level
+DNVR-STTL,A,6,0,0.0,0,0.0,exact: L constant in level
+DNVR-STTL,A,7,0,0.0,0,0.0,exact: L constant in level
+DNVR-STTL,A,8,0,0.0,0,0.0,exact: L constant in level
+DNVR-STTL,A,9,0,0.0,0,0.0,exact: L constant in level
+DNVR-STTL,A,10,0,0.0,0,0.0,exact: L constant in level
+DNVR-STTL,B,2,0,0.0,0,0.0,exact: L constant in level
+DNVR-STTL,B,3,0,0.0,0,0.0,exact: L constant in level
+DNVR-STTL,B,4,0,0.0,0,0.0,exact: L constant in level
+DNVR-STTL,B,5,0,0.0,0,0.0,exact: L constant in level
+DNVR-STTL,B,6,0,0.0,0,0.0,exact: L constant in level
+DNVR-STTL,B,7,0,0.0,0,0.0,exact: L constant in level
+DNVR-STTL,B,8,0,0.0,0,0.0,exact: L constant in level
+DNVR-STTL,B,9,0,0.0,0,0.0,exact: L constant in level
+DNVR-STTL,B,10,0,0.0,0,0.0,exact: L constant in level
+HSTN-KSCY,A,2,0,0.0,0,0.0,exact: L constant in level
+HSTN-KSCY,A,3,0,0.0,0,0.0,exact: L constant in level
+HSTN-KSCY,A,4,0,0.0,0,0.0,exact: L constant in level
+HSTN-KSCY,A,5,0,0.0,0,0.0,exact: L constant in level
+HSTN-KSCY,A,6,0,0.0,0,0.0,exact: L constant in level
+HSTN-KSCY,A,7,0,0.0,0,0.0,exact: L constant in level
+HSTN-KSCY,A,8,0,0.0,0,0.0,exact: L constant in level
+HSTN-KSCY,A,9,0,0.0,0,0.0,exact: L constant in level
+HSTN-KSCY,A,10,0,0.0,0,0.0,exact: L constant in level
+HSTN-KSCY,B,2,0,0.0,0,0.0,exact: L constant in level
+HSTN-KSCY,B,3,0,0.0,0,0.0,exact: L constant in level
+HSTN-KSCY,B,4,0,0.0,0,0.0,exact: L constant in level
+HSTN-KSCY,B,5,0,0.0,0,0.0,exact: L constant in level
+HSTN-KSCY,B,6,0,0.0,0,0.0,exact: L constant in level
+HSTN-KSCY,B,7,0,0.0,0,0.0,exact: L constant in level
+HSTN-KSCY,B,8,0,0.0,0,0.0,exact: L constant in level
+HSTN-KSCY,B,9,0,0.0,0,0.0,exact: L constant in level
+HSTN-KSCY,B,10,0,0.0,0,0.0,exact: L constant in level
+HSTN-LOSA,A,2,0,0.0,0,0.0,exact: L constant in level
+HSTN-LOSA,A,3,0,0.0,0,0.0,exact: L constant in level
+HSTN-LOSA,A,4,0,0.0,0,0.0,exact: L constant in level
+HSTN-LOSA,A,5,0,0.0,0,0.0,exact: L constant in level
+HSTN-LOSA,A,6,0,0.0,0,0.0,exact: L constant in level
+HSTN-LOSA,A,7,0,0.0,0,0.0,exact: L constant in level
+HSTN-LOSA,A,8,0,0.0,0,0.0,exact: L constant in level
+HSTN-LOSA,A,9,0,0.0,0,0.0,exact: L constant in level
+HSTN-LOSA,A,10,0,0.0,0,0.0,exact: L constant in level
+HSTN-LOSA,B,2,0,0.0,0,0.0,exact: L constant in level
+HSTN-LOSA,B,3,0,0.0,0,0.0,exact: L constant in level
+HSTN-LOSA,B,4,0,0.0,0,0.0,exact: L constant in level
+HSTN-LOSA,B,5,0,0.0,0,0.0,exact: L constant in level
+HSTN-LOSA,B,6,0,0.0,0,0.0,exact: L constant in level
+HSTN-LOSA,B,7,0,0.0,0,0.0,exact: L constant in level
+HSTN-LOSA,B,8,0,0.0,0,0.0,exact: L constant in level
+HSTN-LOSA,B,9,0,0.0,0,0.0,exact: L constant in level
+HSTN-LOSA,B,10,0,0.0,0,0.0,exact: L constant in level
+IPLS-KSCY,A,2,0,0.0,0,0.0,exact: L constant in level
+IPLS-KSCY,A,3,3/16,0.1875,-1/320,-0.003125,A1-dependent
+IPLS-KSCY,A,4,391/1600,0.244375,-167/64000,-0.002609375,A1-dependent
+IPLS-KSCY,A,5,9879/40000,0.246975,2511/800000,0.00313875,A1-dependent
+IPLS-KSCY,A,6,128167559/576000000,0.2225131232638889,18415169/8640000000,0.002131385300925926,A1-dependent
+IPLS-KSCY,A,7,1175269119/6400000000,0.18363579984375,-210507197/69120000000,-0.0030455323640046295,A1-dependent
+IPLS-KSCY,A,8,73607662871/518400000000,0.14199009041473765,193871317/466560000000,0.0004155335155178326,A1-dependent
+IPLS-KSCY,A,9,3131582831/32400000000,0.09665379108024691,0,0.0,exact: residual zero despite variance
+IPLS-KSCY,A,10,6643922831/129600000000,0.05126483665895062,0,0.0,exact: residual zero despite variance
+IPLS-KSCY,B,2,0,0.0,0,0.0,exact: L constant in level
+IPLS-KSCY,B,3,3/16,0.1875,-1/320,-0.003125,A1-dependent
+IPLS-KSCY,B,4,391/1600,0.244375,-167/64000,-0.002609375,A1-dependent
+IPLS-KSCY,B,5,39919/160000,0.24949375,16327/4800000,0.003401458333333333,A1-dependent
+IPLS-KSCY,B,6,5599199/23040000,0.24302078993055556,4313011/1728000000,0.002495955439814815,A1-dependent
+IPLS-KSCY,B,7,1488465279/6400000000,0.23257269984375,-122201471/23040000000,-0.005303883289930556,A1-dependent
+IPLS-KSCY,B,8,115617173999/518400000000,0.2230269560165895,-2229444721/466560000000,-0.004778473767575446,A1-dependent
+IPLS-KSCY,B,9,2460049391/11664000000,0.21090958427640605,0,0.0,exact: residual zero despite variance
+IPLS-KSCY,B,10,194023108871/1166400000000,0.1663435432707476,0,0.0,exact: residual zero despite variance
+LOSA-SNVA,A,2,0,0.0,0,0.0,exact: L constant in level
+LOSA-SNVA,A,3,2/9,0.2222222222222222,1/27,0.037037037037037035,A1-dependent
+LOSA-SNVA,A,4,77/324,0.23765432098765432,1373/38880,0.03531378600823045,A1-dependent
+LOSA-SNVA,A,5,1955/11664,0.16760973936899862,109609/6998400,0.015662008459076362,A1-dependent
+LOSA-SNVA,A,6,4775/46656,0.10234482167352538,-96299/16796160,-0.005733393823350099,A1-dependent
+LOSA-SNVA,A,7,3383/46656,0.07250943072702332,-3260933/503884800,-0.006471584378016562,A1-dependent
+LOSA-SNVA,A,8,9407/186624,0.05040616426611797,-8357027/1511654400,-0.005528397893063388,A1-dependent
+LOSA-SNVA,A,9,14375/419904,0.034234015393994816,0,0.0,exact: residual zero despite variance
+LOSA-SNVA,A,10,29279/1679616,0.017431960638622162,0,0.0,exact: residual zero despite variance
+LOSA-SNVA,B,2,0,0.0,0,0.0,exact: L constant in level
+LOSA-SNVA,B,3,0,0.0,0,0.0,exact: L constant in level
+LOSA-SNVA,B,4,0,0.0,0,0.0,exact: L constant in level
+LOSA-SNVA,B,5,0,0.0,0,0.0,exact: L constant in level
+LOSA-SNVA,B,6,0,0.0,0,0.0,exact: L constant in level
+LOSA-SNVA,B,7,0,0.0,0,0.0,exact: L constant in level
+LOSA-SNVA,B,8,0,0.0,0,0.0,exact: L constant in level
+LOSA-SNVA,B,9,0,0.0,0,0.0,exact: L constant in level
+LOSA-SNVA,B,10,0,0.0,0,0.0,exact: L constant in level
+NYCM-WASH,A,2,0,0.0,0,0.0,exact: L constant in level
+NYCM-WASH,A,3,0,0.0,0,0.0,exact: L constant in level
+NYCM-WASH,A,4,0,0.0,0,0.0,exact: L constant in level
+NYCM-WASH,A,5,0,0.0,0,0.0,exact: L constant in level
+NYCM-WASH,A,6,0,0.0,0,0.0,exact: L constant in level
+NYCM-WASH,A,7,0,0.0,0,0.0,exact: L constant in level
+NYCM-WASH,A,8,0,0.0,0,0.0,exact: L constant in level
+NYCM-WASH,A,9,0,0.0,0,0.0,exact: L constant in level
+NYCM-WASH,A,10,0,0.0,0,0.0,exact: L constant in level
+NYCM-WASH,B,2,0,0.0,0,0.0,exact: L constant in level
+NYCM-WASH,B,3,0,0.0,0,0.0,exact: L constant in level
+NYCM-WASH,B,4,0,0.0,0,0.0,exact: L constant in level
+NYCM-WASH,B,5,0,0.0,0,0.0,exact: L constant in level
+NYCM-WASH,B,6,0,0.0,0,0.0,exact: L constant in level
+NYCM-WASH,B,7,0,0.0,0,0.0,exact: L constant in level
+NYCM-WASH,B,8,0,0.0,0,0.0,exact: L constant in level
+NYCM-WASH,B,9,0,0.0,0,0.0,exact: L constant in level
+NYCM-WASH,B,10,0,0.0,0,0.0,exact: L constant in level
+SNVA-STTL,A,2,0,0.0,0,0.0,exact: L constant in level
+SNVA-STTL,A,3,0,0.0,0,0.0,exact: L constant in level
+SNVA-STTL,A,4,0,0.0,0,0.0,exact: L constant in level
+SNVA-STTL,A,5,0,0.0,0,0.0,exact: L constant in level
+SNVA-STTL,A,6,0,0.0,0,0.0,exact: L constant in level
+SNVA-STTL,A,7,0,0.0,0,0.0,exact: L constant in level
+SNVA-STTL,A,8,0,0.0,0,0.0,exact: L constant in level
+SNVA-STTL,A,9,0,0.0,0,0.0,exact: L constant in level
+SNVA-STTL,A,10,0,0.0,0,0.0,exact: L constant in level
+SNVA-STTL,B,2,0,0.0,0,0.0,exact: L constant in level
+SNVA-STTL,B,3,0,0.0,0,0.0,exact: L constant in level
+SNVA-STTL,B,4,0,0.0,0,0.0,exact: L constant in level
+SNVA-STTL,B,5,0,0.0,0,0.0,exact: L constant in level
+SNVA-STTL,B,6,0,0.0,0,0.0,exact: L constant in level
+SNVA-STTL,B,7,0,0.0,0,0.0,exact: L constant in level
+SNVA-STTL,B,8,0,0.0,0,0.0,exact: L constant in level
+SNVA-STTL,B,9,0,0.0,0,0.0,exact: L constant in level
+SNVA-STTL,B,10,0,0.0,0,0.0,exact: L constant in level

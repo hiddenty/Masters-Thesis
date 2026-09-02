@@ -51,9 +51,12 @@ def test_a_count_would_not_detect_a_deleted_test(tmp_path):
     assert n_files >= 8, "test modules have been removed"
 
 
-def test_xfail_identity_is_checked_not_just_its_count():
-    ok, detail = I._xfail_intact()
-    assert ok and "strict" in detail
+def test_step_43_closure_is_checked_not_just_a_test_count():
+    """Through Objective 1 this checked the xfail marker's identity. The
+    deferral is closed, so it now checks the implementation itself.
+    """
+    ok, detail = I._step43_closed()
+    assert ok and "levels" in detail
 
 
 # --- negative: the contract must break ------------------------------------
@@ -80,8 +83,10 @@ def test_contract_breaks_on_a_broken_gap_identity(monkeypatch):
     assert any(r[0].startswith("I8a") and not r[2] for r in I.results)
 
 
-def test_contract_breaks_if_the_xfail_is_removed(monkeypatch):
-    monkeypatch.setattr(I, "_xfail_intact", lambda: (False, "marker removed"))
+def test_contract_breaks_if_step_43_regresses(monkeypatch):
+    """I10 guarded the deferral through Objective 1; it now guards the
+    implementation that closed it."""
+    monkeypatch.setattr(I, "_step43_closed", lambda: (False, "regressed"))
     assert I.main() == 1
     blocked = [r for r in I.results if r[0].startswith("I10")]
     assert blocked and "Step 49" in blocked[0][1]

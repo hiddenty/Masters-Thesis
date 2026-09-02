@@ -138,21 +138,38 @@ def expected_exposure(levels: dict[int, dict[str, Fraction]]) -> dict[str, Fract
 
 # --- Step 43 (stub) --------------------------------------------------------
 
-def within_level_loop_variance(Gf, S, loop_map=None):
-    """Var(L | level k), per chain. BLOCKED on the Objective 2 loop map.
+def within_level_loop_variance(Gf, S, reward: Callable[[frozenset[str]], Fraction]
+                               ) -> dict[int, Fraction]:
+    """Var(L | level k) under P(. | level k).
 
-    Where this variance is zero, L is constant within the level, the covariance
-    term vanishes identically, and the factorisation is exact at that level
-    with no assumption at all. Where it is non-zero, A1 is doing work and the
-    residual is computable via decompose() using the real L.
+    Deferred through Objective 1 as Step 43, pending the loop map. Now supplied
+    by Objective 2 Phase 3 and passed here as `reward`, the same argument
+    decompose() takes.
 
-    Costs nothing beyond the enumeration already computed. Implement as soon as
-    L(A, C) exists.
+    For a zero-one indicator, E[L^2 | k] = E[L | k], so the variance reduces to
+    pi_k (1 - pi_k). It is computed from the definition rather than that
+    identity, so that a reward which is not an indicator still gives the right
+    answer.
+
+    Where the variance is zero, L is constant across the level, the covariance
+    term of Proposition 2 vanishes identically, and the factorisation is exact
+    at that level under no assumption at all. Where it is non-zero, A1 is doing
+    work and the residual is computable via decompose().
     """
-    raise NotImplementedError(
-        "Step 43 requires the Objective 2 loop map L(A, C). "
-        "decompose() already accepts it as the `reward` argument."
-    )
+    weight = M.measure_by_set(Gf, S)
+    n = Gf.number_of_nodes()
+
+    by_level: dict[int, list[frozenset[str]]] = defaultdict(list)
+    for A in weight:
+        if len(A) < n:
+            by_level[len(A)].append(A)
+
+    out: dict[int, Fraction] = {}
+    for k, product_states in sorted(by_level.items()):
+        mean = sum(weight[A] * reward(A) for A in product_states)
+        second = sum(weight[A] * reward(A) ** 2 for A in product_states)
+        out[k] = second - mean ** 2
+    return out
 
 
 # --- Step 44 ---------------------------------------------------------------
