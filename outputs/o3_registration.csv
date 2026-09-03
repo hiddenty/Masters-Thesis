@@ -1,0 +1,71 @@
+#!spec_sha256=c9731ff146e1990eb2f1ee6486b11af9126eb852dd55e7ba665b123b818eebc7
+#!code_commit=4f87cb4
+#!code_dirty=False
+#!seed=20260819
+#!python=3.14.4
+#!networkx=3.6.1
+#!generated_utc=2026-09-03T22:27:07+00:00
+quantity,scope,value,artefact,note
+sum_E_G_k,DNVR-KSCY,834555799/233280000,levels.csv,units of 1/mu
+gap_shape,DNVR-KSCY,1 59/60 3589/3600 119329/108000 3971723/3240000 5440693/3888000 9328693/5832000 2 4,levels.csv,"E[G_k]/E[G_2], mu cancels; no free parameter"
+eccentricity,DNVR-KSCY,3,spec,hop shells
+orderings,DNVR-KSCY,19656,ordering_counts.csv,|Sigma(e_f)|
+sum_E_G_k,IPLS-KSCY,44050561/12960000,levels.csv,units of 1/mu
+gap_shape,IPLS-KSCY,1 19/20 369/400 2903/3000 96611/90000 264067/216000 236471/162000 2 4,levels.csv,"E[G_k]/E[G_2], mu cancels; no free parameter"
+eccentricity,IPLS-KSCY,2,spec,hop shells
+orderings,IPLS-KSCY,26208,ordering_counts.csv,|Sigma(e_f)|
+sum_E_G_k,CHIN-IPLS,59101489/15552000,levels.csv,units of 1/mu
+gap_shape,CHIN-IPLS,1 5/6 641/720 5131/5400 890909/864000 122501/115200 587053/518400 3/2 3,levels.csv,"E[G_k]/E[G_2], mu cancels; no free parameter"
+eccentricity,CHIN-IPLS,3,spec,hop shells
+orderings,CHIN-IPLS,10016,ordering_counts.csv,|Sigma(e_f)|
+sum_E_G_k,ATLA-WASH,35825191/9331200,levels.csv,units of 1/mu
+gap_shape,ATLA-WASH,1 5/6 65/72 8359/8640 183857/172800 229537/207360 355627/311040 3/2 3,levels.csv,"E[G_k]/E[G_2], mu cancels; no free parameter"
+eccentricity,ATLA-WASH,4,spec,hop shells
+orderings,ATLA-WASH,8384,ordering_counts.csv,|Sigma(e_f)|
+sum_E_G_k,LOSA-SNVA,145267927/34992000,levels.csv,units of 1/mu
+gap_shape,LOSA-SNVA,1 13/12 781/720 24817/21600 718379/648000 946549/777600 1529749/1166400 3/2 3,levels.csv,"E[G_k]/E[G_2], mu cancels; no free parameter"
+eccentricity,LOSA-SNVA,4,spec,hop shells
+orderings,LOSA-SNVA,4536,ordering_counts.csv,|Sigma(e_f)|
+sum_E_G_k,NYCM-WASH,693823/155520,levels.csv,units of 1/mu
+gap_shape,NYCM-WASH,1 5/6 31/36 169/216 3611/4320 4255/5184 767/972 1 2,levels.csv,"E[G_k]/E[G_2], mu cancels; no free parameter"
+eccentricity,NYCM-WASH,5,spec,hop shells
+orderings,NYCM-WASH,1696,ordering_counts.csv,|Sigma(e_f)|
+E_X,ATLA-WASH B,1,exposure.csv,units of 1/mu
+residual_share,ATLA-WASH B,-0.04183,exposure.csv,"predicted, not to be supplied by measurement"
+pi_k,ATLA-WASH B,1 2/3 17/36 47/144 343/1440 4957/28800 10657/86400 2623/32400 2623/64800 0,pi_k.csv,levels 2..11
+E_X,CHIN-IPLS A,1,exposure.csv,units of 1/mu
+residual_share,CHIN-IPLS A,-0.04792,exposure.csv,"predicted, not to be supplied by measurement"
+pi_k,CHIN-IPLS A,1 2/3 17/36 119/360 1177/4800 5833/32000 113447/864000 55801/648000 55801/1296000 0,pi_k.csv,levels 2..11
+E_X,DNVR-KSCY A,7/4,exposure.csv,units of 1/mu
+residual_share,DNVR-KSCY A,-0.05919,exposure.csv,"predicted, not to be supplied by measurement"
+pi_k,DNVR-KSCY A,1 1 15/16 11891/14400 299699/432000 7190797/12960000 33106399/77760000 35770759/116640000 38653279/233280000 0,pi_k.csv,levels 2..11
+E_X,DNVR-KSCY B,7/4,exposure.csv,units of 1/mu
+residual_share,DNVR-KSCY B,-0.05919,exposure.csv,"predicted, not to be supplied by measurement"
+pi_k,DNVR-KSCY B,1 1 15/16 11891/14400 299699/432000 7190797/12960000 33106399/77760000 35770759/116640000 38653279/233280000 0,pi_k.csv,levels 2..11
+E_X,IPLS-KSCY A,1,exposure.csv,units of 1/mu
+residual_share,IPLS-KSCY A,-0.00309,exposure.csv,"predicted, not to be supplied by measurement"
+pi_k,IPLS-KSCY A,1 3/4 23/40 89/200 8021/24000 19391/80000 123373/720000 19513/180000 19513/360000 0,pi_k.csv,levels 2..11
+E_X,IPLS-KSCY B,11/8,exposure.csv,units of 1/mu
+residual_share,IPLS-KSCY B,-0.00721,exposure.csv,"predicted, not to be supplied by measurement"
+pi_k,IPLS-KSCY B,1 3/4 23/40 191/400 1999/4800 29439/80000 241751/720000 32647/108000 227627/1080000 0,pi_k.csv,levels 2..11
+E_X,LOSA-SNVA A,1,exposure.csv,units of 1/mu
+residual_share,LOSA-SNVA A,0.07028,exposure.csv,"predicted, not to be supplied by measurement"
+pi_k,LOSA-SNVA A,1 2/3 7/18 23/108 25/216 17/216 23/432 23/648 23/1296 0,pi_k.csv,levels 2..11
+R,ATLA-WASH CV=1.0,2.27524,o3_targets.csv,shell-parallelism discriminant
+R,ATLA-WASH CV=0.5,1.05434,o3_targets.csv,shell-parallelism discriminant
+R,ATLA-WASH CV=0.1,0.1921,o3_targets.csv,shell-parallelism discriminant
+R,CHIN-IPLS CV=1.0,2.18745,o3_targets.csv,shell-parallelism discriminant
+R,CHIN-IPLS CV=0.5,1.04405,o3_targets.csv,shell-parallelism discriminant
+R,CHIN-IPLS CV=0.1,0.20658,o3_targets.csv,shell-parallelism discriminant
+R,DNVR-KSCY CV=1.0,2.21024,o3_targets.csv,shell-parallelism discriminant
+R,DNVR-KSCY CV=0.5,1.01664,o3_targets.csv,shell-parallelism discriminant
+R,DNVR-KSCY CV=0.1,0.20137,o3_targets.csv,shell-parallelism discriminant
+R,IPLS-KSCY CV=1.0,2.753,o3_targets.csv,shell-parallelism discriminant
+R,IPLS-KSCY CV=0.5,1.27925,o3_targets.csv,shell-parallelism discriminant
+R,IPLS-KSCY CV=0.1,0.26102,o3_targets.csv,shell-parallelism discriminant
+R,LOSA-SNVA CV=1.0,1.73521,o3_targets.csv,shell-parallelism discriminant
+R,LOSA-SNVA CV=0.5,0.84932,o3_targets.csv,shell-parallelism discriminant
+R,LOSA-SNVA CV=0.1,0.16928,o3_targets.csv,shell-parallelism discriminant
+R,NYCM-WASH CV=1.0,1.68014,o3_targets.csv,shell-parallelism discriminant
+R,NYCM-WASH CV=0.5,0.83526,o3_targets.csv,shell-parallelism discriminant
+R,NYCM-WASH CV=0.1,0.15785,o3_targets.csv,shell-parallelism discriminant

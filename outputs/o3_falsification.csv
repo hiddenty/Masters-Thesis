@@ -1,0 +1,15 @@
+#!spec_sha256=c9731ff146e1990eb2f1ee6486b11af9126eb852dd55e7ba665b123b818eebc7
+#!code_commit=4f87cb4
+#!code_dirty=True
+#!seed=20260819
+#!python=3.14.4
+#!networkx=3.6.1
+#!generated_utc=2026-09-03T22:27:07+00:00
+id,tests,refuted_if,model_predicts,null_predicts,separation
+F1,"A0, the flooding constraint on installs",the fraction of observed orderings lying in Sigma(e_f) falls near 3.2%,100%,3.2% if install jitter dominates and orderings are uniform on 9!,31x
+F2,"A2, the eligibility dynamics","R falls outside both [1.68, 2.75] and [0.16, 0.26]","1.68-2.75 sequential, or 0.16-0.26 shell-parallel",neither band,6.4x
+F3,"Proposition 2, the closed form",measured E[X] at the four single-router configurations differs from one mean inter-install gap by more than the measurement error,"E[X] = 1 mean gap exactly, at all four",any other value,requires no distributional assumption
+F4,the frontier structure of the gap layer,the measured E[G_k]/E[G_2] profile departs from the predicted shape,the per-failure ratio vector in the registration,a flat profile if the frontier does not contract,mu cancels; no free parameter
+F5,the loop map,a loop is observed at a level where pi_k = 0,loops only where pi_k > 0,loops at arbitrary levels,one counterexample suffices
+F6,the computed covariance residual,the measured residual falls outside -5.9% to +7.0% of E[X],"-5.9% to +7.0%, computed in closed form",unbounded,"the measurement validates, it does not supply"
+F7,"the delay law, without reference to loops",the measured convergence-time ratio does not vary with eccentricity,ratio spans 0.588 to 1.121 and crosses unity,"a constant ratio, absorbable into mu",factor 1.90
