@@ -115,15 +115,45 @@ tenants:
             {fn: NAT, node: IPLS}, {fn: LB, node: WASH}]
     shared_node_iface: eth-tenant-b
 
+# ---------------------------------------------------------------------------
+# Chain endpoints
+# ---------------------------------------------------------------------------
+# Each tenant's traffic enters the network at its first function node and
+# leaves at its last. A chain of four functions therefore comprises three
+# internal forwarding segments, and the exposure figures computed from it are
+# complete rather than a lower bound.
+#
+# This resolves an earlier ambiguity. The Objective 2 procedure posited five
+# segments, from a distinct ingress through the four functions to a distinct
+# egress, but no such nodes are defined here. Rather than invent them, the
+# model is declared to end at the function nodes.
+#
+# To model distinct ingress and egress routers instead, add `ingress:` and
+# `egress:` node names to a tenant record. src/chains.py forms the extra
+# segments automatically and every exposure figure will rise.
+# ---------------------------------------------------------------------------
+
+chain_model:
+  endpoints: implicit
+  segments_per_chain: 3
+
 shared_function:
   node: SNVA
   function: DPI
   proxy_behaviour: End.AD
-  # Placement justification: SNVA ranks highest on transit exposure at 43
-  # on-loop appearances. DENOMINATOR OPEN — supply total enumerated
-  # (destination, failed-link) pairs and state the counting unit.
-  transit_on_loop_appearances: 43
-  transit_denominator: null       # OPEN
+  # Placement rests on expected transit-exposed time, the unit that is a
+  # probability-weighted duration in the same units as E[X] and therefore
+  # composes with the rest of the model.
+  #
+  # The figure of 43 previously recorded here is WITHDRAWN. It is not
+  # reproduced by any of six counting units, under either metric set, and the
+  # transit counts are identical across metric rules so it is not a metric
+  # artefact. See outputs/placement.csv for all six units.
+  transit_exposure_unit: U6_expected_transit_time
+  transit_exposure_value: 11.25          # units of 1/mu
+  transit_exposure_denominator: 604.55   # summed over all eleven routers
+  transit_exposure_share: 0.1480
+  transit_exposure_rank: 1               # ahead of NYCM at 10.00
 
 # ---------------------------------------------------------------------------
 # Expected values, for regression testing (tests/test_spec.py)

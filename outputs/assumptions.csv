@@ -1,10 +1,10 @@
-#!spec_sha256=dd0946a620a156dffde08429ed7ed648b34154c631d622d826c54827a54e8239
-#!code_commit=8c8b6dd
+#!spec_sha256=c9731ff146e1990eb2f1ee6486b11af9126eb852dd55e7ba665b123b818eebc7
+#!code_commit=59b960c
 #!code_dirty=True
 #!seed=20260819
 #!python=3.14.4
 #!networkx=3.6.1
-#!generated_utc=2026-09-02T09:33:04+00:00
+#!generated_utc=2026-09-03T02:13:18+00:00
 id,statement,holds_when,status,tested_in,source
 A0,Install order equals LSP reception order.,per-node install jitter is small relative to inter-hop flooding delay,"stated, untested",Objective 3: ordering row of the validation table,ISO/IEC 10589; Francois et al. 2005
 A1,Conditional-mean homogeneity of G_k across orderings within a level.,|F(A)| is constant within each level,"KNOWN FALSE under A2. Residual computed analytically, not measured: 0.3% to 7.0% of E[X]. Load-bearing at 40 of 63 exposed levels (63%).","Steps 46-50, outputs/a1_map.csv; Objective 3 validates the predicted residual",Objective 1 Corollary 1: E[G|A] = 1/(|F(A)|.mu)
