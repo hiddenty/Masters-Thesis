@@ -1,10 +1,10 @@
 #!spec_sha256=c9731ff146e1990eb2f1ee6486b11af9126eb852dd55e7ba665b123b818eebc7
-#!code_commit=59b960c
+#!code_commit=0e732ae
 #!code_dirty=True
 #!seed=20260819
 #!python=3.14.4
 #!networkx=3.6.1
-#!generated_utc=2026-09-03T02:13:18+00:00
+#!generated_utc=2026-09-03T22:24:06+00:00
 failure,tenant,E_X_over_mu,E_X_float,factorised,residual,residual_share
 ATLA-WASH,B,1,1.0,33597687559/32248627200,-1349060359/32248627200,-0.04183310968970487
 CHIN-IPLS,A,1,1.0,2816168463589/2687385600000,-128782863589/2687385600000,-0.04792124494118001

@@ -1,10 +1,10 @@
 #!spec_sha256=c9731ff146e1990eb2f1ee6486b11af9126eb852dd55e7ba665b123b818eebc7
-#!code_commit=59b960c
+#!code_commit=0e732ae
 #!code_dirty=True
 #!seed=20260819
 #!python=3.14.4
 #!networkx=3.6.1
-#!generated_utc=2026-09-03T02:13:10+00:00
+#!generated_utc=2026-09-03T22:23:59+00:00
 failure,sum_P_sigma,all_levels_sum_to_one,min_P_sigma,max_P_sigma,max_over_min,max_tv_vs_uniform,gap_law_invariant
 ATLA-HSTN,1,True,1/48000,1/3072,15.625,0.18513888888888888,True
 ATLA-IPLS,1,True,1/48000,1/1536,31.25,0.2906422532781228,True

@@ -1,10 +1,10 @@
 #!spec_sha256=c9731ff146e1990eb2f1ee6486b11af9126eb852dd55e7ba665b123b818eebc7
-#!code_commit=59b960c
+#!code_commit=0e732ae
 #!code_dirty=True
 #!seed=20260819
 #!python=3.14.4
 #!networkx=3.6.1
-#!generated_utc=2026-09-03T02:13:30+00:00
+#!generated_utc=2026-09-03T22:24:15+00:00
 step,check,expected,observed,status,guards
 6,node count,11,11,pass,spec file parsed and complete
 6,link count,14,14,pass,spec file parsed and complete
