@@ -50,19 +50,33 @@ def _case(failure: str):
     return T.post_failure(G, s, t), frozenset({s, t})
 
 
-def decomposition(failure: str, tenant: str) -> dict[int, dict[str, Fraction]]:
-    """Per level: pi_k, E[G_k], E[L.G|k] and the covariance residual."""
-    Gf, S = _case(failure)
-    m = D.load_measure(failure)
-    gaps = D.load_gaps(failure)
-    out: dict[int, dict[str, Fraction]] = {}
+def decomposition(failure: str, tenant: str,
+                  measure: dict | None = None,
+                  gap_fn=None) -> dict[int, dict[str, Fraction]]:
+    """Per level: pi_k, E[G_k], E[L.G|k] and the covariance residual.
 
-    for k, configs in D.load_omega(failure).items():
-        if k not in gaps:                       # the converged level has no gap
+    `measure` and `gap_fn` default to the frontier-product measure and
+    E[G|A] = 1/|F(A)| of Objective 1. Passing alternatives evaluates the same
+    assembly under different dynamics, which is how the poset comparison of
+    Phase 3 reuses this code rather than forking it. The loop layer is
+    untouched either way: L(A, C) is delay-independent.
+    """
+    Gf, S = _case(failure)
+    m = measure if measure is not None else D.load_measure(failure)
+    gap = gap_fn if gap_fn is not None else (lambda A: L.expected_gap_by_state(Gf, A))
+
+    levels: dict[int, list] = {}
+    for A in m:
+        levels.setdefault(len(A), []).append(A)
+    N = MX._graph().number_of_nodes()
+
+    out: dict[int, dict[str, Fraction]] = {}
+    for k, configs in sorted(levels.items()):
+        if k >= N:                              # the converged level has no gap
             continue
         pi = eg = elg = Fraction(0)
         for A in configs:
-            g = L.expected_gap_by_state(Gf, A)
+            g = gap(A)
             l = Fraction(CH.L_chain(failure, A, tenant))
             pi += m[A] * l
             eg += m[A] * g
@@ -72,9 +86,11 @@ def decomposition(failure: str, tenant: str) -> dict[int, dict[str, Fraction]]:
     return out
 
 
-def expected_exposure(failure: str, tenant: str) -> dict[str, Fraction]:
+def expected_exposure(failure: str, tenant: str,
+                      measure: dict | None = None,
+                      gap_fn=None) -> dict[str, Fraction]:
     """Steps 45-47. The identity must hold as an equality of rationals."""
-    levels = decomposition(failure, tenant)
+    levels = decomposition(failure, tenant, measure, gap_fn)
     return {
         "factorised": sum(v["pi_k"] * v["E_G_k"] for v in levels.values()),
         "residual": sum(v["cov_k"] for v in levels.values()),

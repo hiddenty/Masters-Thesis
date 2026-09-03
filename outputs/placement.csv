@@ -1,10 +1,10 @@
 #!spec_sha256=dd0946a620a156dffde08429ed7ed648b34154c631d622d826c54827a54e8239
-#!code_commit=445f795
+#!code_commit=8c8b6dd
 #!code_dirty=True
 #!seed=20260819
 #!python=3.14.4
 #!networkx=3.6.1
-#!generated_utc=2026-09-02T04:52:16+00:00
+#!generated_utc=2026-09-02T09:33:10+00:00
 node,recommended_unit_U6,U6_float,U6_share,U1_failure_dest,U2_failure_dest_chain,U3_failure_level_dest,U4_config_dest,U5_config_dest_chain,denom_U1_failure_dest,denom_U2_failure_dest_chain,denom_U3_failure_level_dest,denom_U4_config_dest,denom_U5_config_dest_chain,denom_U6_expected_time,rank_U6,degree
 ATLA,8,8.0,0.10526315789473684,8,5,72,521,347,154,70,1540,24178,10990,846179932873/1399680000,4,3
 CHIN,8,8.0,0.10526315789473684,8,4,72,505,262,154,70,1540,24178,10990,846179932873/1399680000,5,2
