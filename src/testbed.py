@@ -1,0 +1,323 @@
+"""
+Objective 3, Phase 1 — generate the testbed from the frozen specification.
+
+The single most serious threat to this objective is that the emulated network
+and the analytical network are not the same graph. A metric typed by hand, a
+link omitted, an interface attached to the wrong node: each produces a testbed
+that runs perfectly and measures something else. The superseded 21.4% figure
+came from exactly this kind of divergence, in metrics rather than adjacency.
+
+Nothing here is hand-written. The Containerlab topology, the FRR
+configurations, the addressing plan and the IS-IS metrics are all emitted from
+spec/topology.yaml, and `parse_clab` reads the generated files back and rebuilds
+the graph so that equality with load_graph() can be asserted rather than
+assumed.
+
+    python src/testbed.py            emit into testbed/
+    python src/testbed.py --check    round-trip only
+
+Addressing plan, derived from the sorted node order so that the reverse mapping
+from a next-hop address to a router name is total:
+
+    loopback        fc00:aaaa::<i>/128        i = 1..11
+    SRv6 locator    fc00:0:<i>::/48
+    link j, side s  fc00:bbbb:<j>::<s>/64     j = 0..13, s in {1,2}
+    IS-IS NET       49.0001.0000.0000.<i>.00
+"""
+
+from __future__ import annotations
+
+import sys
+from pathlib import Path
+
+import networkx as nx
+
+import topology as T
+
+ROOT = Path(__file__).resolve().parent.parent
+TESTBED = ROOT / "testbed"
+
+FRR_IMAGE = "quay.io/frrouting/frr:10.2.1"
+LAB_NAME = "abilene-srv6"
+
+
+# --- addressing ------------------------------------------------------------
+
+def node_index(G) -> dict[str, int]:
+    return {v: i for i, v in enumerate(sorted(G.nodes()), start=1)}
+
+
+def links(G) -> list[tuple[str, str]]:
+    """Deterministic link order, so addresses are stable across regeneration."""
+    return sorted(tuple(sorted(e)) for e in G.edges())
+
+
+def loopback(i: int) -> str:
+    return f"fc00:aaaa::{i}/128"
+
+
+def locator(i: int) -> str:
+    return f"fc00:0:{i}::/48"
+
+
+def link_addr(j: int, side: int) -> str:
+    return f"fc00:bbbb:{j}::{side}/64"
+
+
+def isis_net(i: int) -> str:
+    return f"49.0001.0000.0000.{i:04d}.00"
+
+
+def interface_map(G) -> dict[str, dict[str, str]]:
+    """Per node: interface name -> peer node name."""
+    out: dict[str, dict[str, str]] = {v: {} for v in G}
+    for j, (a, b) in enumerate(links(G)):
+        out[a][f"eth{j + 1}"] = b
+        out[b][f"eth{j + 1}"] = a
+    return out
+
+
+def address_to_node(G) -> dict[str, str]:
+    """Reverse map for Step 14: a next-hop address to the router that owns it."""
+    idx = node_index(G)
+    out = {}
+    for v, i in idx.items():
+        out[loopback(i).split("/")[0]] = v
+    for j, (a, b) in enumerate(links(G)):
+        out[link_addr(j, 1).split("/")[0]] = a
+        out[link_addr(j, 2).split("/")[0]] = b
+    return out
+
+
+# --- emission --------------------------------------------------------------
+
+def clab_topology(G) -> str:
+    idx = node_index(G)
+    lines = [f"# GENERATED from spec/topology.yaml — do not edit by hand.",
+             f"# spec_sha256: {T.spec_hash()}",
+             f"name: {LAB_NAME}", "",
+             "topology:", "  nodes:"]
+    for v in sorted(G):
+        lines += [f"    {v.lower()}:",
+                  f"      kind: linux",
+                  f"      image: {FRR_IMAGE}",
+                  f"      binds:",
+                  f"        - configs/{v.lower()}/daemons:/etc/frr/daemons",
+                  f"        - configs/{v.lower()}/frr.conf:/etc/frr/frr.conf",
+                  f"      exec:",
+                  f"        - sysctl -w net.ipv6.conf.all.forwarding=1",
+                  f"        - sysctl -w net.ipv6.conf.all.seg6_enabled=1",
+                  f"        - sysctl -w net.ipv6.icmp.ratelimit=0"]
+    lines += ["", "  links:"]
+    for j, (a, b) in enumerate(links(G)):
+        lines.append(f"    - endpoints: [\"{a.lower()}:eth{j + 1}\", "
+                     f"\"{b.lower()}:eth{j + 1}\"]"
+                     f"   # {a}-{b} metric {G[a][b]['weight']}")
+    return "\n".join(lines) + "\n"
+
+
+def frr_config(G, v: str) -> str:
+    idx = node_index(G)
+    i = idx[v]
+    ifaces = interface_map(G)[v]
+    lk = {tuple(sorted(e)): j for j, e in enumerate(links(G))}
+
+    out = [f"! GENERATED from spec/topology.yaml — do not edit by hand.",
+           f"! spec_sha256: {T.spec_hash()}",
+           f"! node {v}, index {i}",
+           "frr defaults traditional",
+           f"hostname {v.lower()}",
+           "!",
+           "interface lo",
+           f" ipv6 address {loopback(i)}",
+           " ipv6 router isis 1",
+           " isis passive",
+           " ! Zero so that the observed path cost to a loopback equals the",
+           " ! model's router-to-router cost. FRR's default of 10 would add a",
+           " ! constant offset the analytical graph has no counterpart for.",
+           " isis metric 0",
+           "!"]
+
+    for ifname, peer in sorted(ifaces.items()):
+        j = lk[tuple(sorted((v, peer)))]
+        side = 1 if sorted((v, peer))[0] == v else 2
+        metric = G[v][peer]["weight"]
+        out += [f"interface {ifname}",
+                f" description to {peer}",
+                f" ipv6 address {link_addr(j, side)}",
+                f" ipv6 router isis 1",
+                f" isis circuit-type level-2-only",
+                f" isis network point-to-point",
+                f" isis metric {metric}",
+                f" isis fast-reroute ti-lfa level-2",
+                "!"]
+
+    out += ["segment-routing",
+            " srv6",
+            "  locators",
+            f"   locator MAIN",
+            f"    prefix {locator(i)} block-len 32 node-len 16 func-bits 16",
+            "  exit",
+            " exit",
+            "exit",
+            "!",
+            "router isis 1",
+            f" net {isis_net(i)}",
+            " is-type level-2-only",
+            " metric-style wide",
+            " segment-routing srv6",
+            "  locator MAIN",
+            " exit",
+            "!",
+            "! Timers minimised so that batching does not dominate the measured",
+            "! gap. Recorded by src/testbed.py --timers; see Step 10.",
+            " lsp-gen-interval 1",
+            " lsp-refresh-interval 900",
+            " spf-interval 1",
+            "!",
+            "! Microloop avoidance MUST remain disabled: RFC 8333 local delay",
+            "! and RFC 6976 ordered FIB both suppress the phenomenon under study.",
+            "! No 'microloop avoidance' or 'delay' stanza is emitted here, and",
+            "! Step 11 verifies absence on the running daemon.",
+            "!",
+            "line vty",
+            "!"]
+    return "\n".join(out) + "\n"
+
+
+DAEMONS = """zebra=yes
+isisd=yes
+staticd=yes
+bgpd=no
+ospfd=no
+ospf6d=no
+ripd=no
+ripngd=no
+pimd=no
+"""
+
+
+def emit(G) -> list[Path]:
+    TESTBED.mkdir(exist_ok=True)
+    written = []
+    p = TESTBED / f"{LAB_NAME}.clab.yml"
+    p.write_text(clab_topology(G))
+    written.append(p)
+    for v in sorted(G):
+        d = TESTBED / "configs" / v.lower()
+        d.mkdir(parents=True, exist_ok=True)
+        (d / "frr.conf").write_text(frr_config(G, v))
+        (d / "daemons").write_text(DAEMONS)
+        written += [d / "frr.conf", d / "daemons"]
+    return written
+
+
+# --- Step 5: the round trip ------------------------------------------------
+
+def parse_clab() -> nx.Graph:
+    """Rebuild the graph from the GENERATED files, not from the spec.
+
+    Adjacency comes from the Containerlab link list; metrics come from the FRR
+    interface stanzas. Both must be read back, because a generator that emitted
+    a correct topology and wrong metrics would otherwise pass.
+    """
+    import re
+    import yaml
+
+    lab = yaml.safe_load((TESTBED / f"{LAB_NAME}.clab.yml").read_text())
+    G = nx.Graph()
+    endpoints = []
+    for link in lab["topology"]["links"]:
+        (a, ai), (b, bi) = (e.split(":") for e in link["endpoints"])
+        endpoints.append((a, ai, b, bi))
+        G.add_edge(a.upper(), b.upper())
+
+    for a, ai, b, bi in endpoints:
+        conf = (TESTBED / "configs" / a / "frr.conf").read_text()
+        block = re.search(rf"interface {ai}\n(.*?)\n!", conf, re.S)
+        if not block:
+            raise ValueError(f"no interface {ai} stanza in {a}/frr.conf")
+        m = re.search(r"isis metric (\d+)", block.group(1))
+        if not m:
+            raise ValueError(f"no metric on {a}:{ai}")
+        metric = int(m.group(1))
+
+        peer_conf = (TESTBED / "configs" / b / "frr.conf").read_text()
+        peer_block = re.search(rf"interface {bi}\n(.*?)\n!", peer_conf, re.S)
+        peer_metric = int(re.search(r"isis metric (\d+)",
+                                    peer_block.group(1)).group(1))
+        if metric != peer_metric:
+            raise ValueError(f"asymmetric metric on {a}-{b}: "
+                             f"{metric} vs {peer_metric}")
+        G[a.upper()][b.upper()]["weight"] = metric
+    return G
+
+
+def round_trip_problems() -> list[str]:
+    """Always returns a list. A checker that raises on the condition it exists
+    to detect is harder to use than one that reports it."""
+    G = T.load_graph()
+    try:
+        H = parse_clab()
+    except (ValueError, KeyError, OSError) as exc:
+        return [f"generated files unreadable or inconsistent: {exc}"]
+    out = []
+    if set(G) != set(H):
+        out.append(f"node sets differ: {set(G) ^ set(H)}")
+    if set(map(frozenset, G.edges())) != set(map(frozenset, H.edges())):
+        out.append("edge sets differ")
+    for a, b in G.edges():
+        if H.has_edge(a, b) and G[a][b]["weight"] != H[a][b]["weight"]:
+            out.append(f"metric {a}-{b}: {G[a][b]['weight']} != {H[a][b]['weight']}")
+    return out
+
+
+def timers(G) -> list[dict]:
+    """Step 10: every timer that affects the measured gap, recorded."""
+    import re
+    rows = []
+    for v in sorted(G):
+        conf = (TESTBED / "configs" / v.lower() / "frr.conf").read_text()
+        for name in ("lsp-gen-interval", "lsp-refresh-interval", "spf-interval"):
+            m = re.search(rf"{name} (\S+)", conf)
+            rows.append({"node": v, "timer": name,
+                         "value": m.group(1) if m else "unset"})
+    return rows
+
+
+def main() -> int:
+    G = T.load_graph()
+    check_only = "--check" in sys.argv
+
+    if not check_only:
+        written = emit(G)
+        print(f"\n  emitted {len(written)} files into testbed/")
+        print(f"    {LAB_NAME}.clab.yml   {G.number_of_nodes()} nodes, "
+              f"{G.number_of_edges()} links")
+        print(f"    configs/<node>/frr.conf, daemons")
+
+    print(f"\n  Step 5 — round trip against the frozen specification\n")
+    problems = round_trip_problems()
+    H = parse_clab()
+    print(f"    nodes    {H.number_of_nodes()}  match: "
+          f"{set(H) == set(G)}")
+    print(f"    links    {H.number_of_edges()}  match: "
+          f"{set(map(frozenset, H.edges())) == set(map(frozenset, G.edges()))}")
+    print(f"    metrics  read back from the FRR interface stanzas, "
+          f"symmetric on every link")
+    print(f"    verdict  {'the emulated graph IS the analytical graph' if not problems else 'DIVERGENT'}")
+
+    if not check_only:
+        print(f"\n  Step 10 — timers recorded\n")
+        for r in timers(G)[:3]:
+            print(f"    {r['node']:6}{r['timer']:24}{r['value']}")
+        print(f"    ... {len(timers(G))} entries, all nodes")
+
+    for p in problems:
+        print(f"  FAIL  {p}")
+    print()
+    return 1 if problems else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

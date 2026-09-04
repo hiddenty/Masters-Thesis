@@ -1,0 +1,291 @@
+"""
+Objective 3, Phase 1 Steps 11-14 — verify the running testbed.
+
+Runs against live containers. Every check compares the testbed against the
+analytical model, not against itself: a testbed that is internally consistent
+and different from the model is exactly the failure this phase exists to catch.
+
+    python src/testbed_verify.py            all checks
+    python src/testbed_verify.py --step 14  one check
+
+Requires containerlab running the lab emitted by src/testbed.py.
+"""
+
+from __future__ import annotations
+
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+import forwarding as F
+import testbed as TB
+import topology as T
+
+LAB = TB.LAB_NAME
+
+
+def vtysh(node: str, cmd: str) -> str:
+    return subprocess.run(
+        ["docker", "exec", f"clab-{LAB}-{node.lower()}", "vtysh", "-c", cmd],
+        capture_output=True, text=True, timeout=30).stdout
+
+
+def shell(node: str, cmd: str) -> str:
+    return subprocess.run(
+        ["docker", "exec", f"clab-{LAB}-{node.lower()}", "sh", "-c", cmd],
+        capture_output=True, text=True, timeout=30).stdout
+
+
+# --- Step 7 ----------------------------------------------------------------
+
+def adjacencies_up(G) -> list[str]:
+    problems = []
+    expected = {v: G.degree(v) for v in G}
+    for v in sorted(G):
+        out = vtysh(v, "show isis neighbor")
+        up = len(re.findall(r"\bUp\b", out))
+        if up != expected[v]:
+            problems.append(f"{v}: {up} adjacencies Up, expected {expected[v]}")
+    return problems
+
+
+# --- Step 8 ----------------------------------------------------------------
+
+def loopback_metric(node: str) -> int:
+    """The IS-IS metric on a router's loopback, from the generated config.
+
+    Read rather than assumed: FRR defaults to 10, and whatever value is
+    configured is added to every advertised path cost to that loopback.
+    """
+    conf = (TB.TESTBED / "configs" / node.lower() / "frr.conf").read_text()
+    block = re.search(r"interface lo\n(.*?)\n!", conf, re.S)
+    if block:
+        m = re.search(r"isis metric (\d+)", block.group(1))
+        if m:
+            return int(m.group(1))
+    return 10          # FRR default when unset
+
+
+def metrics_match(G) -> list[str]:
+    """The link-state database must produce the model's shortest-path costs.
+
+    An earlier version grepped the LSDB dump for each metric value. With DOTALL
+    that matches almost any text, so it could not fail. Comparing computed path
+    costs instead tests what the metrics are actually for, and compares against
+    the model rather than against the dump.
+    """
+    import networkx as nx
+    idx = TB.node_index(G)
+    lo_metric = {d: loopback_metric(d) for d in G}
+    by_addr = {TB.loopback(idx[d]).split("/")[0]: d for d in G}
+    problems = []
+
+    for v in sorted(G):
+        text = vtysh(v, "show ipv6 route isis")
+        for block in re.split(r"\n(?=\S)", text):
+            m = re.search(r"([0-9a-f:]+)/128 \[\d+/(\d+)\]", block, re.I)
+            if not m or m.group(1) not in by_addr:
+                continue
+            d = by_addr[m.group(1)]
+            observed = int(m.group(2))
+            # The route is to d's loopback, so the advertised cost includes
+            # d's loopback interface metric. The analytical graph has no
+            # loopback, so that metric is read from the generated config and
+            # added rather than assumed to be zero.
+            want = (nx.shortest_path_length(G, v, d, weight="weight")
+                    + lo_metric[d])
+            if observed != want:
+                problems.append(f"{v} -> {d}: path cost {observed}, "
+                                f"model says {want}"
+                                + (f" (incl. {d} lo metric {lo_metric[d]})"
+                                   if lo_metric[d] else ""))
+    if not problems:
+        return []
+    return problems[:6] + ([f"... and {len(problems) - 6} more"]
+                           if len(problems) > 6 else [])
+
+
+# --- Step 9 ----------------------------------------------------------------
+
+def tilfa_active(G) -> list[str]:
+    problems = []
+    for v in sorted(G):
+        out = vtysh(v, "show isis fast-reroute summary")
+        if "ti-lfa" not in out.lower() and "protected" not in out.lower():
+            problems.append(f"{v}: no TI-LFA protection reported")
+    return problems
+
+
+# --- Step 11 ---------------------------------------------------------------
+
+def microloop_avoidance_disabled(G) -> list[str]:
+    """RFC 8333 local delay and RFC 6976 ordered FIB must both be inactive.
+
+    With either enabled no loops appear and the cause is not apparent from the
+    measurements: the campaign would simply record zero exposure.
+    """
+    problems = []
+    for v in sorted(G):
+        cfg = vtysh(v, "show running-config")
+        for stanza in ("microloop", "delay-install", "ordered"):
+            if re.search(rf"^\s*\S*{stanza}", cfg, re.M | re.I):
+                problems.append(f"{v}: '{stanza}' present in running config")
+    return problems
+
+
+# --- Step 12 ---------------------------------------------------------------
+
+def icmp_ratelimit_disabled(G) -> list[str]:
+    """Per node, not set once and assumed."""
+    problems = []
+    for v in sorted(G):
+        out = shell(v, "sysctl -n net.ipv6.icmp.ratelimit").strip()
+        if out != "0":
+            problems.append(f"{v}: net.ipv6.icmp.ratelimit = {out or 'unreadable'}")
+    return problems
+
+
+# --- Step 13 ---------------------------------------------------------------
+
+def full_mesh_reachable(G) -> list[str]:
+    idx = TB.node_index(G)
+    problems = []
+    for a in sorted(G):
+        for b in sorted(G):
+            if a == b:
+                continue
+            dst = TB.loopback(idx[b]).split("/")[0]
+            out = shell(a, f"ping6 -c1 -W2 {dst} 2>&1 | tail -2")
+            if " 0% packet loss" not in out:
+                problems.append(f"{a} -> {b} unreachable")
+    return problems
+
+
+# --- Step 14 ---------------------------------------------------------------
+
+def resolve_next_hop(G, node: str, addr: str, iface: str) -> str | None:
+    """Resolve an observed next hop to a router name.
+
+    IS-IS forms adjacencies over link-local addresses, so FRR installs routes
+    with an fe80:: next hop plus an outgoing interface. A global-address map
+    alone resolves none of them. The outgoing interface is what carries the
+    information, and the generator assigns interfaces deterministically, so
+    (node, interface) -> peer is exact.
+
+    Global next hops are still resolved by address, for any route that carries
+    one.
+    """
+    if iface:
+        peer = TB.interface_map(G)[node].get(iface)
+        if peer:
+            return peer
+    return TB.address_to_node(G).get(addr)
+
+
+def parse_routes(G, node: str, text: str) -> dict[str, list[tuple[str, str]]]:
+    """Destination router -> [(next-hop address, outgoing interface)].
+
+    Returns a list per destination so that an unexpected equal-cost pair is
+    visible rather than silently reduced to its first entry.
+    """
+    idx = TB.node_index(G)
+    by_addr = {TB.loopback(idx[d]).split("/")[0]: d for d in G}
+    out: dict[str, list[tuple[str, str]]] = {}
+
+    blocks = re.split(r"\n(?=\S)", text)
+    for block in blocks:
+        m = re.search(r"([0-9a-f:]+)/128", block, re.I)
+        if not m or m.group(1) not in by_addr:
+            continue
+        d = by_addr[m.group(1)]
+        vias = re.findall(r"via ([0-9a-f:]+)[,\s]+([A-Za-z0-9._-]+)",
+                          block, re.I)
+        if vias:
+            out.setdefault(d, []).extend(vias)
+    return out
+
+
+def forwarding_matches_model(G) -> list[str]:
+    """The strongest single check that the two networks are the same graph."""
+    want = F.next_hops(G)
+    problems = []
+
+    for v in sorted(G):
+        text = vtysh(v, "show ipv6 route isis")
+        routes = parse_routes(G, v, text)
+        for d in sorted(G):
+            if d == v:
+                continue
+            vias = routes.get(d)
+            if not vias:
+                problems.append(f"{v}: no route to {d}")
+                continue
+            if len(vias) > 1:
+                problems.append(f"{v} -> {d}: {len(vias)} next hops; the spec "
+                                f"has no equal-cost ties")
+                continue
+            addr, iface = vias[0]
+            observed = resolve_next_hop(G, v, addr, iface)
+            if observed is None:
+                problems.append(f"{v} -> {d}: next hop {addr} via {iface} "
+                                f"unresolvable")
+            elif observed != want[d][v]:
+                problems.append(f"{v} -> {d}: next hop {observed}, "
+                                f"model says {want[d][v]}")
+    return problems
+
+
+CHECKS = [
+    (7, "IS-IS adjacencies Up", adjacencies_up),
+    (8, "LSDB metrics match the spec", metrics_match),
+    (9, "TI-LFA protection active", tilfa_active),
+    (11, "microloop avoidance disabled", microloop_avoidance_disabled),
+    (12, "ICMPv6 rate limiting disabled", icmp_ratelimit_disabled),
+    (13, "full mesh reachable", full_mesh_reachable),
+    (14, "forwarding matches the model", forwarding_matches_model),
+]
+
+
+def main() -> int:
+    G = T.load_graph()
+    only = None
+    if "--step" in sys.argv:
+        only = int(sys.argv[sys.argv.index("--step") + 1])
+
+    if "--debug" in sys.argv:
+        v = sorted(G)[0]
+        print(f"\n  raw 'show ipv6 route isis' from {v}, first 25 lines:\n")
+        for line in vtysh(v, "show ipv6 route isis").splitlines()[:25]:
+            print(f"    {line}")
+        print(f"\n  parsed: {parse_routes(G, v, vtysh(v, 'show ipv6 route isis'))}\n")
+        return 0
+
+    print(f"\n  Phase 1 verification, spec {T.spec_hash()[:12]}\n")
+    failed = 0
+    for step, name, fn in CHECKS:
+        if only and step != only:
+            continue
+        try:
+            problems = fn(G)
+        except Exception as exc:
+            print(f"  Step {step:<3}{name:38}ERROR  {exc}")
+            failed += 1
+            continue
+        print(f"  Step {step:<3}{name:38}{'ok' if not problems else 'FAIL'}")
+        for p in problems[:4]:
+            print(f"  {'':42}{p}")
+        if len(problems) > 4:
+            print(f"  {'':42}... and {len(problems) - 4} more")
+        failed += bool(problems)
+
+    print()
+    if failed:
+        print(f"  {failed} check(s) failed. Do not begin the campaign.\n")
+        return 1
+    print(f"  Testbed verified against the model. Phase 2 may proceed.\n")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

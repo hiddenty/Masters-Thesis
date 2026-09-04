@@ -1,0 +1,588 @@
+{
+  "name": "abilene-srv6",
+  "type": "clab",
+  "clab": {
+    "config": {
+      "prefix": "clab",
+      "mgmt": {
+        "network": "clab",
+        "bridge": "br-3cec8c3f9c02",
+        "ipv4-subnet": "172.20.20.0/24",
+        "ipv4-gw": "172.20.20.1",
+        "ipv6-subnet": "3fff:172:20:20::/64",
+        "ipv6-gw": "3fff:172:20:20::1",
+        "external-access": true
+      }
+    }
+  },
+  "ssh-pub-keys": [],
+  "nodes": {
+    "atla": {
+      "index": "0",
+      "shortname": "atla",
+      "longname": "clab-abilene-srv6-atla",
+      "fqdn": "atla.abilene-srv6.io",
+      "group": "",
+      "labdir": "/home/ubuntuos/Masters-Thesis/testbed/clab-abilene-srv6/atla",
+      "kind": "linux",
+      "image": "quay.io/frrouting/frr:10.2.1",
+      "mgmt-net": "",
+      "mgmt-intf": "",
+      "mgmt-ipv4-address": "172.20.20.8",
+      "mgmt-ipv4-prefix-length": 24,
+      "mgmt-ipv6-address": "3fff:172:20:20::8",
+      "mgmt-ipv6-prefix-length": 64,
+      "mac-address": "",
+      "labels": {
+        "clab-mgmt-net-bridge": "br-3cec8c3f9c02",
+        "clab-node-group": "",
+        "clab-node-kind": "linux",
+        "clab-node-lab-dir": "/home/ubuntuos/Masters-Thesis/testbed/clab-abilene-srv6/atla",
+        "clab-node-longname": "clab-abilene-srv6-atla",
+        "clab-node-name": "atla",
+        "clab-node-type": "",
+        "clab-owner": "ubuntuos",
+        "clab-topo-file": "/home/ubuntuos/Masters-Thesis/testbed/abilene-srv6.clab.yml",
+        "containerlab": "abilene-srv6"
+      },
+      "port-bindings": [
+      ]
+    },
+    "chin": {
+      "index": "1",
+      "shortname": "chin",
+      "longname": "clab-abilene-srv6-chin",
+      "fqdn": "chin.abilene-srv6.io",
+      "group": "",
+      "labdir": "/home/ubuntuos/Masters-Thesis/testbed/clab-abilene-srv6/chin",
+      "kind": "linux",
+      "image": "quay.io/frrouting/frr:10.2.1",
+      "mgmt-net": "",
+      "mgmt-intf": "",
+      "mgmt-ipv4-address": "172.20.20.4",
+      "mgmt-ipv4-prefix-length": 24,
+      "mgmt-ipv6-address": "3fff:172:20:20::4",
+      "mgmt-ipv6-prefix-length": 64,
+      "mac-address": "",
+      "labels": {
+        "clab-mgmt-net-bridge": "br-3cec8c3f9c02",
+        "clab-node-group": "",
+        "clab-node-kind": "linux",
+        "clab-node-lab-dir": "/home/ubuntuos/Masters-Thesis/testbed/clab-abilene-srv6/chin",
+        "clab-node-longname": "clab-abilene-srv6-chin",
+        "clab-node-name": "chin",
+        "clab-node-type": "",
+        "clab-owner": "ubuntuos",
+        "clab-topo-file": "/home/ubuntuos/Masters-Thesis/testbed/abilene-srv6.clab.yml",
+        "containerlab": "abilene-srv6"
+      },
+      "port-bindings": [
+      ]
+    },
+    "dnvr": {
+      "index": "2",
+      "shortname": "dnvr",
+      "longname": "clab-abilene-srv6-dnvr",
+      "fqdn": "dnvr.abilene-srv6.io",
+      "group": "",
+      "labdir": "/home/ubuntuos/Masters-Thesis/testbed/clab-abilene-srv6/dnvr",
+      "kind": "linux",
+      "image": "quay.io/frrouting/frr:10.2.1",
+      "mgmt-net": "",
+      "mgmt-intf": "",
+      "mgmt-ipv4-address": "172.20.20.11",
+      "mgmt-ipv4-prefix-length": 24,
+      "mgmt-ipv6-address": "3fff:172:20:20::b",
+      "mgmt-ipv6-prefix-length": 64,
+      "mac-address": "",
+      "labels": {
+        "clab-mgmt-net-bridge": "br-3cec8c3f9c02",
+        "clab-node-group": "",
+        "clab-node-kind": "linux",
+        "clab-node-lab-dir": "/home/ubuntuos/Masters-Thesis/testbed/clab-abilene-srv6/dnvr",
+        "clab-node-longname": "clab-abilene-srv6-dnvr",
+        "clab-node-name": "dnvr",
+        "clab-node-type": "",
+        "clab-owner": "ubuntuos",
+        "clab-topo-file": "/home/ubuntuos/Masters-Thesis/testbed/abilene-srv6.clab.yml",
+        "containerlab": "abilene-srv6"
+      },
+      "port-bindings": [
+      ]
+    },
+    "hstn": {
+      "index": "3",
+      "shortname": "hstn",
+      "longname": "clab-abilene-srv6-hstn",
+      "fqdn": "hstn.abilene-srv6.io",
+      "group": "",
+      "labdir": "/home/ubuntuos/Masters-Thesis/testbed/clab-abilene-srv6/hstn",
+      "kind": "linux",
+      "image": "quay.io/frrouting/frr:10.2.1",
+      "mgmt-net": "",
+      "mgmt-intf": "",
+      "mgmt-ipv4-address": "172.20.20.5",
+      "mgmt-ipv4-prefix-length": 24,
+      "mgmt-ipv6-address": "3fff:172:20:20::5",
+      "mgmt-ipv6-prefix-length": 64,
+      "mac-address": "",
+      "labels": {
+        "clab-mgmt-net-bridge": "br-3cec8c3f9c02",
+        "clab-node-group": "",
+        "clab-node-kind": "linux",
+        "clab-node-lab-dir": "/home/ubuntuos/Masters-Thesis/testbed/clab-abilene-srv6/hstn",
+        "clab-node-longname": "clab-abilene-srv6-hstn",
+        "clab-node-name": "hstn",
+        "clab-node-type": "",
+        "clab-owner": "ubuntuos",
+        "clab-topo-file": "/home/ubuntuos/Masters-Thesis/testbed/abilene-srv6.clab.yml",
+        "containerlab": "abilene-srv6"
+      },
+      "port-bindings": [
+      ]
+    },
+    "ipls": {
+      "index": "4",
+      "shortname": "ipls",
+      "longname": "clab-abilene-srv6-ipls",
+      "fqdn": "ipls.abilene-srv6.io",
+      "group": "",
+      "labdir": "/home/ubuntuos/Masters-Thesis/testbed/clab-abilene-srv6/ipls",
+      "kind": "linux",
+      "image": "quay.io/frrouting/frr:10.2.1",
+      "mgmt-net": "",
+      "mgmt-intf": "",
+      "mgmt-ipv4-address": "172.20.20.6",
+      "mgmt-ipv4-prefix-length": 24,
+      "mgmt-ipv6-address": "3fff:172:20:20::6",
+      "mgmt-ipv6-prefix-length": 64,
+      "mac-address": "",
+      "labels": {
+        "clab-mgmt-net-bridge": "br-3cec8c3f9c02",
+        "clab-node-group": "",
+        "clab-node-kind": "linux",
+        "clab-node-lab-dir": "/home/ubuntuos/Masters-Thesis/testbed/clab-abilene-srv6/ipls",
+        "clab-node-longname": "clab-abilene-srv6-ipls",
+        "clab-node-name": "ipls",
+        "clab-node-type": "",
+        "clab-owner": "ubuntuos",
+        "clab-topo-file": "/home/ubuntuos/Masters-Thesis/testbed/abilene-srv6.clab.yml",
+        "containerlab": "abilene-srv6"
+      },
+      "port-bindings": [
+      ]
+    },
+    "kscy": {
+      "index": "5",
+      "shortname": "kscy",
+      "longname": "clab-abilene-srv6-kscy",
+      "fqdn": "kscy.abilene-srv6.io",
+      "group": "",
+      "labdir": "/home/ubuntuos/Masters-Thesis/testbed/clab-abilene-srv6/kscy",
+      "kind": "linux",
+      "image": "quay.io/frrouting/frr:10.2.1",
+      "mgmt-net": "",
+      "mgmt-intf": "",
+      "mgmt-ipv4-address": "172.20.20.9",
+      "mgmt-ipv4-prefix-length": 24,
+      "mgmt-ipv6-address": "3fff:172:20:20::9",
+      "mgmt-ipv6-prefix-length": 64,
+      "mac-address": "",
+      "labels": {
+        "clab-mgmt-net-bridge": "br-3cec8c3f9c02",
+        "clab-node-group": "",
+        "clab-node-kind": "linux",
+        "clab-node-lab-dir": "/home/ubuntuos/Masters-Thesis/testbed/clab-abilene-srv6/kscy",
+        "clab-node-longname": "clab-abilene-srv6-kscy",
+        "clab-node-name": "kscy",
+        "clab-node-type": "",
+        "clab-owner": "ubuntuos",
+        "clab-topo-file": "/home/ubuntuos/Masters-Thesis/testbed/abilene-srv6.clab.yml",
+        "containerlab": "abilene-srv6"
+      },
+      "port-bindings": [
+      ]
+    },
+    "losa": {
+      "index": "6",
+      "shortname": "losa",
+      "longname": "clab-abilene-srv6-losa",
+      "fqdn": "losa.abilene-srv6.io",
+      "group": "",
+      "labdir": "/home/ubuntuos/Masters-Thesis/testbed/clab-abilene-srv6/losa",
+      "kind": "linux",
+      "image": "quay.io/frrouting/frr:10.2.1",
+      "mgmt-net": "",
+      "mgmt-intf": "",
+      "mgmt-ipv4-address": "172.20.20.7",
+      "mgmt-ipv4-prefix-length": 24,
+      "mgmt-ipv6-address": "3fff:172:20:20::7",
+      "mgmt-ipv6-prefix-length": 64,
+      "mac-address": "",
+      "labels": {
+        "clab-mgmt-net-bridge": "br-3cec8c3f9c02",
+        "clab-node-group": "",
+        "clab-node-kind": "linux",
+        "clab-node-lab-dir": "/home/ubuntuos/Masters-Thesis/testbed/clab-abilene-srv6/losa",
+        "clab-node-longname": "clab-abilene-srv6-losa",
+        "clab-node-name": "losa",
+        "clab-node-type": "",
+        "clab-owner": "ubuntuos",
+        "clab-topo-file": "/home/ubuntuos/Masters-Thesis/testbed/abilene-srv6.clab.yml",
+        "containerlab": "abilene-srv6"
+      },
+      "port-bindings": [
+      ]
+    },
+    "nycm": {
+      "index": "7",
+      "shortname": "nycm",
+      "longname": "clab-abilene-srv6-nycm",
+      "fqdn": "nycm.abilene-srv6.io",
+      "group": "",
+      "labdir": "/home/ubuntuos/Masters-Thesis/testbed/clab-abilene-srv6/nycm",
+      "kind": "linux",
+      "image": "quay.io/frrouting/frr:10.2.1",
+      "mgmt-net": "",
+      "mgmt-intf": "",
+      "mgmt-ipv4-address": "172.20.20.10",
+      "mgmt-ipv4-prefix-length": 24,
+      "mgmt-ipv6-address": "3fff:172:20:20::a",
+      "mgmt-ipv6-prefix-length": 64,
+      "mac-address": "",
+      "labels": {
+        "clab-mgmt-net-bridge": "br-3cec8c3f9c02",
+        "clab-node-group": "",
+        "clab-node-kind": "linux",
+        "clab-node-lab-dir": "/home/ubuntuos/Masters-Thesis/testbed/clab-abilene-srv6/nycm",
+        "clab-node-longname": "clab-abilene-srv6-nycm",
+        "clab-node-name": "nycm",
+        "clab-node-type": "",
+        "clab-owner": "ubuntuos",
+        "clab-topo-file": "/home/ubuntuos/Masters-Thesis/testbed/abilene-srv6.clab.yml",
+        "containerlab": "abilene-srv6"
+      },
+      "port-bindings": [
+      ]
+    },
+    "snva": {
+      "index": "8",
+      "shortname": "snva",
+      "longname": "clab-abilene-srv6-snva",
+      "fqdn": "snva.abilene-srv6.io",
+      "group": "",
+      "labdir": "/home/ubuntuos/Masters-Thesis/testbed/clab-abilene-srv6/snva",
+      "kind": "linux",
+      "image": "quay.io/frrouting/frr:10.2.1",
+      "mgmt-net": "",
+      "mgmt-intf": "",
+      "mgmt-ipv4-address": "172.20.20.3",
+      "mgmt-ipv4-prefix-length": 24,
+      "mgmt-ipv6-address": "3fff:172:20:20::3",
+      "mgmt-ipv6-prefix-length": 64,
+      "mac-address": "",
+      "labels": {
+        "clab-mgmt-net-bridge": "br-3cec8c3f9c02",
+        "clab-node-group": "",
+        "clab-node-kind": "linux",
+        "clab-node-lab-dir": "/home/ubuntuos/Masters-Thesis/testbed/clab-abilene-srv6/snva",
+        "clab-node-longname": "clab-abilene-srv6-snva",
+        "clab-node-name": "snva",
+        "clab-node-type": "",
+        "clab-owner": "ubuntuos",
+        "clab-topo-file": "/home/ubuntuos/Masters-Thesis/testbed/abilene-srv6.clab.yml",
+        "containerlab": "abilene-srv6"
+      },
+      "port-bindings": [
+      ]
+    },
+    "sttl": {
+      "index": "9",
+      "shortname": "sttl",
+      "longname": "clab-abilene-srv6-sttl",
+      "fqdn": "sttl.abilene-srv6.io",
+      "group": "",
+      "labdir": "/home/ubuntuos/Masters-Thesis/testbed/clab-abilene-srv6/sttl",
+      "kind": "linux",
+      "image": "quay.io/frrouting/frr:10.2.1",
+      "mgmt-net": "",
+      "mgmt-intf": "",
+      "mgmt-ipv4-address": "172.20.20.12",
+      "mgmt-ipv4-prefix-length": 24,
+      "mgmt-ipv6-address": "3fff:172:20:20::c",
+      "mgmt-ipv6-prefix-length": 64,
+      "mac-address": "",
+      "labels": {
+        "clab-mgmt-net-bridge": "br-3cec8c3f9c02",
+        "clab-node-group": "",
+        "clab-node-kind": "linux",
+        "clab-node-lab-dir": "/home/ubuntuos/Masters-Thesis/testbed/clab-abilene-srv6/sttl",
+        "clab-node-longname": "clab-abilene-srv6-sttl",
+        "clab-node-name": "sttl",
+        "clab-node-type": "",
+        "clab-owner": "ubuntuos",
+        "clab-topo-file": "/home/ubuntuos/Masters-Thesis/testbed/abilene-srv6.clab.yml",
+        "containerlab": "abilene-srv6"
+      },
+      "port-bindings": [
+      ]
+    },
+    "wash": {
+      "index": "10",
+      "shortname": "wash",
+      "longname": "clab-abilene-srv6-wash",
+      "fqdn": "wash.abilene-srv6.io",
+      "group": "",
+      "labdir": "/home/ubuntuos/Masters-Thesis/testbed/clab-abilene-srv6/wash",
+      "kind": "linux",
+      "image": "quay.io/frrouting/frr:10.2.1",
+      "mgmt-net": "",
+      "mgmt-intf": "",
+      "mgmt-ipv4-address": "172.20.20.2",
+      "mgmt-ipv4-prefix-length": 24,
+      "mgmt-ipv6-address": "3fff:172:20:20::2",
+      "mgmt-ipv6-prefix-length": 64,
+      "mac-address": "",
+      "labels": {
+        "clab-mgmt-net-bridge": "br-3cec8c3f9c02",
+        "clab-node-group": "",
+        "clab-node-kind": "linux",
+        "clab-node-lab-dir": "/home/ubuntuos/Masters-Thesis/testbed/clab-abilene-srv6/wash",
+        "clab-node-longname": "clab-abilene-srv6-wash",
+        "clab-node-name": "wash",
+        "clab-node-type": "",
+        "clab-owner": "ubuntuos",
+        "clab-topo-file": "/home/ubuntuos/Masters-Thesis/testbed/abilene-srv6.clab.yml",
+        "containerlab": "abilene-srv6"
+      },
+      "port-bindings": [
+      ]
+    }
+  },
+  "links": [
+    {
+      "endpoints": {
+        "a": {
+          "node": "atla",
+          "interface": "eth1",
+          "mac": "aa:c1:ab:9f:d4:c5",
+          "peer": "z"
+        },
+        "z": {
+          "node": "hstn",
+          "interface": "eth1",
+          "mac": "aa:c1:ab:5d:7e:4b",
+          "peer": "a"
+        }
+      }
+    },
+    {
+      "endpoints": {
+        "a": {
+          "node": "atla",
+          "interface": "eth2",
+          "mac": "aa:c1:ab:47:ed:2d",
+          "peer": "z"
+        },
+        "z": {
+          "node": "ipls",
+          "interface": "eth2",
+          "mac": "aa:c1:ab:95:d0:c5",
+          "peer": "a"
+        }
+      }
+    },
+    {
+      "endpoints": {
+        "a": {
+          "node": "atla",
+          "interface": "eth3",
+          "mac": "aa:c1:ab:19:15:58",
+          "peer": "z"
+        },
+        "z": {
+          "node": "wash",
+          "interface": "eth3",
+          "mac": "aa:c1:ab:19:4d:41",
+          "peer": "a"
+        }
+      }
+    },
+    {
+      "endpoints": {
+        "a": {
+          "node": "chin",
+          "interface": "eth4",
+          "mac": "aa:c1:ab:e5:35:ff",
+          "peer": "z"
+        },
+        "z": {
+          "node": "ipls",
+          "interface": "eth4",
+          "mac": "aa:c1:ab:27:2e:1c",
+          "peer": "a"
+        }
+      }
+    },
+    {
+      "endpoints": {
+        "a": {
+          "node": "chin",
+          "interface": "eth5",
+          "mac": "aa:c1:ab:eb:a1:31",
+          "peer": "z"
+        },
+        "z": {
+          "node": "nycm",
+          "interface": "eth5",
+          "mac": "aa:c1:ab:b4:93:c0",
+          "peer": "a"
+        }
+      }
+    },
+    {
+      "endpoints": {
+        "a": {
+          "node": "dnvr",
+          "interface": "eth6",
+          "mac": "aa:c1:ab:00:bd:9c",
+          "peer": "z"
+        },
+        "z": {
+          "node": "kscy",
+          "interface": "eth6",
+          "mac": "aa:c1:ab:a7:5e:db",
+          "peer": "a"
+        }
+      }
+    },
+    {
+      "endpoints": {
+        "a": {
+          "node": "dnvr",
+          "interface": "eth7",
+          "mac": "aa:c1:ab:05:46:a7",
+          "peer": "z"
+        },
+        "z": {
+          "node": "snva",
+          "interface": "eth7",
+          "mac": "aa:c1:ab:04:fc:2f",
+          "peer": "a"
+        }
+      }
+    },
+    {
+      "endpoints": {
+        "a": {
+          "node": "dnvr",
+          "interface": "eth8",
+          "mac": "aa:c1:ab:96:7b:1b",
+          "peer": "z"
+        },
+        "z": {
+          "node": "sttl",
+          "interface": "eth8",
+          "mac": "aa:c1:ab:8f:2b:5a",
+          "peer": "a"
+        }
+      }
+    },
+    {
+      "endpoints": {
+        "a": {
+          "node": "hstn",
+          "interface": "eth9",
+          "mac": "aa:c1:ab:9a:dd:f1",
+          "peer": "z"
+        },
+        "z": {
+          "node": "kscy",
+          "interface": "eth9",
+          "mac": "aa:c1:ab:b6:d7:ad",
+          "peer": "a"
+        }
+      }
+    },
+    {
+      "endpoints": {
+        "a": {
+          "node": "hstn",
+          "interface": "eth10",
+          "mac": "aa:c1:ab:d0:74:c1",
+          "peer": "z"
+        },
+        "z": {
+          "node": "losa",
+          "interface": "eth10",
+          "mac": "aa:c1:ab:8e:0e:63",
+          "peer": "a"
+        }
+      }
+    },
+    {
+      "endpoints": {
+        "a": {
+          "node": "ipls",
+          "interface": "eth11",
+          "mac": "aa:c1:ab:ab:59:b0",
+          "peer": "z"
+        },
+        "z": {
+          "node": "kscy",
+          "interface": "eth11",
+          "mac": "aa:c1:ab:ab:87:cd",
+          "peer": "a"
+        }
+      }
+    },
+    {
+      "endpoints": {
+        "a": {
+          "node": "losa",
+          "interface": "eth12",
+          "mac": "aa:c1:ab:eb:fe:98",
+          "peer": "z"
+        },
+        "z": {
+          "node": "snva",
+          "interface": "eth12",
+          "mac": "aa:c1:ab:fd:6a:32",
+          "peer": "a"
+        }
+      }
+    },
+    {
+      "endpoints": {
+        "a": {
+          "node": "nycm",
+          "interface": "eth13",
+          "mac": "aa:c1:ab:4c:25:4c",
+          "peer": "z"
+        },
+        "z": {
+          "node": "wash",
+          "interface": "eth13",
+          "mac": "aa:c1:ab:64:15:ed",
+          "peer": "a"
+        }
+      }
+    },
+    {
+      "endpoints": {
+        "a": {
+          "node": "snva",
+          "interface": "eth14",
+          "mac": "aa:c1:ab:34:93:a5",
+          "peer": "z"
+        },
+        "z": {
+          "node": "sttl",
+          "interface": "eth14",
+          "mac": "aa:c1:ab:18:af:ab",
+          "peer": "a"
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,56 @@
+---
+atla:
+    username: 
+    password: 
+    platform: linux
+    hostname: 172.20.20.8
+chin:
+    username: 
+    password: 
+    platform: linux
+    hostname: 172.20.20.4
+dnvr:
+    username: 
+    password: 
+    platform: linux
+    hostname: 172.20.20.11
+hstn:
+    username: 
+    password: 
+    platform: linux
+    hostname: 172.20.20.5
+ipls:
+    username: 
+    password: 
+    platform: linux
+    hostname: 172.20.20.6
+kscy:
+    username: 
+    password: 
+    platform: linux
+    hostname: 172.20.20.9
+losa:
+    username: 
+    password: 
+    platform: linux
+    hostname: 172.20.20.7
+nycm:
+    username: 
+    password: 
+    platform: linux
+    hostname: 172.20.20.10
+snva:
+    username: 
+    password: 
+    platform: linux
+    hostname: 172.20.20.3
+sttl:
+    username: 
+    password: 
+    platform: linux
+    hostname: 172.20.20.12
+wash:
+    username: 
+    password: 
+    platform: linux
+    hostname: 172.20.20.2
