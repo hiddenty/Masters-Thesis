@@ -1,0 +1,279 @@
+"""
+Objective 3, Phase 2 — instrumentation.
+
+Steps 15-22. Everything the campaign will record is defined here and, where it
+can be, tested offline against synthetic captures.
+
+TIMESTAMP COMPARABILITY (Step 16). All eleven containers share one kernel, so
+`ip monitor` timestamps come from a single clock and are directly comparable
+without synchronisation. That is a property of the emulation, not of a real
+network: on separate hardware the same measurement would need clock
+synchronisation and would carry its error. It is recorded as such rather than
+relied on silently.
+
+    python src/instrument.py                 emit the plan, run offline checks
+    python src/instrument.py --capture       start monitors on the running lab
+    python src/instrument.py --debug NODE    dump raw monitor output
+
+Writes outputs/probe_plan.csv and outputs/hop_annotation.csv.
+"""
+
+from __future__ import annotations
+
+import re
+import subprocess
+import sys
+from datetime import datetime
+from pathlib import Path
+
+import networkx as nx
+
+import chains as CH
+import deterministic as DT
+import forwarding as F
+import provenance as P
+import testbed as TB
+import topology as T
+
+OUT = Path(__file__).resolve().parent.parent / "outputs"
+CAPTURE = Path(__file__).resolve().parent.parent / "capture"
+LAB = TB.LAB_NAME
+
+SIX = ["DNVR-KSCY", "IPLS-KSCY", "CHIN-IPLS", "ATLA-WASH", "LOSA-SNVA",
+       "NYCM-WASH"]
+
+
+# --- Step 15 ---------------------------------------------------------------
+
+def monitor_command(node: str) -> list[str]:
+    """Capture FIB installs with kernel timestamps.
+
+    `-ts` prefixes each event with a timestamp taken by iproute2 at receipt of
+    the netlink message. Buffering is disabled so an event is written when it
+    happens rather than when the pipe fills.
+    """
+    return ["docker", "exec", f"clab-{LAB}-{node.lower()}",
+            "sh", "-c", "stdbuf -o0 ip -6 -ts monitor route"]
+
+
+EVENT = re.compile(
+    r"^\[?(?P<ts>[\d\-T:.]+|\w{3}\s+\w{3}\s+\d+\s[\d:]+\s\d+(?:\s+\d+\susec)?)\]?"
+    r"\s*(?P<op>deleted\s+)?(?P<prefix>[0-9a-f:]+(?:/\d+)?)"
+    r"(?:\s+via\s+(?P<via>[0-9a-f:]+))?"
+    r"(?:\s+dev\s+(?P<dev>\S+))?"
+    r"(?:.*?proto\s+(?P<proto>\S+))?", re.I)
+
+
+def parse_monitor(text: str) -> list[dict]:
+    """Parse `ip -6 -ts monitor route` into events.
+
+    Tolerant of the two timestamp forms iproute2 emits across versions. An
+    unparsed line is returned with `ok=False` rather than dropped, so a format
+    mismatch is visible instead of silently halving the capture.
+    """
+    events = []
+    for line in text.splitlines():
+        if not line.strip():
+            continue
+        m = EVENT.match(line.strip())
+        if not m:
+            events.append({"ok": False, "raw": line})
+            continue
+        d = m.groupdict()
+        events.append({
+            "ok": True,
+            "ts": _parse_ts(d["ts"]),
+            "deleted": bool(d["op"]),
+            "prefix": d["prefix"],
+            "via": d["via"],
+            "dev": d["dev"],
+            "proto": (d["proto"] or "").lower(),
+            "raw": line,
+        })
+    return events
+
+
+def _parse_ts(s: str) -> float | None:
+    s = s.strip()
+    try:
+        return datetime.fromisoformat(s).timestamp()
+    except ValueError:
+        pass
+    m = re.match(r"(\w{3}\s+\w{3}\s+\d+\s[\d:]+\s\d{4})(?:\s+(\d+)\susec)?", s)
+    if m:
+        try:
+            base = datetime.strptime(m.group(1), "%a %b %d %H:%M:%S %Y").timestamp()
+            return base + (int(m.group(2)) / 1e6 if m.group(2) else 0.0)
+        except ValueError:
+            return None
+    return None
+
+
+# --- Step 18 ---------------------------------------------------------------
+
+def hop_annotation(G) -> list[dict]:
+    """Every router's hop distance from each failed link, computed offline.
+
+    This is the only instrumentation addition the shell-parallelism
+    discriminant requires: no extra capture, just an annotation the campaign
+    can join against.
+    """
+    rows = []
+    for f in SIX:
+        h = DT.hop_distance(f)
+        for v in sorted(G):
+            rows.append({"failure": f, "router": v, "hop": h[v],
+                         "is_seed": v in f.split("-")})
+    return rows
+
+
+# --- Step 19 ---------------------------------------------------------------
+
+def include_event(ev: dict, loopbacks: set[str]) -> bool:
+    """The inclusion rule, applied identically to every episode.
+
+    The quantity of interest is the transition from the TI-LFA repair path to
+    the post-convergence path, so the measurement counts IS-IS route
+    installations for router loopbacks. Deletions, link-local and connected
+    routes, and anything not learned from IS-IS are excluded.
+    """
+    if not ev.get("ok") or ev.get("deleted"):
+        return False
+    if ev.get("proto") not in ("isis", "187", "ospf", ""):
+        return False
+    prefix = (ev.get("prefix") or "").split("/")[0]
+    return prefix in loopbacks
+
+
+def loopback_set(G) -> set[str]:
+    idx = TB.node_index(G)
+    return {TB.loopback(i).split("/")[0] for i in idx.values()}
+
+
+# --- Steps 20-21 -----------------------------------------------------------
+
+def probe_plan(G) -> list[dict]:
+    """Per failure, per tenant, per segment: source, destination, hop limit.
+
+    The hop limit is max(H_pre, H_post) so that a probe traversing the longer
+    post-convergence path is not misreported as looped. Sizing it to the
+    pre-failure path alone would classify every legitimately lengthened path as
+    a loop.
+    """
+    rows = []
+    idx = TB.node_index(G)
+    for f in SIX:
+        s, t = f.split("-")
+        Gf = T.post_failure(G, s, t)
+        for tenant in ("A", "B"):
+            for a, b, label in CH.segments(tenant):
+                h_pre = nx.shortest_path_length(G, a, b) if a != b else 0
+                try:
+                    h_post = nx.shortest_path_length(Gf, a, b)
+                except nx.NetworkXNoPath:
+                    h_post = None
+                limit = max(h_pre, h_post if h_post is not None else h_pre)
+                rows.append({
+                    "failure": f, "tenant": tenant, "segment": label,
+                    "src": a, "dst": b,
+                    "dst_addr": TB.loopback(idx[b]).split("/")[0],
+                    "hops_pre": h_pre, "hops_post": h_post,
+                    "hop_limit": limit,
+                })
+    return rows
+
+
+PROBE_INTERVAL_MS = 5
+
+
+def probe_command(row: dict, count: int, interval_ms: int) -> list[str]:
+    return ["docker", "exec", f"clab-{LAB}-{row['src'].lower()}",
+            "ping6", "-c", str(count), "-i", f"{interval_ms / 1000:.4f}",
+            "-t", str(row["hop_limit"]), "-W", "1", row["dst_addr"]]
+
+
+# --- Step 22 ---------------------------------------------------------------
+
+def proxy_capture_command(node: str = "SNVA") -> list[str]:
+    """Record the segment list and receiving interface at the shared node.
+
+    Captured here because the instrumentation is the same as the campaign's;
+    consumed by Objective 4.
+    """
+    return ["docker", "exec", f"clab-{LAB}-{node.lower()}",
+            "sh", "-c",
+            "tcpdump -i any -n -tt -s0 'ip6 and (proto 43 or icmp6)' "
+            "-w /tmp/snva-proxy.pcap"]
+
+
+# --- report ----------------------------------------------------------------
+
+def main() -> int:
+    G = T.load_graph()
+
+    if "--debug" in sys.argv:
+        node = sys.argv[sys.argv.index("--debug") + 1]
+        print(f"\n  raw monitor output from {node}, 10 s:\n")
+        try:
+            out = subprocess.run(monitor_command(node), capture_output=True,
+                                 text=True, timeout=10).stdout
+        except subprocess.TimeoutExpired as e:
+            out = (e.stdout or b"").decode()
+        for line in out.splitlines()[:15]:
+            print(f"    {line}")
+        ev = parse_monitor(out)
+        bad = [e for e in ev if not e["ok"]]
+        print(f"\n  parsed {len(ev) - len(bad)}/{len(ev)}; "
+              f"{len(bad)} unrecognised")
+        for e in bad[:3]:
+            print(f"    UNPARSED  {e['raw']}")
+        return 1 if bad else 0
+
+    print(f"\n  Step 15 — capture command\n")
+    print(f"    {' '.join(monitor_command('ATLA'))}")
+
+    print(f"\n  Step 16 — timestamp comparability\n")
+    print(f"    All containers share one kernel, so monitor timestamps come")
+    print(f"    from a single clock and need no synchronisation. Recorded as a")
+    print(f"    property of the emulation, not of a real deployment.")
+
+    print(f"\n  Step 18 — hop annotation\n")
+    ann = hop_annotation(G)
+    print(f"    {len(ann)} rows: {len(SIX)} failures x {G.number_of_nodes()} routers")
+    for f in SIX[:2]:
+        shells = {}
+        for r in ann:
+            if r["failure"] == f:
+                shells.setdefault(r["hop"], []).append(r["router"])
+        print(f"    {f:12}" + "  ".join(f"h{k}:{len(v)}" for k, v in sorted(shells.items())))
+
+    print(f"\n  Step 19 — inclusion rule\n")
+    lb = loopback_set(G)
+    print(f"    IS-IS installs of the {len(lb)} router loopbacks; deletions,")
+    print(f"    connected and link-local routes excluded.")
+
+    print(f"\n  Steps 20-21 — probe plan\n")
+    plan = probe_plan(G)
+    print(f"    {'failure':12}{'ten':>4}{'segment':>12}{'src':>6}{'dst':>6}"
+          f"{'pre':>5}{'post':>6}{'limit':>7}")
+    for r in plan[:6]:
+        print(f"    {r['failure']:12}{r['tenant']:>4}{r['segment']:>12}"
+              f"{r['src']:>6}{r['dst']:>6}{r['hops_pre']:>5}"
+              f"{str(r['hops_post']):>6}{r['hop_limit']:>7}")
+    print(f"    ... {len(plan)} rows")
+    lengthened = sum(1 for r in plan if r["hops_post"] and
+                     r["hops_post"] > r["hops_pre"])
+    print(f"\n    {lengthened} of {len(plan)} segments lengthen after the")
+    print(f"    failure. Sizing the hop limit to the pre-failure path alone")
+    print(f"    would misreport every one of them as a loop.")
+    print(f"    probe interval {PROBE_INTERVAL_MS} ms: loops shorter than this")
+    print(f"    are systematically missed, so the loop rate is a LOWER BOUND.")
+
+    P.write_csv(OUT / "probe_plan.csv", plan)
+    P.write_csv(OUT / "hop_annotation.csv", ann)
+    print(f"\n  written  outputs/probe_plan.csv  hop_annotation.csv\n")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -1,0 +1,129 @@
+"""
+Objective 3 Phase 3 acceptance tests.
+
+The campaign itself needs the lab, but its planning logic does not, and an
+error there would bias all 180 episodes identically and invisibly.
+"""
+
+import pytest
+
+import campaign as C
+import instrument as I
+import testbed as TB
+import topology as T
+
+
+@pytest.fixture(scope="module")
+def G():
+    return T.load_graph()
+
+
+# --- Step 26-27: the plan --------------------------------------------------
+
+def test_plan_is_the_amended_campaign():
+    plan = C.episode_plan()
+    assert len(plan) == 6 * 30 == 180
+    assert {f for f, _ in plan} == set(I.SIX)
+
+
+def test_every_location_gets_the_same_trial_count():
+    counts = {}
+    for f, _ in C.episode_plan():
+        counts[f] = counts.get(f, 0) + 1
+    assert set(counts.values()) == {30}
+
+
+def test_trials_are_distinct_within_a_location():
+    seen = {}
+    for f, t in C.episode_plan():
+        seen.setdefault(f, []).append(t)
+    for f, ts in seen.items():
+        assert sorted(ts) == list(range(30)), f
+
+
+def test_order_is_randomised_not_grouped():
+    """Thirty consecutive trials of one link would confound drift over the
+    campaign with failure location."""
+    plan = C.episode_plan()
+    runs = 1
+    for a, b in zip(plan, plan[1:]):
+        if a[0] != b[0]:
+            runs += 1
+    assert runs > 100, "episodes appear grouped by location"
+
+
+def test_order_is_reproducible_from_the_seed():
+    assert C.episode_plan() == C.episode_plan()
+
+
+def test_order_differs_from_the_unshuffled_plan():
+    naive = [(f, t) for f in I.SIX for t in range(30)]
+    assert C.episode_plan() != naive
+
+
+# --- Step 25: the injection ------------------------------------------------
+
+def test_link_interface_resolves_to_a_real_adjacency(G):
+    for f in I.SIX:
+        node, iface, peer = C.link_interface(G, f)
+        assert {node, peer} == set(f.split("-"))
+        assert G.has_edge(node, peer)
+
+
+def test_interface_matches_the_generated_config(G):
+    """The interface downed must be the one the generator attached to that
+    peer, or the campaign fails the wrong link."""
+    for f in I.SIX:
+        node, iface, peer = C.link_interface(G, f)
+        assert TB.interface_map(G)[node][iface] == peer
+
+
+def test_every_failure_location_is_addressable(G):
+    """Not only the six: the amendment could be revised upward."""
+    for a, b in TB.links(G):
+        node, iface, peer = C.link_interface(G, f"{a}-{b}")
+        assert TB.interface_map(G)[node][iface] == peer
+
+
+# --- Step 28: the capture --------------------------------------------------
+
+def test_capture_parses_node_tagged_lines(G):
+    lb = sorted(I.loopback_set(G))
+    text = (f"ATLA\t[2026-09-03T10:15:32.100000] {lb[0]} via fe80::1 "
+            f"dev eth1 proto isis\n"
+            f"CHIN\t[2026-09-03T10:15:32.200000] {lb[1]} via fe80::2 "
+            f"dev eth2 proto isis\n")
+    ev = C.parse_capture(G, text)
+    assert [e["node"] for e in ev] == ["ATLA", "CHIN"]
+    assert all(e["included"] for e in ev)
+
+
+def test_capture_marks_excluded_events(G):
+    text = ("ATLA\t[2026-09-03T10:15:32.1] fc00:bbbb:0::/64 dev eth1 "
+            "proto kernel\n")
+    ev = C.parse_capture(G, text)
+    assert len(ev) == 1 and not ev[0]["included"]
+
+
+def test_capture_surfaces_unparsed_lines(G):
+    """A format mismatch must appear in the episode record, not vanish."""
+    ev = C.parse_capture(G, "ATLA\tunexpected iproute2 output\n")
+    assert len(ev) == 1 and ev[0]["ok"] is False
+
+
+def test_capture_ignores_lines_without_a_node_tag(G):
+    assert C.parse_capture(G, "no tab here\n") == []
+
+
+# --- timing ----------------------------------------------------------------
+
+def test_probe_run_outlasts_the_capture_window():
+    """Probes must still be running when convergence completes, or the loop
+    detector goes silent before the loops do."""
+    probe_seconds = C.PROBE_COUNT * I.PROBE_INTERVAL_MS / 1000
+    assert probe_seconds >= C.CONVERGE_S
+
+
+def test_settle_exceeds_the_capture_window():
+    """The network must reconverge after restore before the next pre-check."""
+    assert C.SETTLE_S > 0 and C.SETTLE_S >= C.CONVERGE_S
