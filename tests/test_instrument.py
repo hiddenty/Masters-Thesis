@@ -143,7 +143,21 @@ def test_probe_targets_are_resolvable_loopbacks(G):
 
 
 def test_probe_command_carries_the_hop_limit(G):
+    """The hop limit reaches traceroute6 as both -f and -m.
+
+    This test once asserted that the hop limit travelled as -t. BusyBox
+    ping6 reads -t as a TOS value, so every probe it approved ran to its
+    destination and none could expire.
+    """
+    import shlex
     r = I.probe_plan(G)[0]
     cmd = I.probe_command(r, 10, I.PROBE_INTERVAL_MS)
-    assert "-t" in cmd and str(r["hop_limit"]) in cmd
-    assert r["dst_addr"] in cmd
+    assert cmd[:3] == ["docker", "exec", f"clab-{I.LAB}-{r['src'].lower()}"]
+    stamp, trace = cmd[-1].split("; exec ", 1)
+    argv = shlex.split(trace)
+    h = str(r["hop_limit"])
+    assert argv[0] == "traceroute6" and "-I" in argv and "-t" not in argv
+    assert argv[argv.index("-f") + 1] == h
+    assert argv[argv.index("-m") + 1] == h
+    assert argv[-1] == r["dst_addr"]
+    assert f"#!probe={r['failure']},{r['tenant']},{r['segment']}" in stamp

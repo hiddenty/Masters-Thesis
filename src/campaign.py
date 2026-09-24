@@ -131,19 +131,32 @@ def start_probes(G, failure: str) -> list[subprocess.Popen]:
     rows = [r for r in I.probe_plan(G) if r["failure"] == failure]
     return [subprocess.Popen(
         I.probe_command(r, PROBE_COUNT, I.PROBE_INTERVAL_MS),
-        stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
+        stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
         for r in rows]
 
 
+PROBE_WAIT_S = 60
+
+
 def collect_probes(procs) -> str:
+    """Wait for every probe run to exit, then return its output.
+
+    traceroute6 finishes on its own after about 5.6 ms per probe, plus up
+    to -w seconds for each unanswered one. Terminating the docker client
+    early loses whatever the run has not yet delivered, and docker exec
+    does not forward the signal, so traceroute6 would keep running inside
+    the node.
+    """
     out = []
     for p in procs:
-        p.terminate()
         try:
-            s, _ = p.communicate(timeout=5)
+            s, _ = p.communicate(timeout=PROBE_WAIT_S)
         except subprocess.TimeoutExpired:
             p.kill()
-            s = ""
+            s, _ = p.communicate()
+            subprocess.run(["docker", "exec", p.args[2], "killall", "traceroute6"],
+                           capture_output=True)
+            s = (s or "") + "\n#!probe-timeout\n"
         out.append(s or "")
     return "\n".join(out)
 

@@ -46,14 +46,15 @@ SIX = ["DNVR-KSCY", "IPLS-KSCY", "CHIN-IPLS", "ATLA-WASH", "LOSA-SNVA",
 # --- Step 15 ---------------------------------------------------------------
 
 def monitor_command(node: str) -> list[str]:
-    """Capture FIB installs with kernel timestamps.
+    """Capture FIB installs, stamped by iproute2 as it reads each message.
 
-    `-ts` prefixes each event with a timestamp taken by iproute2 at receipt of
-    the netlink message. Buffering is disabled so an event is written when it
-    happens rather than when the pipe fills.
+    -ts prints iproute2's wall clock at receipt as local time, so TZ=UTC
+    pins the zone and the host parses it without guessing. There is no
+    unbuffering wrapper: stdbuf is coreutils, which this BusyBox image does
+    not carry, and its absence left this command capturing nothing.
     """
     return ["docker", "exec", f"clab-{LAB}-{node.lower()}",
-            "sh", "-c", "stdbuf -o0 ip -6 -ts monitor route"]
+            "sh", "-c", "TZ=UTC exec ip -6 -ts monitor route"]
 
 
 EVENT = re.compile(
@@ -93,16 +94,24 @@ def parse_monitor(text: str) -> list[dict]:
     return events
 
 
+_UNIX_EPOCH = datetime(1970, 1, 1)
+
+
 def _parse_ts(s: str) -> float | None:
+    """iproute2 stamp to epoch seconds, read as UTC.
+
+    The monitor runs with TZ=UTC. A naive .timestamp() applies the host's
+    zone instead, which put every install an hour early on a WAT host.
+    """
     s = s.strip()
     try:
-        return datetime.fromisoformat(s).timestamp()
+        return (datetime.fromisoformat(s) - _UNIX_EPOCH).total_seconds()
     except ValueError:
         pass
     m = re.match(r"(\w{3}\s+\w{3}\s+\d+\s[\d:]+\s\d{4})(?:\s+(\d+)\susec)?", s)
     if m:
         try:
-            base = datetime.strptime(m.group(1), "%a %b %d %H:%M:%S %Y").timestamp()
+            base = (datetime.strptime(m.group(1), "%a %b %d %H:%M:%S %Y") - _UNIX_EPOCH).total_seconds()
             return base + (int(m.group(2)) / 1e6 if m.group(2) else 0.0)
         except ValueError:
             return None
@@ -152,6 +161,18 @@ def loopback_set(G) -> set[str]:
 
 # --- Steps 20-21 -----------------------------------------------------------
 
+def metric_hops(G, a, b) -> int:
+    """Hops on the path IS-IS forwards on.
+
+    The longest of the equal-cost metric-shortest paths, since ECMP may
+    hash a probe onto any of them. Without a weight, nx.shortest_path_length
+    counts the fewest-hop path, which under km/10 metrics can be shorter
+    than the path in use, so a probe sized to it expires on a healthy network.
+    """
+    return max(len(path) - 1
+               for path in nx.all_shortest_paths(G, a, b, weight="weight"))
+
+
 def probe_plan(G) -> list[dict]:
     """Per failure, per tenant, per segment: source, destination, hop limit.
 
@@ -167,9 +188,9 @@ def probe_plan(G) -> list[dict]:
         Gf = T.post_failure(G, s, t)
         for tenant in ("A", "B"):
             for a, b, label in CH.segments(tenant):
-                h_pre = nx.shortest_path_length(G, a, b) if a != b else 0
+                h_pre = metric_hops(G, a, b) if a != b else 0
                 try:
-                    h_post = nx.shortest_path_length(Gf, a, b)
+                    h_post = metric_hops(Gf, a, b)
                 except nx.NetworkXNoPath:
                     h_post = None
                 limit = max(h_pre, h_post if h_post is not None else h_pre)
@@ -187,9 +208,28 @@ PROBE_INTERVAL_MS = 5
 
 
 def probe_command(row: dict, count: int, interval_ms: int) -> list[str]:
+    """One traceroute6 run at the plan's hop limit, stamped with its start.
+
+    BusyBox ping6 has no hop-limit option; its -t sets TOS, so the old
+    ping6 form never expired a probe. traceroute6 -f and -m pin the hop
+    limit, and -I sends ICMP echo rather than UDP datagrams. Each probe
+    prints the destination's address if it arrived, another node's
+    address if its hop limit ran out there, an address with !N or
+    similar if unreachable, or * if nothing returned within -w.
+
+    traceroute6 prints no send times, so each run opens with a #!probe
+    line carrying the plan row and the kernel clock, read inside the node
+    just before traceroute6 starts.
+    """
+    h = str(row["hop_limit"])
+    tag = ",".join([row["failure"], row["tenant"], row["segment"],
+                    row["src"], row["dst"], h])
+    stamp = ("python3 -c 'import time; "
+             f"print(\"#!probe={tag} t0_ns=\" + str(time.time_ns()), flush=True)'")
+    trace = ["traceroute6", "-I", "-n", "-f", h, "-m", h, "-q", str(count),
+             "-z", str(interval_ms), "-w", "1", row["dst_addr"]]
     return ["docker", "exec", f"clab-{LAB}-{row['src'].lower()}",
-            "ping6", "-c", str(count), "-i", f"{interval_ms / 1000:.4f}",
-            "-t", str(row["hop_limit"]), "-W", "1", row["dst_addr"]]
+            "sh", "-c", stamp + "; exec " + " ".join(trace)]
 
 
 # --- Step 22 ---------------------------------------------------------------
