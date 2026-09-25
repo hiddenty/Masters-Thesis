@@ -1,10 +1,10 @@
 #!spec_sha256=c9731ff146e1990eb2f1ee6486b11af9126eb852dd55e7ba665b123b818eebc7
-#!code_commit=unavailable
-#!code_dirty=None
+#!code_commit=27fe9f1
+#!code_dirty=False
 #!seed=20260819
-#!python=3.12.3
+#!python=3.14.4
 #!networkx=3.6.1
-#!generated_utc=2026-09-04T14:17:19+00:00
+#!generated_utc=2026-09-25T12:30:27+00:00
 failure,tenant,segment,src,dst,dst_addr,hops_pre,hops_post,hop_limit
 DNVR-KSCY,A,FW->DPI,LOSA,SNVA,fc00:aaaa::9,1,1,1
 DNVR-KSCY,A,DPI->NAT,SNVA,KSCY,fc00:aaaa::6,2,3,3
