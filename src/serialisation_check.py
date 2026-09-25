@@ -36,17 +36,25 @@ import testbed as TB
 import topology as T
 import instrument as I
 import ipaddress
+import os
 
 OUT = Path(__file__).resolve().parent.parent / "outputs"
 LAB = TB.LAB_NAME
 
-TRIGGER = """import os, sys, time
-# Sleep to an absolute epoch, print the wake time, then become ip. Placed in
-# advance so docker exec latency is paid before the trigger, not during it.
+TRIGGER = """import subprocess, sys, time
+# ip is started ahead of the target and reads commands from stdin, so the
+# install at the target is a write to a running process, as zebra's is,
+# rather than an exec. Placed in advance so docker exec latency is paid
+# before the trigger, not during it.
 target, prefix = float(sys.argv[1]), sys.argv[2]
+ip = subprocess.Popen(["/sbin/ip", "-6", "-batch", "-"],
+                      stdin=subprocess.PIPE, text=True)
 time.sleep(max(0.0, target - time.time()))
 print(time.time_ns(), flush=True)
-os.execv("/sbin/ip", ["ip", "-6", "route", "replace", prefix, "dev", "lo"])
+ip.stdin.write(f"route replace {prefix} dev lo\\n")
+ip.stdin.flush()
+ip.stdin.close()
+ip.wait()
 """
 
 # Spread of trigger wake times per repetition, in seconds: the part of the
@@ -143,7 +151,7 @@ def main() -> int:
             continue
         spread = max(offs) - min(offs)
         spreads.append(spread)
-        rows.append({"rep": rep, "n_nodes": len(offs),
+        rows.append({"rep": rep, "n_nodes": len(offs), "vcpus": os.cpu_count(),
                      "trigger_spread_ms": round(WAKE_SPREAD.get(rep, float("nan")) * 1000, 4),
                      "spread_ms": round(spread * 1000, 4),
                      "min_offset_ms": round(min(offs) * 1000, 4),
