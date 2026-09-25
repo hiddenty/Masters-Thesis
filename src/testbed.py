@@ -104,10 +104,12 @@ def clab_topology(G) -> str:
                   f"      binds:",
                   f"        - configs/{v.lower()}/daemons:/etc/frr/daemons",
                   f"        - configs/{v.lower()}/frr.conf:/etc/frr/frr.conf",
-                  f"      exec:",
-                  f"        - sysctl -w net.ipv6.conf.all.forwarding=1",
-                  f"        - sysctl -w net.ipv6.conf.all.seg6_enabled=1",
-                  f"        - sysctl -w net.ipv6.icmp.ratelimit=0"]
+                  f"      sysctls:",
+                  f"        net.ipv6.conf.all.forwarding: 1",
+                  f"        net.ipv6.conf.default.forwarding: 1",
+                  f"        net.ipv6.conf.all.seg6_enabled: 1",
+                  f"        net.ipv6.conf.default.seg6_enabled: 1",
+                  f"        net.ipv6.icmp.ratelimit: 0"]
     lines += ["", "  links:"]
     for j, (a, b) in enumerate(links(G)):
         lines.append(f"    - endpoints: [\"{a.lower()}:eth{j + 1}\", "
@@ -174,6 +176,7 @@ def frr_config(G, v: str) -> str:
             " lsp-gen-interval 1",
             " lsp-refresh-interval 900",
             " spf-interval 1",
+            " spf-delay-ietf init-delay 0 short-delay 0 long-delay 0 holddown 0 time-to-learn 0",
             "!",
             "! Microloop avoidance MUST remain disabled: RFC 8333 local delay",
             "! and RFC 6976 ordered FIB both suppress the phenomenon under study.",
@@ -281,6 +284,11 @@ def timers(G) -> list[dict]:
         for name in ("lsp-gen-interval", "lsp-refresh-interval", "spf-interval"):
             m = re.search(rf"{name} (\S+)", conf)
             rows.append({"node": v, "timer": name,
+                         "value": m.group(1) if m else "unset"})
+        for name in ("init-delay", "short-delay", "long-delay", "holddown",
+                     "time-to-learn"):
+            m = re.search(rf"spf-delay-ietf\b.*?\b{name} (\S+)", conf)
+            rows.append({"node": v, "timer": f"spf-delay-ietf {name}",
                          "value": m.group(1) if m else "unset"})
     return rows
 

@@ -146,6 +146,30 @@ def icmp_ratelimit_disabled(G) -> list[str]:
     return problems
 
 
+def srv6_forwarding_enabled(G) -> list[str]:
+    """IPv6 forwarding and SRH processing, per node and per data interface.
+
+    The September redeploy found both at 0 on every node, because the
+    generator's exec block never ran. seg6_enabled gates SRH processing on
+    the interface a packet arrives on, so every data interface is read,
+    not only all and default.
+    """
+    problems = []
+    for v in sorted(G):
+        out = shell(v, "for k in all default $(ls /sys/class/net | grep -E '^eth[1-9]'); do "
+                       "echo $k $(sysctl -n net.ipv6.conf.$k.forwarding) "
+                       "$(sysctl -n net.ipv6.conf.$k.seg6_enabled); done")
+        rows = [l.split() for l in out.splitlines() if l.strip()]
+        data = [r for r in rows if r[0].startswith("eth")]
+        if len(data) != G.degree(v):
+            problems.append(f"{v}: {len(data)} data interfaces, expected {G.degree(v)}")
+        for r in rows:
+            if r[1:] != ["1", "1"]:
+                problems.append(f"{v}: {r[0]} forwarding, seg6_enabled = "
+                                f"{' '.join(r[1:]) or 'unreadable'}")
+    return problems
+
+
 # --- Step 13 ---------------------------------------------------------------
 
 def full_mesh_reachable(G) -> list[str]:
@@ -242,6 +266,7 @@ CHECKS = [
     (9, "TI-LFA protection active", tilfa_active),
     (11, "microloop avoidance disabled", microloop_avoidance_disabled),
     (12, "ICMPv6 rate limiting disabled", icmp_ratelimit_disabled),
+    (7, "SRv6 forwarding and SRH processing", srv6_forwarding_enabled),
     (13, "full mesh reachable", full_mesh_reachable),
     (14, "forwarding matches the model", forwarding_matches_model),
 ]

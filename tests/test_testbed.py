@@ -134,20 +134,54 @@ def test_tilfa_is_enabled_on_every_interface(G):
         assert conf.count("isis fast-reroute ti-lfa") == G.degree(v)
 
 
-def test_icmp_ratelimit_is_zeroed_at_boot(G):
-    lab = (TB.TESTBED / f"{TB.LAB_NAME}.clab.yml").read_text()
-    assert lab.count("net.ipv6.icmp.ratelimit=0") == G.number_of_nodes()
+def _clab_nodes(G) -> dict:
+    """The emitted topology's nodes, parsed, with no exec block anywhere."""
+    import yaml
+    lab = yaml.safe_load((TB.TESTBED / f"{TB.LAB_NAME}.clab.yml").read_text())
+    nodes = lab["topology"]["nodes"]
+    assert len(nodes) == G.number_of_nodes()
+    assert not [n for n, d in nodes.items() if "exec" in d]
+    return nodes
 
 
-def test_seg6_is_enabled_at_boot(G):
-    lab = (TB.TESTBED / f"{TB.LAB_NAME}.clab.yml").read_text()
-    assert lab.count("seg6_enabled=1") == G.number_of_nodes()
+def test_icmp_ratelimit_is_emitted_as_a_sysctl(G):
+    """Every node's container is created with the ICMPv6 rate limit at 0.
+
+    This test once counted "net.ipv6.icmp.ratelimit=0" in the topology file.
+    The string was there for every node, in an exec block containerlab never
+    ran, so the test passed while every node booted at the default. It now
+    reads the sysctls map, which the runtime applies at creation. Whether
+    the value took effect is checked on the live lab by testbed_verify.
+    """
+    for name, node in _clab_nodes(G).items():
+        assert (node.get("sysctls") or {}).get("net.ipv6.icmp.ratelimit") == 0, name
+
+
+def test_forwarding_and_seg6_are_emitted_as_sysctls(G):
+    """Forwarding and SRH processing on every node, for all interfaces and
+    for the default that interfaces added after creation inherit.
+
+    The earlier test counted "seg6_enabled=1" in the same unexecuted block.
+    """
+    want = {"net.ipv6.conf.all.forwarding": 1,
+            "net.ipv6.conf.default.forwarding": 1,
+            "net.ipv6.conf.all.seg6_enabled": 1,
+            "net.ipv6.conf.default.seg6_enabled": 1}
+    for name, node in _clab_nodes(G).items():
+        got = node.get("sysctls") or {}
+        assert {k: got.get(k) for k in want} == want, name
 
 
 def test_timers_are_recorded_for_every_node(G):
+    """Every Step 10 timer is recorded for every node, and none is unset.
+
+    Eight per node: the three legacy timers and the five spf-delay-ietf
+    parameters, which supersede spf-interval. An unset value means the
+    generator has stopped emitting a timer the record claims to cover.
+    """
     rows = TB.timers(G)
-    assert len(rows) == 3 * G.number_of_nodes()
-    assert all(r["value"] != "unset" for r in rows)
+    assert len(rows) == 8 * G.number_of_nodes()
+    assert not [r for r in rows if r["value"] == "unset"]
 
 
 def test_generated_files_are_marked_generated(G):

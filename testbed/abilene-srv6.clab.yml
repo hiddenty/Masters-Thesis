@@ -10,110 +10,132 @@ topology:
       binds:
         - configs/atla/daemons:/etc/frr/daemons
         - configs/atla/frr.conf:/etc/frr/frr.conf
-      exec:
-        - sysctl -w net.ipv6.conf.all.forwarding=1
-        - sysctl -w net.ipv6.conf.all.seg6_enabled=1
-        - sysctl -w net.ipv6.icmp.ratelimit=0
+      sysctls:
+        net.ipv6.conf.all.forwarding: 1
+        net.ipv6.conf.default.forwarding: 1
+        net.ipv6.conf.all.seg6_enabled: 1
+        net.ipv6.conf.default.seg6_enabled: 1
+        net.ipv6.icmp.ratelimit: 0
     chin:
       kind: linux
       image: quay.io/frrouting/frr:10.2.1
       binds:
         - configs/chin/daemons:/etc/frr/daemons
         - configs/chin/frr.conf:/etc/frr/frr.conf
-      exec:
-        - sysctl -w net.ipv6.conf.all.forwarding=1
-        - sysctl -w net.ipv6.conf.all.seg6_enabled=1
-        - sysctl -w net.ipv6.icmp.ratelimit=0
+      sysctls:
+        net.ipv6.conf.all.forwarding: 1
+        net.ipv6.conf.default.forwarding: 1
+        net.ipv6.conf.all.seg6_enabled: 1
+        net.ipv6.conf.default.seg6_enabled: 1
+        net.ipv6.icmp.ratelimit: 0
     dnvr:
       kind: linux
       image: quay.io/frrouting/frr:10.2.1
       binds:
         - configs/dnvr/daemons:/etc/frr/daemons
         - configs/dnvr/frr.conf:/etc/frr/frr.conf
-      exec:
-        - sysctl -w net.ipv6.conf.all.forwarding=1
-        - sysctl -w net.ipv6.conf.all.seg6_enabled=1
-        - sysctl -w net.ipv6.icmp.ratelimit=0
+      sysctls:
+        net.ipv6.conf.all.forwarding: 1
+        net.ipv6.conf.default.forwarding: 1
+        net.ipv6.conf.all.seg6_enabled: 1
+        net.ipv6.conf.default.seg6_enabled: 1
+        net.ipv6.icmp.ratelimit: 0
     hstn:
       kind: linux
       image: quay.io/frrouting/frr:10.2.1
       binds:
         - configs/hstn/daemons:/etc/frr/daemons
         - configs/hstn/frr.conf:/etc/frr/frr.conf
-      exec:
-        - sysctl -w net.ipv6.conf.all.forwarding=1
-        - sysctl -w net.ipv6.conf.all.seg6_enabled=1
-        - sysctl -w net.ipv6.icmp.ratelimit=0
+      sysctls:
+        net.ipv6.conf.all.forwarding: 1
+        net.ipv6.conf.default.forwarding: 1
+        net.ipv6.conf.all.seg6_enabled: 1
+        net.ipv6.conf.default.seg6_enabled: 1
+        net.ipv6.icmp.ratelimit: 0
     ipls:
       kind: linux
       image: quay.io/frrouting/frr:10.2.1
       binds:
         - configs/ipls/daemons:/etc/frr/daemons
         - configs/ipls/frr.conf:/etc/frr/frr.conf
-      exec:
-        - sysctl -w net.ipv6.conf.all.forwarding=1
-        - sysctl -w net.ipv6.conf.all.seg6_enabled=1
-        - sysctl -w net.ipv6.icmp.ratelimit=0
+      sysctls:
+        net.ipv6.conf.all.forwarding: 1
+        net.ipv6.conf.default.forwarding: 1
+        net.ipv6.conf.all.seg6_enabled: 1
+        net.ipv6.conf.default.seg6_enabled: 1
+        net.ipv6.icmp.ratelimit: 0
     kscy:
       kind: linux
       image: quay.io/frrouting/frr:10.2.1
       binds:
         - configs/kscy/daemons:/etc/frr/daemons
         - configs/kscy/frr.conf:/etc/frr/frr.conf
-      exec:
-        - sysctl -w net.ipv6.conf.all.forwarding=1
-        - sysctl -w net.ipv6.conf.all.seg6_enabled=1
-        - sysctl -w net.ipv6.icmp.ratelimit=0
+      sysctls:
+        net.ipv6.conf.all.forwarding: 1
+        net.ipv6.conf.default.forwarding: 1
+        net.ipv6.conf.all.seg6_enabled: 1
+        net.ipv6.conf.default.seg6_enabled: 1
+        net.ipv6.icmp.ratelimit: 0
     losa:
       kind: linux
       image: quay.io/frrouting/frr:10.2.1
       binds:
         - configs/losa/daemons:/etc/frr/daemons
         - configs/losa/frr.conf:/etc/frr/frr.conf
-      exec:
-        - sysctl -w net.ipv6.conf.all.forwarding=1
-        - sysctl -w net.ipv6.conf.all.seg6_enabled=1
-        - sysctl -w net.ipv6.icmp.ratelimit=0
+      sysctls:
+        net.ipv6.conf.all.forwarding: 1
+        net.ipv6.conf.default.forwarding: 1
+        net.ipv6.conf.all.seg6_enabled: 1
+        net.ipv6.conf.default.seg6_enabled: 1
+        net.ipv6.icmp.ratelimit: 0
     nycm:
       kind: linux
       image: quay.io/frrouting/frr:10.2.1
       binds:
         - configs/nycm/daemons:/etc/frr/daemons
         - configs/nycm/frr.conf:/etc/frr/frr.conf
-      exec:
-        - sysctl -w net.ipv6.conf.all.forwarding=1
-        - sysctl -w net.ipv6.conf.all.seg6_enabled=1
-        - sysctl -w net.ipv6.icmp.ratelimit=0
+      sysctls:
+        net.ipv6.conf.all.forwarding: 1
+        net.ipv6.conf.default.forwarding: 1
+        net.ipv6.conf.all.seg6_enabled: 1
+        net.ipv6.conf.default.seg6_enabled: 1
+        net.ipv6.icmp.ratelimit: 0
     snva:
       kind: linux
       image: quay.io/frrouting/frr:10.2.1
       binds:
         - configs/snva/daemons:/etc/frr/daemons
         - configs/snva/frr.conf:/etc/frr/frr.conf
-      exec:
-        - sysctl -w net.ipv6.conf.all.forwarding=1
-        - sysctl -w net.ipv6.conf.all.seg6_enabled=1
-        - sysctl -w net.ipv6.icmp.ratelimit=0
+      sysctls:
+        net.ipv6.conf.all.forwarding: 1
+        net.ipv6.conf.default.forwarding: 1
+        net.ipv6.conf.all.seg6_enabled: 1
+        net.ipv6.conf.default.seg6_enabled: 1
+        net.ipv6.icmp.ratelimit: 0
     sttl:
       kind: linux
       image: quay.io/frrouting/frr:10.2.1
       binds:
         - configs/sttl/daemons:/etc/frr/daemons
         - configs/sttl/frr.conf:/etc/frr/frr.conf
-      exec:
-        - sysctl -w net.ipv6.conf.all.forwarding=1
-        - sysctl -w net.ipv6.conf.all.seg6_enabled=1
-        - sysctl -w net.ipv6.icmp.ratelimit=0
+      sysctls:
+        net.ipv6.conf.all.forwarding: 1
+        net.ipv6.conf.default.forwarding: 1
+        net.ipv6.conf.all.seg6_enabled: 1
+        net.ipv6.conf.default.seg6_enabled: 1
+        net.ipv6.icmp.ratelimit: 0
     wash:
       kind: linux
       image: quay.io/frrouting/frr:10.2.1
       binds:
         - configs/wash/daemons:/etc/frr/daemons
         - configs/wash/frr.conf:/etc/frr/frr.conf
-      exec:
-        - sysctl -w net.ipv6.conf.all.forwarding=1
-        - sysctl -w net.ipv6.conf.all.seg6_enabled=1
-        - sysctl -w net.ipv6.icmp.ratelimit=0
+      sysctls:
+        net.ipv6.conf.all.forwarding: 1
+        net.ipv6.conf.default.forwarding: 1
+        net.ipv6.conf.all.seg6_enabled: 1
+        net.ipv6.conf.default.seg6_enabled: 1
+        net.ipv6.icmp.ratelimit: 0
 
   links:
     - endpoints: ["atla:eth1", "hstn:eth1"]   # ATLA-HSTN metric 113
