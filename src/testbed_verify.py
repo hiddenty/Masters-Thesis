@@ -170,6 +170,18 @@ def srv6_forwarding_enabled(G) -> list[str]:
     return problems
 
 
+def spf_delay_applied(G) -> list[str]:
+    """Step 10's SPF stanza is in each running config, not only in the file.
+
+    FRR skips a line it rejects at startup, so the generated frr.conf alone
+    does not show what isisd is running with.
+    """
+    want = ("spf-delay-ietf init-delay 0 short-delay 0 long-delay 0 "
+            "holddown 0 time-to-learn 0")
+    return [f"{v}: running config lacks '{want}'" for v in sorted(G)
+            if want not in vtysh(v, "show running-config")]
+
+
 # --- Step 13 ---------------------------------------------------------------
 
 def full_mesh_reachable(G) -> list[str]:
@@ -267,6 +279,7 @@ CHECKS = [
     (11, "microloop avoidance disabled", microloop_avoidance_disabled),
     (12, "ICMPv6 rate limiting disabled", icmp_ratelimit_disabled),
     (7, "SRv6 forwarding and SRH processing", srv6_forwarding_enabled),
+    (10, "SPF delay in the running config", spf_delay_applied),
     (13, "full mesh reachable", full_mesh_reachable),
     (14, "forwarding matches the model", forwarding_matches_model),
 ]
