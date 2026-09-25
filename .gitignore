@@ -19,3 +19,4 @@ derived/
 #   spec/topology.yaml     (Step 4)
 #   outputs/*.csv          counts, Omega_k, P(A), frontier sizes, comparisons
 #   outputs/manifest.csv   SHA-256 of every file under derived/ (Step 5)
+testbed/clab-*/
