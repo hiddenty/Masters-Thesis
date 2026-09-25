@@ -34,18 +34,24 @@ from pathlib import Path
 import provenance as P
 import testbed as TB
 import topology as T
+import instrument as I
+import ipaddress
 
 OUT = Path(__file__).resolve().parent.parent / "outputs"
 LAB = TB.LAB_NAME
 
-TRIGGER = r"""#!/bin/sh
-# Spin until an absolute epoch, then install a route. Placed in advance so that
-# docker exec latency is paid before the trigger, not during it.
-target="$1"; prefix="$2"
-while [ "$(date +%s.%N)" \< "$target" ]; do :; done
-ip -6 route replace "$prefix" dev lo 2>/dev/null
-date +%s.%N
+TRIGGER = """import os, sys, time
+# Sleep to an absolute epoch, print the wake time, then become ip. Placed in
+# advance so docker exec latency is paid before the trigger, not during it.
+target, prefix = float(sys.argv[1]), sys.argv[2]
+time.sleep(max(0.0, target - time.time()))
+print(time.time_ns(), flush=True)
+os.execv("/sbin/ip", ["ip", "-6", "route", "replace", prefix, "dev", "lo"])
 """
+
+# Spread of trigger wake times per repetition, in seconds: the part of the
+# install spread that arose before the install call.
+WAKE_SPREAD: dict[int, float] = {}
 
 
 def _docker(node: str, *args: str, **kw) -> subprocess.CompletedProcess:
@@ -53,30 +59,62 @@ def _docker(node: str, *args: str, **kw) -> subprocess.CompletedProcess:
                           capture_output=True, text=True, **kw)
 
 
+def _is(prefix, net) -> bool:
+    try:
+        return prefix is not None and ipaddress.ip_network(prefix, strict=False) == net
+    except ValueError:
+        return False
+
+
 def prepare(nodes: list[str]) -> None:
     for v in nodes:
-        _docker(v, "sh", "-c",
-                f"cat > /tmp/trig.sh <<'EOF'\n{TRIGGER}EOF\nchmod +x /tmp/trig.sh")
+        _docker(v, "sh", "-c", f"cat > /tmp/trig.py <<'EOF'\n{TRIGGER}EOF")
 
 
 def one_round(nodes: list[str], rep: int, lead: float = 2.0) -> list[float]:
-    """Fire at a common instant; return each node's post-install timestamp."""
+    """Fire at a common instant; return each node's install offset in seconds.
+
+    The install time is the monitor's stamp for the node's own prefix, taken
+    with the instrument the campaign measures gaps with, so the floor and the
+    gaps share units and receipt delay. The earlier trigger stamped with
+    BusyBox date +%s.%N, which has no %N: it fired and stamped at whole
+    seconds, and every repetition reported a spread of zero.
+    """
+    mons = {v: subprocess.Popen(I.monitor_command(v), stdout=subprocess.PIPE,
+                                stderr=subprocess.STDOUT, text=True)
+            for v in nodes}
+    time.sleep(1.0)
     target = time.time() + lead
-    procs = []
-    for i, v in enumerate(nodes):
-        prefix = f"fc00:dddd:{rep}:{i}::/64"
-        procs.append(subprocess.Popen(
-            ["docker", "exec", f"clab-{LAB}-{v.lower()}",
-             "/tmp/trig.sh", f"{target:.6f}", prefix],
-            stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True))
-    out = []
-    for p in procs:
+    nets = {v: ipaddress.ip_network(f"fc00:dddd:{rep}:{i}::/64")
+            for i, v in enumerate(nodes)}
+    trig = [subprocess.Popen(
+                ["docker", "exec", f"clab-{LAB}-{v.lower()}", "python3",
+                 "/tmp/trig.py", f"{target:.6f}", str(nets[v])],
+                stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+            for v in nodes]
+    wake = []
+    for t in trig:
         try:
-            s, _ = p.communicate(timeout=lead + 15)
-            t = float(s.strip().splitlines()[-1])
-            out.append(t - target)
-        except Exception:
-            pass
+            s, _ = t.communicate(timeout=lead + 15)
+            wake.append(int(s.split()[0]) / 1e9 - target)
+        except (subprocess.TimeoutExpired, ValueError, IndexError):
+            t.kill()
+    time.sleep(0.5)
+    for v in nodes:
+        _docker(v, "killall", "ip")
+    out = []
+    for v, m in mons.items():
+        try:
+            text, _ = m.communicate(timeout=5)
+        except subprocess.TimeoutExpired:
+            m.kill()
+            text, _ = m.communicate()
+        hits = [e["ts"] for e in I.parse_monitor(text or "")
+                if e.get("ok") and not e.get("deleted") and _is(e.get("prefix"), nets[v])]
+        if hits:
+            out.append(min(hits) - target)
+    if len(wake) >= 2:
+        WAKE_SPREAD[rep] = max(wake) - min(wake)
     return out
 
 
@@ -106,6 +144,7 @@ def main() -> int:
         spread = max(offs) - min(offs)
         spreads.append(spread)
         rows.append({"rep": rep, "n_nodes": len(offs),
+                     "trigger_spread_ms": round(WAKE_SPREAD.get(rep, float("nan")) * 1000, 4),
                      "spread_ms": round(spread * 1000, 4),
                      "min_offset_ms": round(min(offs) * 1000, 4),
                      "max_offset_ms": round(max(offs) * 1000, 4)})

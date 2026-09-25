@@ -93,6 +93,9 @@ def pre_check(G) -> list[str]:
 
 # --- Steps 15, 20, 28 ------------------------------------------------------
 
+MONITOR_SETTLE_S = 1.0
+
+
 class Monitors:
     """Background `ip monitor` on every node, writing node-tagged lines.
 
@@ -111,17 +114,27 @@ class Monitors:
         for v in self.nodes:
             self.procs[v] = subprocess.Popen(
                 I.monitor_command(v), stdout=subprocess.PIPE,
-                stderr=subprocess.DEVNULL, text=True, bufsize=1)
+                stderr=subprocess.STDOUT, text=True, bufsize=1)
+        # docker exec takes about 50 ms to start its command, longer with
+        # eleven at once on two cores, and a monitor not yet subscribed misses
+        # the first installs of the episode. stderr goes to the log, so a
+        # monitor that fails to start leaves unparsed lines, not silence.
+        time.sleep(MONITOR_SETTLE_S)
         return self
 
     def __exit__(self, *exc):
+        # Stop ip inside each node first. docker exec does not forward a
+        # signal, so terminating the client left ip running in the node,
+        # subscribed to every later route event.
+        for v in self.procs:
+            subprocess.run(["docker", "exec", f"clab-{LAB}-{v.lower()}",
+                            "killall", "ip"], capture_output=True)
         for v, p in self.procs.items():
-            p.terminate()
             try:
                 out, _ = p.communicate(timeout=5)
             except subprocess.TimeoutExpired:
                 p.kill()
-                out = ""
+                out, _ = p.communicate()
             for line in (out or "").splitlines():
                 self.fh.write(f"{v}\t{line}\n")
         self.fh.close()
