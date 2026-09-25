@@ -1,0 +1,26 @@
+
+  spec_sha256      c9731ff146e1990eb2f1ee6486b11af9126eb852dd55e7ba665b123b818eebc7
+  code_commit      5678371
+  code_dirty       False
+  seed             20260819
+  python           3.14.4
+  networkx         3.6.1
+  generated_utc    2026-09-25T18:05:07+00:00
+
+  manifest      verified
+
+
+  Phase 1 verification, spec c9731ff146e1
+
+  Step 7  IS-IS adjacencies Up                  ok
+  Step 8  LSDB metrics match the spec           ok
+  Step 9  TI-LFA protection active              ok
+  Step 11 microloop avoidance disabled          ok
+  Step 12 ICMPv6 rate limiting disabled         ok
+  Step 7  SRv6 forwarding and SRH processing    ok
+  Step 10 SPF delay in the running config       ok
+  Step 13 full mesh reachable                   ok
+  Step 14 forwarding matches the model          ok
+
+  Testbed verified against the model. Phase 2 may proceed.
+
