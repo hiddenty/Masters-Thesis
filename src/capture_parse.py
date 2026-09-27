@@ -16,8 +16,10 @@ Parse contract
   R4  An install of prefix p at node v is a post-t0 event at v that is not a
       deletion, sits in the main table and has proto isis.
   R5  The failed link's own subnet is never an install. An IS-IS re-add of
-      it at a node before that node's first locator install is reported as
-      carryover, since it cannot come from the node's own SPF.
+      it within 100 ms of t0 is reported as carryover: isisd holds LSP
+      regeneration for 100 ms after a topology change (the instability
+      timer in isis_lsp.c), so no SPF reflecting the failure can have run
+      that early, and the route must predate t0.
   R6  A node's first-locator time is its earliest R4 install whose prefix
       lies in the locator block. Seeds get no special treatment.
   R7  Repeat installs of one prefix at one node are kept and reported.
@@ -207,15 +209,13 @@ def first_locator_times(inst, locator_block="fc00:0::/32"):
     return first
 
 
-def carryover(events, t0_us, subnet, first):
-    """IS-IS re-adds of the failed subnet ahead of the node's own SPF burst."""
-    out = []
-    for ev in by_time(events):
-        if (subnet is not None and ev.prefix == subnet and ev.t_us > t0_us
-                and not ev.deleted and ev.proto == "isis" and ev.table == "main"
-                and (ev.node not in first or ev.t_us < first[ev.node])):
-            out.append(ev)
-    return out
+def carryover(events, t0_us, subnet, horizon_us=100_000):
+    """IS-IS re-adds of the failed subnet too early to be SPF output (R5)."""
+    if subnet is None:
+        return []
+    return [ev for ev in by_time(events)
+            if ev.prefix == subnet and t0_us < ev.t_us < t0_us + horizon_us
+            and not ev.deleted and ev.proto == "isis" and ev.table == "main"]
 
 
 def repeats(inst):
@@ -308,7 +308,7 @@ def main(argv=None):
     silent = sorted({e.node for e in p.events} - set(first))
     if silent:
         print(f"no locator install: {', '.join(silent)}")
-    for ev in carryover(p.events, t0.t_us, subnet, first):
+    for ev in carryover(p.events, t0.t_us, subnet):
         print(f"carryover: {ev.node} +{fmt_ms(ev.t_us - t0.t_us)} {ev.prefix} dev {ev.dev}")
     for (node, pfx), evs in sorted(repeats(inst).items(), key=lambda kv: kv[0][0]):
         stamps = ", ".join(f"+{fmt_ms(e.t_us - t0.t_us)} {e.dev}" for e in evs)

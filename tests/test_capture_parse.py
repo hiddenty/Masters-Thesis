@@ -120,13 +120,13 @@ def test_first_locator_ignores_the_failed_subnet():
     p, t0, _, inst = pipeline(TRIAL_001, subnet=subnet)
     first = first_locator_times(inst)
     assert fmt_ms(first["DNVR"] - t0.t_us) == "125.252"   # .446680, not .332099
-    [ev] = carryover(p.events, t0.t_us, subnet, first)
+    [ev] = carryover(p.events, t0.t_us, subnet)
     assert (ev.node, fmt_ms(ev.t_us - t0.t_us)) == ("DNVR", "10.671")
 
 
 def test_atla_readd_after_its_own_spf_is_not_carryover():
     p, t0, subnet, inst = pipeline(TRIAL_000)
-    assert carryover(p.events, t0.t_us, subnet, first_locator_times(inst)) == []
+    assert carryover(p.events, t0.t_us, subnet) == []
 
 
 @pytest.mark.parametrize("trial, prefix, pre, post, loop_us, drop_us", [
@@ -166,3 +166,23 @@ def test_next_hops_line_and_tie():
                        ("C", "D", {"w": 1}), ("D", "A", {"w": 1})])
     with pytest.raises(ValueError, match="tie"):
         next_hops(square, "C", "w")
+
+
+# Reconstructed from the LOSA-SNVA shakedown report (trial 0): offsets are
+# exact, the absolute clock and link-local addresses are placeholders.
+LOSA_SNVA = f"""\
+LOSA    [2026-09-27T12:00:00.000000] Deleted fc00:bbbb:2::/64 nhid 40 via fe80::1 dev eth12 {TAIL}
+LOSA    [2026-09-27T12:00:00.000300] Deleted fc00:bbbb:11::/64 dev eth12 proto kernel metric 256 pref medium
+LOSA    [2026-09-27T12:00:00.012065] fc00:bbbb:11::/64 nhid 21 via fe80::2 dev eth10 {TAIL}
+LOSA    [2026-09-27T12:00:00.132112] fc00:0:9::/48 nhid 21 via fe80::2 dev eth10 {TAIL}
+ATLA    [2026-09-27T12:00:00.151592] fc00:bbbb:11::/64 nhid 31 via fe80::3 dev eth2 {TAIL}
+"""
+
+
+def test_spf_readd_at_a_node_without_locator_change_is_not_carryover():
+    p = load(LOSA_SNVA)
+    t0 = find_t0(p.events, "LOSA", "eth12")
+    subnet = failed_subnet(p.events, t0, "LOSA", "eth12")
+    assert subnet == ipaddress.IPv6Network("fc00:bbbb:11::/64")
+    flagged = [(e.node, fmt_ms(e.t_us - t0.t_us)) for e in carryover(p.events, t0.t_us, subnet)]
+    assert flagged == [("LOSA", "12.065")]   # ATLA at +151.592 is its own SPF output
