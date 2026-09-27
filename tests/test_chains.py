@@ -165,7 +165,7 @@ def test_deterministic_across_hash_seeds():
     for seed in ("0", "1", "42"):
         import os
         env = {**os.environ, "PYTHONHASHSEED": seed}
-        r = subprocess.run([sys.executable, "-c", script], cwd=CH.OUT.parent,
+        r = subprocess.run([sys.executable, "-c", script], cwd=os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
                            capture_output=True, text=True, check=True, env=env)
         results.append(r.stdout.strip())
     assert len(set(results)) == 1 and results[0]

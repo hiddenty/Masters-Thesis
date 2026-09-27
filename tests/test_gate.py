@@ -91,6 +91,7 @@ def test_per_state_measure_is_not_committed():
 
 # --- negative: the gate must close ----------------------------------------
 
+@pytest.mark.real_outputs
 def test_gate_closes_when_a_required_input_is_absent(tmp_path, monkeypatch):
     victim = GA.OUTPUTS / "levels.csv"
     backup = tmp_path / "levels.csv"
