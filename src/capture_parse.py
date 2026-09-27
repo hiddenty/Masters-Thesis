@@ -1,0 +1,320 @@
+"""Parse ip-monitor captures (capture/<failure>/<trial>.log) into events,
+t0 and per-(node, prefix) install times, and compute trace-derived exposure.
+
+Line format (one netlink message per line, node-prefixed by the harness):
+
+  DNVR    [2026-09-25T18:44:27.298139] fc00:0:6::/48 nhid 31 via fe80::a8c1:abff:fee9:34bd dev eth7 proto isis metric 20 pref medium
+  DNVR    [2026-09-25T18:44:27.169754] Deleted fc00:bbbb:5::/64 dev eth6 proto kernel metric 256 pref medium
+
+Parse contract
+  R1  Every line is classified: event, continuation (node prefix but no
+      timestamp), blank, or unparsed. lines == the sum of the four.
+  R2  Timestamps are the container's UTC wall clock at print time (iproute2
+      print_timestamp calls gettimeofday). Stored as integer microseconds
+      since the epoch; only differences are used.
+  R3  t0 is the first Deleted event at the failing node on the failed iface.
+  R4  An install of prefix p at node v is a post-t0 event at v that is not a
+      deletion, sits in the main table and has proto isis.
+  R5  The failed link's own subnet is never an install. An IS-IS re-add of
+      it at a node before that node's first locator install is reported as
+      carryover, since it cannot come from the node's own SPF.
+  R6  A node's first-locator time is its earliest R4 install whose prefix
+      lies in the locator block. Seeds get no special treatment.
+  R7  Repeat installs of one prefix at one node are kept and reported.
+
+Exposure (segment_exposure) walks the mixed forwarding state between
+consecutive installs: a router uses its post-failure next hop from its
+install time onward and its pre-failure one before that; a pre-failure hop
+across the failed link is a drop. It is deliberately independent of the O2
+loop-map code so that each can check the other.
+
+Usage:
+  python capture_parse.py capture/DNVR-KSCY/000.log --failing-node DNVR --failed-iface eth6
+"""
+from __future__ import annotations
+
+import argparse
+import ipaddress
+import re
+import sys
+from dataclasses import dataclass, field
+from datetime import datetime, timedelta, timezone
+
+EPOCH = datetime(1970, 1, 1, tzinfo=timezone.utc)
+ONE_US = timedelta(microseconds=1)
+
+LINE_RE = re.compile(
+    r"^(?P<node>[A-Z]{4})\s+"
+    r"(?:\[(?P<ts>\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{6})\]\s*)?"
+    r"(?P<body>.*)$"
+)
+ROUTE_TYPES = {"unicast", "local", "anycast", "multicast", "broadcast",
+               "unreachable", "blackhole", "prohibit", "throw", "nat"}
+KEYS = {"nhid", "via", "dev", "proto", "table", "metric", "pref", "src"}
+
+
+@dataclass
+class Event:
+    lineno: int
+    node: str
+    t_us: int
+    deleted: bool
+    rtype: str | None
+    prefix: ipaddress.IPv6Network
+    attrs: dict = field(default_factory=dict)
+    raw: str = ""
+
+    @property
+    def dev(self):
+        return self.attrs.get("dev")
+
+    @property
+    def proto(self):
+        return self.attrs.get("proto")
+
+    @property
+    def table(self):
+        return self.attrs.get("table", "main")
+
+
+@dataclass
+class Parse:
+    n_lines: int
+    events: list
+    continuations: list
+    blanks: list
+    unparsed: list
+
+    def balanced(self):
+        return self.n_lines == (len(self.events) + len(self.continuations)
+                                + len(self.blanks) + len(self.unparsed))
+
+
+def ts_to_us(ts):
+    dt = datetime.strptime(ts, "%Y-%m-%dT%H:%M:%S.%f").replace(tzinfo=timezone.utc)
+    return (dt - EPOCH) // ONE_US
+
+
+def fmt_ms(us):
+    """Exact integer microseconds rendered as milliseconds with 3 decimals."""
+    sign = "-" if us < 0 else ""
+    us = abs(us)
+    return f"{sign}{us // 1000}.{us % 1000:03d}"
+
+
+def _parse_body(lineno, node, t_us, body, raw):
+    tokens = body.split()
+    if not tokens:
+        return None
+    deleted = tokens[0] == "Deleted"
+    if deleted:
+        tokens = tokens[1:]
+    rtype = None
+    if tokens and tokens[0] in ROUTE_TYPES:
+        rtype = tokens.pop(0)
+    if not tokens:
+        return None
+    ptok = tokens.pop(0)
+    try:
+        prefix = ipaddress.IPv6Network("::/0" if ptok == "default" else ptok, strict=False)
+    except ValueError:
+        return None
+    attrs, extra, i = {}, [], 0
+    while i < len(tokens):
+        tok = tokens[i]
+        if tok == "encap":
+            j = i + 1
+            while j < len(tokens) and tokens[j] not in KEYS:
+                j += 1
+            attrs["encap"] = " ".join(tokens[i + 1:j])
+            i = j
+        elif tok in KEYS and i + 1 < len(tokens):
+            attrs[tok] = tokens[i + 1]
+            i += 2
+        else:
+            extra.append(tok)
+            i += 1
+    if extra:
+        attrs["extra"] = " ".join(extra)
+    return Event(lineno, node, t_us, deleted, rtype, prefix, attrs, raw)
+
+
+def parse_lines(lines):
+    events, conts, blanks, bad = [], [], [], []
+    n = 0
+    for n, raw in enumerate(lines, 1):
+        line = raw.rstrip("\n")
+        if not line.strip():
+            blanks.append((n, line))
+            continue
+        m = LINE_RE.match(line)
+        if m is None:
+            bad.append((n, line))
+            continue
+        if m["ts"] is None:
+            conts.append((n, line))
+            continue
+        ev = _parse_body(n, m["node"], ts_to_us(m["ts"]), m["body"], line)
+        if ev is None:
+            bad.append((n, line))
+        else:
+            events.append(ev)
+    return Parse(n, events, conts, blanks, bad)
+
+
+def by_time(events):
+    return sorted(events, key=lambda e: (e.t_us, e.lineno))
+
+
+def find_t0(events, failing_node, failed_iface):
+    for ev in by_time(events):
+        if ev.node == failing_node and ev.deleted and ev.dev == failed_iface:
+            return ev
+    raise ValueError(f"no deletion on {failing_node} {failed_iface}")
+
+
+def failed_subnet(events, t0, failing_node, failed_iface, window_us=50_000):
+    """The connected, non-link-local prefix deleted on the failed iface at t0."""
+    for ev in by_time(events):
+        if (ev.node == failing_node and ev.deleted and ev.dev == failed_iface
+                and ev.proto == "kernel" and ev.table == "main"
+                and not ev.prefix.is_link_local
+                and t0.t_us <= ev.t_us <= t0.t_us + window_us):
+            return ev.prefix
+    return None
+
+
+def installs(events, t0_us, exclude=()):
+    """(node, prefix) -> post-t0 installs in time order (R4, R5)."""
+    excluded = set(exclude)
+    out = {}
+    for ev in by_time(events):
+        if (ev.t_us <= t0_us or ev.deleted or ev.table != "main"
+                or ev.proto != "isis" or ev.prefix in excluded):
+            continue
+        out.setdefault((ev.node, ev.prefix), []).append(ev)
+    return out
+
+
+def first_locator_times(inst, locator_block="fc00:0::/32"):
+    block = ipaddress.IPv6Network(locator_block)
+    first = {}
+    for (node, pfx), evs in inst.items():
+        if pfx.subnet_of(block):
+            t = evs[0].t_us
+            if node not in first or t < first[node]:
+                first[node] = t
+    return first
+
+
+def carryover(events, t0_us, subnet, first):
+    """IS-IS re-adds of the failed subnet ahead of the node's own SPF burst."""
+    out = []
+    for ev in by_time(events):
+        if (subnet is not None and ev.prefix == subnet and ev.t_us > t0_us
+                and not ev.deleted and ev.proto == "isis" and ev.table == "main"
+                and (ev.node not in first or ev.t_us < first[ev.node])):
+            out.append(ev)
+    return out
+
+
+def repeats(inst):
+    return {k: v for k, v in inst.items() if len(v) > 1}
+
+
+# --- exposure ------------------------------------------------------------
+
+def next_hops(G, dst, weight):
+    """Next hop of every node toward dst; raises on an equal-cost tie."""
+    import networkx as nx
+    dist, paths = nx.single_source_dijkstra(G, dst, weight=weight)
+    nh = {dst: None}
+    for v, path in paths.items():
+        if v == dst:
+            continue
+        best = [u for u in G.neighbors(v) if dist[u] + G[v][u][weight] == dist[v]]
+        if len(best) != 1:
+            raise ValueError(f"equal-cost tie at {v} toward {dst}: {best}")
+        nh[v] = path[-2]
+    return nh
+
+
+def _walk(src, dst, t, pre_nh, post_nh, t_install, failed):
+    seen, v = [], src
+    while v != dst:
+        if v in seen:
+            return "loop", tuple(seen[seen.index(v):])
+        seen.append(v)
+        ti = t_install.get(v)
+        updated = ti is not None and ti <= t
+        nh = post_nh[v] if updated else pre_nh[v]
+        if not updated and frozenset((v, nh)) == failed:
+            return "drop", v
+        v = nh
+    return "delivered", None
+
+
+def segment_exposure(src, dst, pre_nh, post_nh, t_install, failed_edge, t0_us, t_end_us):
+    """Loop and drop time for traffic src -> dst over [t0, t_end).
+
+    t_install maps router -> install time (us) of the dst prefix. Every
+    router whose pre and post next hops differ must have one.
+    """
+    failed = frozenset(failed_edge)
+    changed = {v for v in pre_nh if v != dst and pre_nh[v] != post_nh[v]}
+    missing = sorted(v for v in changed if t_install.get(v) is None)
+    if missing:
+        raise ValueError(f"next hop changes but no install in the trace: {missing}")
+    cuts = sorted({t0_us, t_end_us}
+                  | {t_install[v] for v in changed if t0_us < t_install[v] < t_end_us})
+    spans = []
+    for ta, tb in zip(cuts, cuts[1:]):
+        kind, detail = _walk(src, dst, ta, pre_nh, post_nh, t_install, failed)
+        if spans and spans[-1][0] == kind and spans[-1][1] == detail:
+            spans[-1][3] = tb
+        else:
+            spans.append([kind, detail, ta, tb])
+    loop_us = sum(tb - ta for k, _, ta, tb in spans if k == "loop")
+    drop_us = sum(tb - ta for k, _, ta, tb in spans if k == "drop")
+    return {"loop_us": loop_us, "drop_us": drop_us, "spans": [tuple(s) for s in spans]}
+
+
+# --- CLI ------------------------------------------------------------------
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    ap.add_argument("log")
+    ap.add_argument("--failing-node", required=True)
+    ap.add_argument("--failed-iface", required=True)
+    ap.add_argument("--locator-block", default="fc00:0::/32")
+    args = ap.parse_args(argv)
+
+    with open(args.log) as fh:
+        p = parse_lines(fh.readlines())
+    print(f"lines {p.n_lines}  events {len(p.events)}  continuations {len(p.continuations)}"
+          f"  blank {len(p.blanks)}  unparsed {len(p.unparsed)}  balanced {p.balanced()}")
+    for n, line in p.continuations + p.unparsed:
+        print(f"  line {n}: {line}")
+
+    t0 = find_t0(p.events, args.failing_node, args.failed_iface)
+    subnet = failed_subnet(p.events, t0, args.failing_node, args.failed_iface)
+    inst = installs(p.events, t0.t_us, exclude=[subnet] if subnet else [])
+    first = first_locator_times(inst, args.locator_block)
+    print(f"t0 {t0.node} line {t0.lineno}  failed subnet {subnet}")
+
+    print("first locator install, ms after t0:")
+    for node, t in sorted(first.items(), key=lambda kv: kv[1]):
+        print(f"  {node}  +{fmt_ms(t - t0.t_us)}")
+    silent = sorted({e.node for e in p.events} - set(first))
+    if silent:
+        print(f"no locator install: {', '.join(silent)}")
+    for ev in carryover(p.events, t0.t_us, subnet, first):
+        print(f"carryover: {ev.node} +{fmt_ms(ev.t_us - t0.t_us)} {ev.prefix} dev {ev.dev}")
+    for (node, pfx), evs in sorted(repeats(inst).items(), key=lambda kv: kv[0][0]):
+        stamps = ", ".join(f"+{fmt_ms(e.t_us - t0.t_us)} {e.dev}" for e in evs)
+        print(f"repeat: {node} {pfx}: {stamps}")
+    return 0 if p.balanced() and not p.unparsed else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())
