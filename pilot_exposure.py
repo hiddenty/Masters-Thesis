@@ -40,7 +40,7 @@ def load_graph(T):
 
 FAILED = ("DNVR", "KSCY")
 FAILING_NODE, FAILED_IFACE = "DNVR", "eth6"
-CAPTURE = ROOT / "capture" / "DNVR-KSCY"
+CAPTURE = ROOT / "capture" / "pilot-2026-09-25-DNVR-KSCY"
 SEGMENTS = [("A", "SNVA", "KSCY", "fc00:0:6::/48"),   # DPI -> NAT, tenant A
             ("B", "SNVA", "IPLS", "fc00:0:5::/48")]   # DPI -> NAT, tenant B
 STAMPED_SPEC = "c9731ff146e1990eb2f1ee6486b11af9126eb852dd55e7ba665b123b818eebc7"

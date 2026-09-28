@@ -30,7 +30,7 @@ from capture_parse import (_walk, failed_subnet, find_t0, fmt_ms,  # noqa: E402
 WEIGHT = "weight"
 FAILURE = "DNVR-KSCY"
 FAILING_NODE, FAILED_IFACE = "DNVR", "eth6"
-CAPTURE = ROOT / "capture" / "DNVR-KSCY"
+CAPTURE = ROOT / "capture" / "pilot-2026-09-25-DNVR-KSCY"
 SEGMENTS = [("A", "SNVA", "KSCY", "fc00:0:6::/48"),   # DPI -> NAT, tenant A
             ("B", "SNVA", "IPLS", "fc00:0:5::/48")]   # DPI -> NAT, tenant B
 
