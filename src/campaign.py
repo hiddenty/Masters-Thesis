@@ -232,14 +232,23 @@ def run_episode(G, failure: str, trial: int) -> dict:
 
 
 def main() -> int:
+    import argparse
+    ap = argparse.ArgumentParser(prog="campaign.py", description="Phase 3 measurement campaign.")
+    ap.add_argument("--trials", type=int, default=TRIALS,
+                    help=f"trials per failure location (default {TRIALS})")
+    ap.add_argument("--failure", metavar="LOCATION",
+                    help="run one failure location only, for example DNVR-KSCY")
+    ap.add_argument("--dry-run", action="store_true",
+                    help="print the plan and the estimated wall time, then stop")
+    args = ap.parse_args()
+    trials, only = args.trials, args.failure
     G = T.load_graph()
-    args = sys.argv[1:]
-    trials = int(args[args.index("--trials") + 1]) if "--trials" in args else TRIALS
-    only = args[args.index("--failure") + 1] if "--failure" in args else None
 
     plan = episode_plan(trials)
     if only:
         plan = [(f, t) for f, t in plan if f == only]
+        if not plan:
+            ap.error(f"unknown failure location {only!r}")
 
     print(f"\n  Phase 3 — measurement campaign, spec {T.spec_hash()[:12]}\n")
     print(f"    {len(I.SIX)} locations x {trials} trials = "
@@ -247,7 +256,7 @@ def main() -> int:
     print(f"    order randomised from the project seed")
     print(f"    first eight: " + ", ".join(f"{f}#{t}" for f, t in plan[:8]))
 
-    if "--dry-run" in args:
+    if args.dry_run:
         per: dict[str, int] = {}
         for f, _ in plan:
             per[f] = per.get(f, 0) + 1
