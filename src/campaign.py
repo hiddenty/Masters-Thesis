@@ -14,11 +14,24 @@ aborted episode until it succeeds would bias the campaign toward whatever
 conditions make the pre-check pass. Every attempt appears in the episode log
 with its outcome, and the analysis can then decide what to do about it.
 
+A LAB THAT GOES DOWN HALTS THE RUN (added 2026-09-28). Three consecutive
+episodes that end aborted or no-recovery stop the run with exit code 3. The
+episodes after them stay unattempted, and --start resumes at the next plan
+position once the lab is repaired, so none is replaced and none is run twice.
+A resumed run writes outputs/episodes-from-NNN.csv beside the first file.
+
+CLOCK STEPS ARE FLAGGED (added 2026-09-28). The capture timestamps are
+CLOCK_REALTIME. Realtime minus monotonic is recorded when the capture starts
+and when it ends, and a change of more than 1 ms marks an otherwise completed
+episode clock-step, because its timeline then contains a jump.
+
     python src/campaign.py --dry-run                 plan only, no lab needed
     python src/campaign.py --failure DNVR-KSCY --trials 2    rehearsal
     python src/campaign.py                           the full campaign
+    python src/campaign.py --start N                 resume a halted run at position N
 
-Writes capture/<failure>/<trial>.log, .probe, and outputs/episodes.csv.
+Writes capture/<failure>/<trial>.log, .probe, and outputs/episodes.csv
+(outputs/episodes-from-NNN.csv for a resumed run).
 """
 
 from __future__ import annotations
@@ -44,6 +57,8 @@ TRIALS = 30
 SETTLE_S = 8.0          # after restore, before the next pre-check
 CONVERGE_S = 6.0        # capture window after the failure
 PROBE_COUNT = 1200      # at 5 ms, six seconds of probing
+HALT_AFTER = 3          # consecutive aborted or no-recovery episodes stop the run
+CLOCK_STEP_TOL_MS = 1.0 # realtime-minus-monotonic change that marks a clock step
 
 
 # --- Step 27 ---------------------------------------------------------------
@@ -189,6 +204,65 @@ def parse_capture(G, text: str) -> list[dict]:
     return events
 
 
+# --- Guards (added 2026-09-28) ---------------------------------------------
+
+def clock_offset() -> float:
+    """Realtime minus monotonic, in seconds.
+
+    Constant unless the realtime clock is stepped: NTP slewing moves both
+    clocks together. In the boot before 2026-09-28 the host paused the VM
+    seven times, and each pause ended with the guest's realtime clock
+    stepped forward.
+    """
+    return time.time() - time.monotonic()
+
+
+def classify_clock_step(status: str, reason: str, off0: float, off1: float,
+                        tol_ms: float = CLOCK_STEP_TOL_MS) -> tuple[str, str, float]:
+    """(status, reason, step in ms) from the offsets taken at the start and
+    end of an episode's capture.
+
+    The capture timestamps are CLOCK_REALTIME, so a step inside the capture
+    puts a jump in the episode's timeline. An episode that otherwise finished
+    ok becomes clock-step, which the analysis excludes. A worse status is kept.
+    """
+    step_ms = round((off1 - off0) * 1000.0, 3)
+    if status == "ok" and abs(step_ms) > tol_ms:
+        return ("clock-step",
+                f"realtime moved {step_ms:+.3f} ms against monotonic", step_ms)
+    return status, reason, step_ms
+
+
+def should_halt(statuses: list[str], n: int = HALT_AFTER) -> bool:
+    """True once the last n episodes all ended aborted or no-recovery.
+
+    Aborted episodes are recorded, not replaced (Step 26). Without a halt, a
+    lab that has gone down turns every remaining planned episode into an
+    abort that can never be run. Halting leaves them unattempted, so the
+    campaign resumes at the next plan position once the lab is repaired, and
+    no episode is run twice.
+    """
+    tail = statuses[-n:]
+    return len(tail) == n and all(s in ("aborted", "no-recovery") for s in tail)
+
+
+def episodes_csv(start: int) -> Path:
+    """The episode log for a run that begins at plan position `start`. A
+    resumed run writes beside the file of the run it continues."""
+    return OUT / ("episodes.csv" if start == 1 else f"episodes-from-{start:03d}.csv")
+
+
+def resume_command(only: str | None, trials: int, position: int) -> str:
+    """The command that continues a halted run at `position`."""
+    parts = ["python src/campaign.py"]
+    if only:
+        parts.append(f"--failure {only}")
+    if trials != TRIALS:
+        parts.append(f"--trials {trials}")
+    parts.append(f"--start {position}")
+    return " ".join(parts)
+
+
 # --- Step 23 ---------------------------------------------------------------
 
 def run_episode(G, failure: str, trial: int) -> dict:
@@ -196,7 +270,7 @@ def run_episode(G, failure: str, trial: int) -> dict:
     log = CAPTURE / failure / f"{trial:03d}.log"
     rec = {"failure": failure, "trial": trial, "node": node, "iface": iface,
            "status": "", "events": 0, "included": 0, "unparsed": 0,
-           "duration_s": 0.0, "reason": ""}
+           "duration_s": 0.0, "clock_step_ms": "", "reason": ""}
 
     problems = pre_check(G)
     if problems:
@@ -204,6 +278,7 @@ def run_episode(G, failure: str, trial: int) -> dict:
         rec["reason"] = problems[0][:120]
         return rec
 
+    off0 = clock_offset()
     t0 = time.time()
     probes = start_probes(G, failure)
     try:
@@ -216,6 +291,7 @@ def run_episode(G, failure: str, trial: int) -> dict:
             collect_probes(probes))
         set_link(node, iface, up=True)
 
+    off1 = clock_offset()
     rec["duration_s"] = round(time.time() - t0, 3)
     events = parse_capture(G, log.read_text())
     rec["events"] = len(events)
@@ -228,6 +304,8 @@ def run_episode(G, failure: str, trial: int) -> dict:
     if post:
         rec["status"] = "no-recovery"
         rec["reason"] = post[0][:120]
+    rec["status"], rec["reason"], rec["clock_step_ms"] = classify_clock_step(
+        rec["status"], rec["reason"], off0, off1)
     return rec
 
 
@@ -240,6 +318,8 @@ def main() -> int:
                     help="run one failure location only, for example DNVR-KSCY")
     ap.add_argument("--dry-run", action="store_true",
                     help="print the plan and the estimated wall time, then stop")
+    ap.add_argument("--start", type=int, default=1, metavar="N",
+                    help="resume a halted run at position N of the same seeded plan")
     args = ap.parse_args()
     trials, only = args.trials, args.failure
     G = T.load_graph()
@@ -249,28 +329,35 @@ def main() -> int:
         plan = [(f, t) for f, t in plan if f == only]
         if not plan:
             ap.error(f"unknown failure location {only!r}")
+    start = args.start
+    if not 1 <= start <= len(plan):
+        ap.error(f"--start must be between 1 and {len(plan)}")
 
     print(f"\n  Phase 3 — measurement campaign, spec {T.spec_hash()[:12]}\n")
-    print(f"    {len(I.SIX)} locations x {trials} trials = "
-          f"{len(I.SIX) * trials} episodes")
+    locs = sorted({f for f, _ in plan})
+    print(f"    {len(locs)} location{'' if len(locs) == 1 else 's'} x {trials} "
+          f"trials = {len(plan)} episodes")
+    if start > 1:
+        print(f"    resuming at position {start}: {len(plan) - start + 1} episodes left")
     print(f"    order randomised from the project seed")
-    print(f"    first eight: " + ", ".join(f"{f}#{t}" for f, t in plan[:8]))
+    print(f"    first eight: " + ", ".join(f"{f}#{t}" for f, t in plan[start - 1:start + 7]))
 
     if args.dry_run:
         per: dict[str, int] = {}
-        for f, _ in plan:
+        for f, _ in plan[start - 1:]:
             per[f] = per.get(f, 0) + 1
         print(f"\n    episodes per location")
         for k, v in sorted(per.items()):
             node, iface, peer = link_interface(G, k)
             print(f"      {k:12}{v:>4}   fail {node}:{iface} (peer {peer})")
-        est = len(plan) * (CONVERGE_S + SETTLE_S + 12) / 60
+        est = (len(plan) - start + 1) * (CONVERGE_S + SETTLE_S + 12) / 60
         print(f"\n    estimated wall time {est:.0f} min\n")
         return 0
 
     CAPTURE.mkdir(exist_ok=True)
     rows = []
-    for n, (f, t) in enumerate(plan, start=1):
+    halted_at = None
+    for n, (f, t) in enumerate(plan[start - 1:], start=start):
         rec = run_episode(G, f, t)
         rows.append(rec)
         flag = "" if rec["status"] == "ok" else f"  <- {rec['status']}"
@@ -278,15 +365,29 @@ def main() -> int:
               f"{rec['included']:>3} installs  {rec['duration_s']:>5.1f}s{flag}")
         if rec["unparsed"]:
             print(f"          {rec['unparsed']} unparsed monitor lines")
+        if should_halt([r["status"] for r in rows]):
+            halted_at = n
+            break
 
-    P.write_csv(OUT / "episodes.csv", rows)
+    csv_path = episodes_csv(start)
+    P.write_csv(csv_path, rows)
     ok = sum(1 for r in rows if r["status"] == "ok")
     print(f"\n    {ok} of {len(rows)} episodes completed")
-    for status in ("aborted", "no-recovery"):
+    for status in ("aborted", "no-recovery", "clock-step"):
         n = sum(1 for r in rows if r["status"] == status)
         if n:
             print(f"    {n} {status} — recorded, not replaced")
-    print(f"\n  written  outputs/episodes.csv  capture/<failure>/<trial>.log\n")
+    shown = csv_path.relative_to(ROOT) if csv_path.is_relative_to(ROOT) else csv_path
+    print(f"\n  written  {shown}  capture/<failure>/<trial>.log\n")
+    if halted_at is not None:
+        print(f"  HALTED at position {halted_at} of {len(plan)}: {HALT_AFTER} consecutive "
+              f"episodes ended aborted or no-recovery.")
+        if halted_at < len(plan):
+            print(f"  Repair the lab, confirm the pre-check passes, then resume with\n"
+                  f"    {resume_command(only, trials, halted_at + 1)}\n")
+        else:
+            print("  The halt came on the last planned episode, so nothing remains.\n")
+        return 3
     return 0 if ok else 1
 
 
