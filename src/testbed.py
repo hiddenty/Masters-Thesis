@@ -23,6 +23,12 @@ from a next-hop address to a router name is total:
     SRv6 locator    fc00:0:<i>::/48
     link j, side s  fc00:bbbb:<j>::<s>/64     j = 0..13, s in {1,2}
     IS-IS NET       49.0001.0000.0000.<i>.00
+
+Every data-plane address lies inside DATA_PLANE_BLOCK (fc00::/16), and every
+router rejects that block. A router that loses its route to a data-plane
+prefix, as a PLR does when its link fails, then drops the packet itself with
+an ICMPv6 Destination Unreachable instead of following the management
+network's IPv6 default route out eth0.
 """
 
 from __future__ import annotations
@@ -39,6 +45,10 @@ TESTBED = ROOT / "testbed"
 
 FRR_IMAGE = "quay.io/frrouting/frr:10.2.1"
 LAB_NAME = "abilene-srv6"
+
+# Every data-plane address in the plan above lies inside this block, and each
+# router rejects it, so no data-plane packet can leave through eth0.
+DATA_PLANE_BLOCK = "fc00::/16"
 
 
 # --- addressing ------------------------------------------------------------
@@ -151,8 +161,14 @@ def frr_config(G, v: str) -> str:
                 f" isis circuit-type level-2-only",
                 f" isis network point-to-point",
                 f" isis metric {metric}",
-                f" isis fast-reroute ti-lfa level-2",
                 "!"]
+
+    out += ["! Data-plane catch-all. When a PLR's route over the failed link",
+            "! goes, traffic dies at the PLR, as the model's drop state requires,",
+            "! instead of leaving through eth0 on the management network's IPv6",
+            "! default route. Every IS-IS route is longer and wins over it.",
+            f"ipv6 route {DATA_PLANE_BLOCK} reject",
+            "!"]
 
     out += ["segment-routing",
             " srv6",
@@ -294,8 +310,15 @@ def timers(G) -> list[dict]:
 
 
 def main() -> int:
+    import argparse
+    ap = argparse.ArgumentParser(
+        prog="testbed.py",
+        description="Emit the testbed from the frozen specification into testbed/, "
+                    "then check the round trip.")
+    ap.add_argument("--check", action="store_true",
+                    help="round-trip check only; write nothing")
+    check_only = ap.parse_args().check
     G = T.load_graph()
-    check_only = "--check" in sys.argv
 
     if not check_only:
         written = emit(G)

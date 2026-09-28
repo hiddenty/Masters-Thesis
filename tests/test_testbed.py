@@ -128,10 +128,39 @@ def test_no_microloop_avoidance_is_emitted(G):
             assert "delay-install" not in line.lower()
 
 
-def test_tilfa_is_enabled_on_every_interface(G):
+def test_tilfa_is_not_emitted(G):
+    """FRR 10.2.1 cannot install an SRv6 TI-LFA repair, so the setting only
+    added SPF work. In the CPU control of 2026-09-28 it doubled the median
+    install spread on DNVR-KSCY (42.8 against 20.5 ms, p = 0.00005). The
+    thesis models each PLR as a drop until its own install, which needs no
+    repair."""
     for v in G:
         conf = (TB.TESTBED / "configs" / v.lower() / "frr.conf").read_text()
-        assert conf.count("isis fast-reroute ti-lfa") == G.degree(v)
+        live = [l for l in conf.splitlines() if not l.strip().startswith("!")]
+        assert not [l for l in live if "fast-reroute" in l], v
+
+
+def test_every_router_rejects_the_data_plane_block(G):
+    """Without it, a PLR whose route over the failed link has gone sends the
+    traffic out eth0 on the management network's IPv6 default route, where
+    the model has it dropped."""
+    line = f"\nipv6 route {TB.DATA_PLANE_BLOCK} reject\n"
+    for v in G:
+        conf = (TB.TESTBED / "configs" / v.lower() / "frr.conf").read_text()
+        assert conf.count(line) == 1, v
+
+
+def test_the_rejected_block_covers_every_data_plane_prefix(G):
+    """A prefix outside the block would still leave through eth0 when its
+    route is lost."""
+    import ipaddress
+    block = ipaddress.ip_network(TB.DATA_PLANE_BLOCK)
+    idx = TB.node_index(G)
+    prefixes = [TB.loopback(i) for i in idx.values()]
+    prefixes += [TB.locator(i) for i in idx.values()]
+    prefixes += [TB.link_addr(j, s) for j in range(len(TB.links(G))) for s in (1, 2)]
+    for p in prefixes:
+        assert ipaddress.ip_interface(p).network.subnet_of(block), p
 
 
 def _clab_nodes(G) -> dict:
