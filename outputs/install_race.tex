@@ -1,0 +1,45 @@
+%#!spec_sha256=c9731ff146e1990eb2f1ee6486b11af9126eb852dd55e7ba665b123b818eebc7
+%#!code_commit=d5fd225
+%#!code_dirty=True
+%#!seed=20260819
+%#!python=3.14.4
+%#!networkx=3.6.1
+%#!generated_utc=2026-10-10T05:51:47+00:00
+% Requires \usepackage{booktabs,tabularx}.
+\begin{table}[htbp]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\caption{The install race per single-link failure $f$. $U_f$: routers whose next
+hop towards a chain locator changes (SNVA \texttt{fc00:0:9::/48}, KSCY \texttt{fc00:0:6::/48}, CHIN \texttt{fc00:0:2::/48}). $U^{C}_f \subseteq U_f$: members
+whose entry chain traffic can consult in some installed set. Endpoints of $f$ in
+bold. Cycles: forwarding cycles chain traffic can enter, $^{*}$ marking a cycle
+through the PLR. $|\Omega_f|$: reachable informed sets. Two-set states:
+$\sum_{I \in \Omega_f} 2^{|I \cap U|}$ with $U = U_f$ and with $U = U^{C}_f$.}
+\label{tab:install-race}
+\begin{tabularx}{\textwidth}{@{}l>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}p{2.4cm}>{\raggedright\arraybackslash}p{2.5cm}rrr@{}}
+\toprule
+ & & & & & \multicolumn{2}{c}{Two-set states} \\
+\cmidrule(l){6-7}
+$f$ & $U_f$ & $U^{C}_f$ & Cycles & $|\Omega_f|$ & $U_f$ & $U^{C}_f$ \\
+\midrule
+ATLA--HSTN & -- & -- & -- & 198 & 198 & 198 \\
+ATLA--IPLS & \textbf{ATLA}, WASH & -- & -- & 182 & 572 & 182 \\
+ATLA--WASH & \textbf{WASH} & -- & -- & 161 & 322 & 161 \\
+CHIN--IPLS & ATLA, \textbf{CHIN}, HSTN, \textbf{IPLS}, LOSA, NYCM & ATLA, \textbf{IPLS} & ATLA--IPLS$^{*}$ & 164 & 4320 & 536 \\
+CHIN--NYCM & \textbf{NYCM}, WASH & -- & -- & 113 & 358 & 113 \\
+DNVR--KSCY & ATLA, \textbf{DNVR}, \textbf{KSCY}, LOSA, NYCM, SNVA, STTL & \textbf{DNVR}, LOSA, SNVA & DNVR--SNVA$^{*}$, LOSA--SNVA & 200 & 6480 & 912 \\
+DNVR--SNVA & ATLA, \textbf{DNVR}, LOSA, NYCM, \textbf{SNVA} & \textbf{SNVA} & -- & 140 & 2136 & 280 \\
+DNVR--STTL & \textbf{STTL} & -- & -- & 115 & 230 & 115 \\
+HSTN--KSCY & \textbf{HSTN} & -- & -- & 192 & 384 & 192 \\
+HSTN--LOSA & \textbf{HSTN} & -- & -- & 172 & 344 & 172 \\
+IPLS--KSCY & ATLA, HSTN, \textbf{IPLS}, \textbf{KSCY}, LOSA, NYCM, SNVA & HSTN, \textbf{KSCY} & HSTN--KSCY$^{*}$ & 209 & 7592 & 682 \\
+LOSA--SNVA & HSTN, \textbf{LOSA} & HSTN, \textbf{LOSA} & HSTN--LOSA$^{*}$ & 140 & 504 & 504 \\
+NYCM--WASH & \textbf{WASH} & -- & -- & 112 & 224 & 112 \\
+SNVA--STTL & \textbf{STTL} & -- & -- & 100 & 200 & 100 \\
+\bottomrule
+\end{tabularx}
+
+\smallskip
+\raggedright No equal-cost ties towards any destination, before or after any single-link failure.
+\end{table}
