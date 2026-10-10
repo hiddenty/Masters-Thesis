@@ -62,14 +62,20 @@ def p_space(G: nx.Graph, Gf: nx.Graph, s: str) -> set[str]:
     return {x for x in dg if df.get(x) == dg[x]}
 
 
-def extended_p_space(G: nx.Graph, Gf: nx.Graph, s: str, far: str) -> set[str]:
-    """P-space of s, extended through each neighbour of s other than the far
-    end of the failed link (RFC 9855)."""
-    space = p_space(G, Gf, s)
-    for n in G.neighbors(s):
-        if n != far:
-            space |= p_space(G, Gf, n)
-    return space
+def repair_p_space(G: nx.Graph, Gf: nx.Graph, plr: str, first_hop: str) -> set[str]:
+    """Nodes a repair can reach without the failed link: the P-space of the
+    PLR, extended through the repair's first hop only.
+
+    A repair along the post-convergence path is sent to one neighbour, the
+    post-convergence first hop, so only that neighbour's P-space helps. Until
+    10 October 2026 the P-space was extended through every neighbour of the
+    PLR. At ATLA-IPLS that sent ATLA's repair for IPLS to WASH with no
+    segment, because IPLS is reachable without the failed link from HSTN; but
+    WASH's pre-failure route to IPLS runs back through ATLA, so the repair
+    looped. With the first hop alone it needs one segment, NYCM, and no other
+    repair changes.
+    """
+    return p_space(G, Gf, plr) | p_space(G, Gf, first_hop)
 
 
 def q_space(G: nx.Graph, Gf: nx.Graph, d: str) -> set[str]:
@@ -85,7 +91,7 @@ def tilfa_repair(G: nx.Graph, Gf: nx.Graph, plr: str, far: str, d: str) -> dict:
     steer the packet onto that path irrespective of downstream state.
     """
     post = nx.shortest_path(Gf, plr, d, weight=W)
-    Pspace = extended_p_space(G, Gf, plr, far)
+    Pspace = repair_p_space(G, Gf, plr, post[1])
     Qspace = q_space(G, Gf, d)
 
     i_p = max(i for i, x in enumerate(post) if x in Pspace)

@@ -127,7 +127,56 @@ def test_no_repair_needs_more_than_one_segment(G):
                 if F.protects(G, plr, d, s, t):
                     depths.append(F.tilfa_repair(G, Gf, plr, far, d)["n_segments"])
     assert max(depths) <= 1, f"multi-segment repair found: max {max(depths)}"
-    assert depths.count(0) == 77 and depths.count(1) == 33
+    assert depths.count(0) == 76 and depths.count(1) == 34
+
+
+def _pre_failure_path(table, u, target):
+    path = [u]
+    while path[-1] != target:
+        path.append(table[target][path[-1]])
+        assert len(path) <= 12, "forwarding loop in a converged table"
+    return path
+
+
+def test_every_repair_holds_whatever_has_installed(G):
+    """A repair consults, after the PLR, the routes from its first hop to the
+    PQ node and from the PQ node to the destination (or from the first hop to
+    the destination when it needs no segment). If none of those routes
+    changes with the failure, the walk is the same under every installed set,
+    so the repair cannot loop during convergence. Checked for all 110."""
+    pre = F.next_hops(G)
+    checked = 0
+    for s, t in T.failure_locations(G):
+        Gf = T.post_failure(G, s, t)
+        post = F.next_hops(Gf)
+        for plr, far in ((s, t), (t, s)):
+            for d in G:
+                if not F.protects(G, plr, d, s, t):
+                    continue
+                r = F.tilfa_repair(G, Gf, plr, far, d)
+                legs = ([(r["first_hop"], r["segments"][0]), (r["segments"][0], d)]
+                        if r["segments"] else [(r["first_hop"], d)])
+                for a, target in legs:
+                    if a == target:
+                        continue
+                    walk = _pre_failure_path(pre, a, target)
+                    changed = F.affected_set(pre, post, target)
+                    assert not _uses(walk, s, t), (f"{s}-{t}", plr, d, walk)
+                    assert not set(walk[:-1]) & changed, (f"{s}-{t}", plr, d, walk)
+                checked += 1
+    assert checked == 110
+
+
+def test_the_atla_ipls_repair_goes_through_nycm(G):
+    """The repair the all-neighbour P-space got wrong. IPLS is reachable
+    without the failed link from HSTN, but the repair goes to WASH, whose
+    pre-failure route to IPLS runs back through ATLA."""
+    Gf = T.post_failure(G, "ATLA", "IPLS")
+    r = F.tilfa_repair(G, Gf, "ATLA", "IPLS", "IPLS")
+    assert r["first_hop"] == "WASH"
+    assert (r["kind"], r["segments"]) == ("pq_node", ["NYCM"])
+    pre = F.next_hops(G)
+    assert pre["IPLS"]["WASH"] == "ATLA"
 
 
 # --- Steps 15-16 -----------------------------------------------------------
