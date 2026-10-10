@@ -43,6 +43,14 @@ def test_csv_is_readable_by_pandas_ignoring_the_header(tmp_path):
     assert list(df.columns) == ["a", "b"] and len(df) == 2
 
 
+def test_text_carries_provenance_as_comments(tmp_path):
+    P.write_text(tmp_path / "t.tex", "\\begin{table}\n\\end{table}")
+    lines = (tmp_path / "t.tex").read_text().splitlines()
+    assert lines[0] == f"%#!spec_sha256={T.spec_hash()}"
+    assert all(ln.startswith("%#!") for ln in lines[:-2])
+    assert lines[-2:] == ["\\begin{table}", "\\end{table}"]
+
+
 def test_json_carries_provenance(tmp_path):
     P.write_json(tmp_path / "t.json", {"orderings": 148808})
     body = json.loads((tmp_path / "t.json").read_text())

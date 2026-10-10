@@ -148,6 +148,23 @@ def write_json(path: Path, payload: dict | list) -> dict:
     return meta
 
 
+def write_text(path: Path, text: str, comment: str = "%") -> dict:
+    """Write a text artefact, such as a LaTeX table, under the same stamp.
+
+    The provenance block becomes leading comment lines, `%#!key=value` for
+    LaTeX, so the file still compiles, still says where it came from, and
+    turns up in the same grep for `#!spec_sha256` as every CSV.
+    """
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    meta = stamp()
+    with open(path, "w") as f:
+        for k, v in meta.items():
+            f.write(f"{comment}{_STAMP_PREFIX}{k}={v}\n")
+        f.write(text if text.endswith("\n") else text + "\n")
+    return meta
+
+
 # --- Manifest for the regenerable dumps ------------------------------------
 
 def update_manifest(directory: Path | None = None) -> list[dict]:
