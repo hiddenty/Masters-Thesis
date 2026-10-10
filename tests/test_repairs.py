@@ -249,3 +249,36 @@ def test_a_rule_to_a_longer_table_number_is_caught(G):
     state = healthy_state(G, "LOSA")
     wrong = state.replace("200:\tfrom all lookup 100", "200:\tfrom all lookup 1000")
     assert any("rule 200" in p for p in R.node_problems(G, "LOSA", wrong))
+
+
+# --- the live test's plan ---------------------------------------------------
+
+def test_chain_failures_are_the_ones_chain_traffic_can_reach():
+    _, rows = P.read_csv(F.OUT / "install_race.csv")
+    assert set(R.CHAIN_FAILURES) == {r["failure"] for r in rows if r["U_f_chain"]}
+
+
+def test_demo_watches_either_endpoint_of_losa_snva(G):
+    near = R.demo_plan(G, "LOSA-SNVA")
+    assert (near["acting"], near["at"], near["detection"]) == ("LOSA", "LOSA", "admin down")
+    assert (near["destination"], near["first_hop"], near["pq"]) == ("SNVA", "HSTN", "KSCY")
+    far = R.demo_plan(G, "LOSA-SNVA", at="SNVA")
+    assert (far["acting"], far["at"], far["detection"]) == ("LOSA", "SNVA", "carrier loss")
+    assert (far["destination"], far["first_hop"], far["pq"]) == ("LOSA", "DNVR", "HSTN")
+
+
+def test_every_demo_pings_across_the_failed_link(G):
+    pre = F.next_hops(G)
+    for failure in R.CHAIN_FAILURES:
+        for at in failure.split("-"):
+            plan = R.demo_plan(G, failure, at)
+            other = ({*failure.split("-")} - {at}).pop()
+            assert pre[plan["destination"]][at] == other, (failure, at)
+            assert plan["first_hop"] != other
+
+
+def test_demo_refuses_a_router_off_the_link(G):
+    with pytest.raises(ValueError):
+        R.demo_plan(G, "LOSA-SNVA", at="KSCY")
+    with pytest.raises(ValueError):
+        R.demo_plan(G, "LOSA-KSCY")

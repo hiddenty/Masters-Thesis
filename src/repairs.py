@@ -40,7 +40,10 @@ repairs included, so `install` is idempotent and runs before every episode.
     python src/repairs.py --install          install on the running lab
     python src/repairs.py --check            verify every router
     python src/repairs.py --show NODE        print a router's install script
-    python src/repairs.py --demo LOSA-SNVA   live repair test (A5, A13)
+    python src/repairs.py --demo LOSA-SNVA [--at SNVA]   live repair test
+    python src/repairs.py --demo all         both endpoints of every failure
+                                             chain traffic can reach (A5, A13);
+                                             writes outputs/repair_demos.csv
 """
 
 from __future__ import annotations
@@ -386,72 +389,130 @@ def _counter(node: str, sid: str) -> int | None:
     return int(m.group(1)) if m else None
 
 
-def demo(G, failure: str, hold_ms: int = 10_000) -> int:
-    """Fail one link with the acting endpoint's SPF held back, so it stays on
-    its repair long enough to see: the lookup lands in table 100, pings to
-    the far endpoint get through, the PQ node unwraps them, and the plain
-    route returns when the SPF runs. The lab is restored afterwards."""
-    a, b = failure.split("-")
-    node, peer = sorted((a, b))                 # act on the first, as the campaign does
+# Every failure at which chain traffic can reach a changed route (U_f_chain
+# non-empty in outputs/install_race.csv). A5 asks for the repair at both
+# endpoints of each.
+CHAIN_FAILURES = ("CHIN-IPLS", "DNVR-KSCY", "DNVR-SNVA", "IPLS-KSCY", "LOSA-SNVA")
+DEMOS = F.OUT / "repair_demos.csv"
+
+
+def demo_plan(G, failure: str, at: str | None = None) -> dict:
+    """What one live test does. The link is taken down from its alphabetically
+    first endpoint, as the campaign does; the router watched is either
+    endpoint, so the far one sees carrier loss instead of an administrative
+    down. It pings a destination whose route crosses the failed link: the
+    other endpoint when the direct link is its route there."""
+    s, t = sorted(failure.upper().split("-"))
+    if not G.has_edge(s, t):
+        raise ValueError(f"{failure} is not a link")
+    at = (at or s).upper()
+    if at not in (s, t):
+        raise ValueError(f"{at} is not an endpoint of {s}-{t}")
+    other = t if at == s else s
+    pre = F.next_hops(G)
+    dest = next(d for d in [other] + sorted(set(G) - {at, other})
+                if pre[d][at] == other)
+    r = repairs(G)[(at, dest)]
+    return {"failure": f"{s}-{t}", "acting": s, "iface": interface_to(G, s, t),
+            "at": at, "detection": "admin down" if at == s else "carrier loss",
+            "destination": dest, "kind": r["kind"], "first_hop": r["first_hop"],
+            "pq": r["segments"][0] if r["segments"] else ""}
+
+
+def _ready(G, tries: int = 6) -> list[str]:
+    """Wait for a converged lab with its repairs in place."""
+    import testbed_verify as TV         # here: testbed_verify imports this module
+    bad = []
+    for _ in range(tries):
+        bad = install(G) + TV.forwarding_matches_model(G) + problems(G)
+        if not bad:
+            return []
+        time.sleep(5)
+    return bad
+
+
+def demo(G, failure: str, at: str | None = None, hold_ms: int = 10_000) -> dict:
+    """Fail one link with the watched router's SPF held back, so it stays on
+    its repair long enough to see: the lookup lands in table 100, pings get
+    through, the PQ node unwraps them, and the plain route returns when the
+    SPF runs. The lab is restored afterwards. Returns the record."""
+    plan = demo_plan(G, failure, at)
     idx = TB.node_index(G)
-    iface = interface_to(G, node, peer)
-    target = TB.loopback(idx[peer]).split("/")[0]
-    r = repairs(G)[(node, peer)]
-    pq = r["segments"][0] if r["segments"] else None
-    print(f"\n  {failure}: {node} repairs {peer}'s routes via {r['first_hop']}"
+    at, acting, pq = plan["at"], plan["acting"], plan["pq"]
+    target = TB.loopback(idx[plan["destination"]]).split("/")[0]
+    row = dict(plan, route_during="", lookup_on_repair=False, sent=5, received=0,
+               decap_before="", decap_after="", seconds_to_plain="", route_after="",
+               restored=False, passed=False, reason="")
+    print(f"\n  {plan['failure']}, repair at {at} ({plan['detection']}): {at} reaches "
+          f"{plan['destination']} via {plan['first_hop']}"
           + (f", wrapped to {pq} ({decap_sid(idx[pq])})" if pq else ", unwrapped"))
 
-    bad = problems(G)
+    bad = _ready(G)
     if bad:
-        print("  repairs not in place; run --install first:")
-        for p in bad[:6]:
-            print(f"    {p}")
-        return 1
+        row["reason"] = "lab not ready: " + bad[0][:100]
+        print(f"  {row['reason']}")
+        return row
 
     before = _counter(pq, decap_sid(idx[pq])) if pq else None
     ok = {}
-    _spf_delay(node, hold_ms)
+    _spf_delay(at, hold_ms)
     t0 = time.time()
     try:
-        shell(node, f"ip link set {iface} down")
+        shell(acting, f"ip link set {plan['iface']} down")
         time.sleep(0.3)
-        route = shell(node, f"ip -6 route get {target}").stdout.strip()
-        print(f"\n  route at {node} 0.3 s after the failure:\n    {route}")
-        ok["lookup reaches the repair"] = on_repair(route)
-        ping = shell(node, f"ping6 -c 5 -W 1 {target} 2>&1 | tail -2").stdout.strip()
+        route = shell(at, f"ip -6 route get {target}").stdout.strip()
+        row["route_during"] = route
+        print(f"\n  route at {at} 0.3 s after the failure:\n    {route}")
+        ok["lookup reaches the repair"] = row["lookup_on_repair"] = on_repair(route)
+        ping = shell(at, f"ping6 -c 5 -W 1 {target} 2>&1 | tail -2").stdout.strip()
         print(f"\n  ping {target} while repairing:\n    " + ping.replace("\n", "\n    "))
         m = re.search(r"(\d+) (?:packets )?received", ping)
-        ok["pings delivered on the repair"] = bool(m) and int(m.group(1)) >= 3
+        row["received"] = int(m.group(1)) if m else 0
+        ok["pings delivered on the repair"] = row["received"] >= 3
         if pq:
             after = _counter(pq, decap_sid(idx[pq]))
+            row["decap_before"] = "" if before is None else before
+            row["decap_after"] = "" if after is None else after
             print(f"\n  {pq} decapsulation counter: {before} -> {after}")
             if before is not None and after is not None:
                 ok[f"{pq} unwrapped the repaired packets"] = after - before >= 3
         deadline = t0 + hold_ms / 1000 + 10
         while time.time() < deadline:
-            route = shell(node, f"ip -6 route get {target}").stdout.strip()
+            route = shell(at, f"ip -6 route get {target}").stdout.strip()
             if on_plain_route(route):
                 break
             time.sleep(0.2)
-        print(f"\n  route at {node} {time.time() - t0:.1f} s after the failure:"
+        row["route_after"] = route
+        row["seconds_to_plain"] = round(time.time() - t0, 1) if on_plain_route(route) else ""
+        print(f"\n  route at {at} {time.time() - t0:.1f} s after the failure:"
               f"\n    {route}")
         ok["plain route back after the SPF"] = on_plain_route(route)
     finally:
-        shell(node, f"ip link set {iface} up")
-        _spf_delay(node, 0)
+        shell(acting, f"ip link set {plan['iface']} up")
+        _spf_delay(at, 0)
 
     time.sleep(8)
-    reinstall = install(G)
-    after_check = problems(G)
+    left = install(G) + problems(G)
+    row["restored"] = not left
     print()
     for name, passed in ok.items():
         print(f"  {'ok  ' if passed else 'FAIL'}  {name}")
-    print(f"  {'ok  ' if not reinstall and not after_check else 'FAIL'}  "
-          f"lab restored, repairs reinstalled")
-    for p in (reinstall + after_check)[:6]:
+    print(f"  {'ok  ' if not left else 'FAIL'}  lab restored, repairs reinstalled")
+    for p in left[:6]:
         print(f"        {p}")
-    print("\n  Run src/testbed_verify.py before any measurement.\n")
-    return 0 if all(ok.values()) and not reinstall and not after_check else 1
+    row["passed"] = all(ok.values()) and not left
+    if not row["passed"]:
+        row["reason"] = next((n for n, v in ok.items() if not v), "not restored")
+    return row
+
+
+def demo_all(G) -> list[dict]:
+    """Both endpoints of every failure chain traffic can reach (A5, A13)."""
+    rows = []
+    for failure in CHAIN_FAILURES:
+        for at in sorted(failure.split("-")):
+            rows.append(demo(G, failure, at))
+    return rows
 
 
 def main() -> int:
@@ -461,15 +522,39 @@ def main() -> int:
     g.add_argument("--install", action="store_true")
     g.add_argument("--check", action="store_true")
     g.add_argument("--show", metavar="NODE")
-    g.add_argument("--demo", metavar="FAILURE")
+    g.add_argument("--demo", metavar="FAILURE",
+                   help="a link such as LOSA-SNVA, or 'all' for both endpoints "
+                        "of every failure chain traffic can reach")
+    ap.add_argument("--at", metavar="NODE",
+                    help="with --demo FAILURE: the endpoint whose repair is "
+                         "watched (default: the one that takes the link down)")
     args = ap.parse_args()
     G = T.load_graph()
 
     if args.show:
         print(install_script(G, args.show.upper()), end="")
         return 0
+    if args.demo and args.demo.lower() == "all":
+        import provenance as P
+        rows = demo_all(G)
+        P.write_csv(DEMOS, rows)
+        print(f"\n  {'failure':11}{'at':6}{'detection':14}{'to':6}{'repair':16}"
+              f"{'pings':7}{'decap':9}{'plain at':10}result")
+        for r in rows:
+            decap = (f"+{r['decap_after'] - r['decap_before']}"
+                     if r["decap_after"] != "" and r["decap_before"] != "" else "-")
+            how = f"via {r['first_hop']}" + (f", {r['pq']}" if r["pq"] else "")
+            plain = f"{r['seconds_to_plain']} s" if r["seconds_to_plain"] != "" else "-"
+            print(f"  {r['failure']:11}{r['at']:6}{r['detection']:14}{r['destination']:6}"
+                  f"{how:16}{r['received']}/{r['sent']:<5}{decap:9}{plain:10}"
+                  f"{'ok' if r['passed'] else 'FAIL ' + r['reason']}")
+        print(f"\n  written  outputs/repair_demos.csv\n"
+              f"  Run src/testbed_verify.py before any measurement.\n")
+        return 0 if all(r["passed"] for r in rows) else 1
     if args.demo:
-        return demo(G, args.demo.upper())
+        row = demo(G, args.demo, args.at)
+        print("\n  Run src/testbed_verify.py before any measurement.\n")
+        return 0 if row["passed"] else 1
     if args.install:
         bad = install(G)
         for p in bad:
