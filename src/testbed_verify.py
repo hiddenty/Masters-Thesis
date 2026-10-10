@@ -19,6 +19,7 @@ import sys
 from pathlib import Path
 
 import forwarding as F
+import repairs as R
 import testbed as TB
 import topology as T
 
@@ -107,14 +108,12 @@ def metrics_match(G) -> list[str]:
 
 
 # --- Step 9 ----------------------------------------------------------------
-
-def tilfa_active(G) -> list[str]:
-    problems = []
-    for v in sorted(G):
-        out = vtysh(v, "show isis fast-reroute summary")
-        if "ti-lfa" not in out.lower() and "protected" not in out.lower():
-            problems.append(f"{v}: no TI-LFA protection reported")
-    return problems
+# FRR cannot install SRv6 TI-LFA repairs, so the repairs are installed by
+# src/repairs.py and this step checks that they are in every kernel: table 100,
+# the decapsulation SIDs, the policy rules and the reject table. It replaces a
+# check on `show isis fast-reroute summary` that could not fail: it accepted
+# any output containing "protected", and the summary always prints a row
+# headed "Unprotected".
 
 
 # --- Step 11 ---------------------------------------------------------------
@@ -275,7 +274,7 @@ def forwarding_matches_model(G) -> list[str]:
 CHECKS = [
     (7, "IS-IS adjacencies Up", adjacencies_up),
     (8, "LSDB metrics match the spec", metrics_match),
-    (9, "TI-LFA protection active", tilfa_active),
+    (9, "TI-LFA repairs installed", R.problems),
     (11, "microloop avoidance disabled", microloop_avoidance_disabled),
     (12, "ICMPv6 rate limiting disabled", icmp_ratelimit_disabled),
     (7, "SRv6 forwarding and SRH processing", srv6_forwarding_enabled),

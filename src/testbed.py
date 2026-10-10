@@ -25,10 +25,15 @@ from a next-hop address to a router name is total:
     IS-IS NET       49.0001.0000.0000.<i>.00
 
 Every data-plane address lies inside DATA_PLANE_BLOCK (fc00::/16), and every
-router rejects that block. A router that loses its route to a data-plane
-prefix, as a PLR does when its link fails, then drops the packet itself with
-an ICMPv6 Destination Unreachable instead of following the management
-network's IPv6 default route out eth0.
+router rejects that block from REJECT_TABLE, which its policy rules consult
+after the TI-LFA repairs (src/repairs.py) and before the main table's
+default route. A router that loses its route to a data-plane prefix, as a PLR
+does when its link fails, takes the repair; a packet with no repair dies at
+the router with an ICMPv6 Destination Unreachable instead of following the
+management network's IPv6 default route out eth0.
+
+    testbed/repairs/<node>.sh    each router's repairs, emitted here and
+                                 installed by `python src/repairs.py --install`
 """
 
 from __future__ import annotations
@@ -47,8 +52,11 @@ FRR_IMAGE = "quay.io/frrouting/frr:10.2.1"
 LAB_NAME = "abilene-srv6"
 
 # Every data-plane address in the plan above lies inside this block, and each
-# router rejects it, so no data-plane packet can leave through eth0.
+# router rejects it, so no data-plane packet can leave through eth0. The reject
+# sits in its own table: a lookup that lands on an unreachable route ends rule
+# processing, so in the main table it would hide the repairs (src/repairs.py).
 DATA_PLANE_BLOCK = "fc00::/16"
+REJECT_TABLE = 200
 
 
 # --- addressing ------------------------------------------------------------
@@ -119,6 +127,8 @@ def clab_topology(G) -> str:
                   f"        net.ipv6.conf.default.forwarding: 1",
                   f"        net.ipv6.conf.all.seg6_enabled: 1",
                   f"        net.ipv6.conf.default.seg6_enabled: 1",
+                  f"        net.ipv6.conf.all.ignore_routes_with_linkdown: 1",
+                  f"        net.ipv6.conf.default.ignore_routes_with_linkdown: 1",
                   f"        net.ipv6.icmp.ratelimit: 0"]
     lines += ["", "  links:"]
     for j, (a, b) in enumerate(links(G)):
@@ -163,11 +173,13 @@ def frr_config(G, v: str) -> str:
                 f" isis metric {metric}",
                 "!"]
 
-    out += ["! Data-plane catch-all. When a PLR's route over the failed link",
-            "! goes, traffic dies at the PLR, as the model's drop state requires,",
-            "! instead of leaving through eth0 on the management network's IPv6",
-            "! default route. Every IS-IS route is longer and wins over it.",
-            f"ipv6 route {DATA_PLANE_BLOCK} reject",
+    out += ["! Data-plane catch-all, in its own table. Policy rules installed by",
+            "! src/repairs.py consult the main table, then the TI-LFA repairs,",
+            "! then this table, so a packet with neither a route nor a repair",
+            "! dies here instead of leaving through eth0 on the management",
+            "! network's IPv6 default route. In the main table it would end the",
+            "! lookup before the repairs were reached.",
+            f"ipv6 route {DATA_PLANE_BLOCK} reject table {REJECT_TABLE}",
             "!"]
 
     out += ["segment-routing",
@@ -228,6 +240,8 @@ def emit(G) -> list[Path]:
         (d / "frr.conf").write_text(frr_config(G, v))
         (d / "daemons").write_text(DAEMONS)
         written += [d / "frr.conf", d / "daemons"]
+    import repairs as R                 # here: repairs imports this module
+    written += R.emit(G)
     return written
 
 
@@ -326,6 +340,8 @@ def main() -> int:
         print(f"    {LAB_NAME}.clab.yml   {G.number_of_nodes()} nodes, "
               f"{G.number_of_edges()} links")
         print(f"    configs/<node>/frr.conf, daemons")
+        print(f"    repairs/<node>.sh   TI-LFA repairs, installed with "
+              f"src/repairs.py --install")
 
     print(f"\n  Step 5 — round trip against the frozen specification\n")
     problems = round_trip_problems()

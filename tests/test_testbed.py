@@ -132,8 +132,8 @@ def test_tilfa_is_not_emitted(G):
     """FRR 10.2.1 cannot install an SRv6 TI-LFA repair, so the setting only
     added SPF work. In the CPU control of 2026-09-28 it doubled the median
     install spread on DNVR-KSCY (42.8 against 20.5 ms, p = 0.00005). The
-    thesis models each PLR as a drop until its own install, which needs no
-    repair."""
+    repairs are computed by forwarding.tilfa_repair and installed under FRR
+    by src/repairs.py instead."""
     for v in G:
         conf = (TB.TESTBED / "configs" / v.lower() / "frr.conf").read_text()
         live = [l for l in conf.splitlines() if not l.strip().startswith("!")]
@@ -141,13 +141,16 @@ def test_tilfa_is_not_emitted(G):
 
 
 def test_every_router_rejects_the_data_plane_block(G):
-    """Without it, a PLR whose route over the failed link has gone sends the
-    traffic out eth0 on the management network's IPv6 default route, where
-    the model has it dropped."""
-    line = f"\nipv6 route {TB.DATA_PLANE_BLOCK} reject\n"
+    """Without it, a packet with neither a route nor a repair leaves through
+    eth0 on the management network's IPv6 default route. The reject sits in
+    its own table: in the main table an unreachable match ends the policy
+    lookup before the repairs in table 100 are reached."""
+    line = f"\nipv6 route {TB.DATA_PLANE_BLOCK} reject table {TB.REJECT_TABLE}\n"
+    in_main = f"\nipv6 route {TB.DATA_PLANE_BLOCK} reject\n"
     for v in G:
         conf = (TB.TESTBED / "configs" / v.lower() / "frr.conf").read_text()
         assert conf.count(line) == 1, v
+        assert in_main not in conf, v
 
 
 def test_the_rejected_block_covers_every_data_plane_prefix(G):
@@ -196,6 +199,17 @@ def test_forwarding_and_seg6_are_emitted_as_sysctls(G):
             "net.ipv6.conf.default.forwarding": 1,
             "net.ipv6.conf.all.seg6_enabled": 1,
             "net.ipv6.conf.default.seg6_enabled": 1}
+    for name, node in _clab_nodes(G).items():
+        got = node.get("sysctls") or {}
+        assert {k: got.get(k) for k in want} == want, name
+
+
+def test_linkdown_routes_are_ignored(G):
+    """A route whose interface has lost carrier is skipped, so the far
+    endpoint of a failed link takes its repair even where a route is not
+    held through a nexthop object."""
+    want = {"net.ipv6.conf.all.ignore_routes_with_linkdown": 1,
+            "net.ipv6.conf.default.ignore_routes_with_linkdown": 1}
     for name, node in _clab_nodes(G).items():
         got = node.get("sysctls") or {}
         assert {k: got.get(k) for k in want} == want, name

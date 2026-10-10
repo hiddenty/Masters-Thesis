@@ -43,6 +43,7 @@ from pathlib import Path
 
 import instrument as I
 import provenance as P
+import repairs as R
 import testbed as TB
 import testbed_verify as TV
 import topology as T
@@ -97,13 +98,15 @@ def set_link(node: str, iface: str, up: bool) -> None:
 # --- Step 24 ---------------------------------------------------------------
 
 def pre_check(G) -> list[str]:
-    """The Step 14 comparison, run per episode.
+    """The Step 14 comparison and the repair check, run per episode.
 
     Not once at the start: state drift across 180 episodes is otherwise
     invisible, and an episode begun from a wrong pre-failure state measures
-    a transition the model does not describe.
+    a transition the model does not describe. The repairs are reinstalled
+    first, because the previous episode's administrative down deleted every
+    repair that ran through the failed link.
     """
-    return TV.forwarding_matches_model(G)
+    return R.install(G) + TV.forwarding_matches_model(G) + R.problems(G)
 
 
 # --- Steps 15, 20, 28 ------------------------------------------------------
