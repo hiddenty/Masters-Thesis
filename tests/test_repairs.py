@@ -80,11 +80,21 @@ def test_the_corrected_atla_repair_is_wrapped_to_nycm(G, idx):
 
 
 def test_unwrapped_repairs_go_to_the_first_hops_own_address(G):
-    owner = TB.address_to_node(G)
+    owner = {ipaddress.ip_address(a): n for a, n in TB.address_to_node(G).items()}
     for v in G:
         for prefix, w in R.expected_routes(G, v).items():
             if "via" in w:
-                assert owner[w["via"]] == w["first_hop"], (v, prefix)
+                assert owner[ipaddress.ip_address(w["via"])] == w["first_hop"], (v, prefix)
+
+
+def test_addresses_are_written_as_the_kernel_prints_them(G):
+    """Link 0's addresses are fc00:bbbb:0::<s> in the plan and
+    fc00:bbbb::<s> in every kernel listing."""
+    for v in G:
+        for w in R.expected_routes(G, v).values():
+            for key in ("via", "segs"):
+                if key in w:
+                    assert w[key] == str(ipaddress.ip_address(w[key])), (v, w[key])
 
 
 def test_decapsulation_sids_lie_in_their_own_locators(G, idx):
@@ -139,15 +149,20 @@ def _show(prefix: str) -> str:
     return str(net.network_address) if net.prefixlen == 128 else str(net)
 
 
+def _kernel(addr: str) -> str:
+    """An address as `ip route` prints it."""
+    return str(ipaddress.ip_address(addr))
+
+
 def healthy_state(G, v: str) -> str:
     i = TB.node_index(G)[v]
     repairs = []
     for prefix, w in R.expected_routes(G, v).items():
         if "segs" in w:
             repairs.append(f"{_show(prefix)}  encap seg6 mode encap segs 1 "
-                           f"[ {w['segs']} ] dev {w['dev']} metric 1024 pref medium")
+                           f"[ {_kernel(w['segs'])} ] dev {w['dev']} metric 1024 pref medium")
         else:
-            repairs.append(f"{_show(prefix)} via {w['via']} dev {w['dev']} "
+            repairs.append(f"{_show(prefix)} via {_kernel(w['via'])} dev {w['dev']} "
                            f"metric 1024 onlink pref medium")
     linkdown = [f"/proc/sys/net/ipv6/conf/{f}/ignore_routes_with_linkdown 1"
                 for f in TB.interface_map(G)[v]]
@@ -203,3 +218,34 @@ def test_route_get_answers_are_classified():
     assert R.on_repair(repair) and not R.on_plain_route(repair)
     assert R.on_plain_route(plain) and not R.on_repair(plain)
     assert not R.on_plain_route(reject) and not R.on_plain_route("")
+
+
+def test_link_zero_lines_from_the_vm_pass(G):
+    """The lines that failed the first live check on 11 October: the routes
+    were right, and the check compared fc00:bbbb:0::2 with fc00:bbbb::2 as
+    text."""
+    state = healthy_state(G, "ATLA")
+    vm = ["fc00:0:10::/48 via fc00:bbbb::2 dev eth1 metric 1024 onlink pref medium",
+          "fc00:aaaa::3 via fc00:bbbb::2 dev eth1 metric 1024 onlink pref medium"]
+    for line in vm:
+        assert line in state
+    assert R.node_problems(G, "ATLA", state) == []
+    wrong = state.replace(vm[0], vm[0].replace("fc00:bbbb::2", "fc00:bbbb::1"))
+    assert any("fc00:0:10::/48 repair not via" in p
+               for p in R.node_problems(G, "ATLA", wrong))
+
+
+def test_a_repair_on_a_longer_interface_name_is_caught(G):
+    """dev eth1 must not accept dev eth10 or eth11."""
+    state = healthy_state(G, "ATLA")
+    line = "fc00:0:10::/48 via fc00:bbbb::2 dev eth1 metric 1024 onlink pref medium"
+    assert line in state
+    wrong = state.replace(line, line.replace("dev eth1 ", "dev eth11 "))
+    assert any("fc00:0:10::/48 repair not on eth1" in p
+               for p in R.node_problems(G, "ATLA", wrong))
+
+
+def test_a_rule_to_a_longer_table_number_is_caught(G):
+    state = healthy_state(G, "LOSA")
+    wrong = state.replace("200:\tfrom all lookup 100", "200:\tfrom all lookup 1000")
+    assert any("rule 200" in p for p in R.node_problems(G, "LOSA", wrong))

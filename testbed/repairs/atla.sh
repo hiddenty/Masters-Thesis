@@ -20,21 +20,21 @@ ip -6 rule add pref 300 lookup 200
 # repairs: 10 destinations, locator and loopback each
 ip -6 route replace fc00:0:2::/48 table 100 via fc00:bbbb:2::2 dev eth3 onlink
 ip -6 route replace fc00:aaaa::2/128 table 100 via fc00:bbbb:2::2 dev eth3 onlink
-ip -6 route replace fc00:0:3::/48 table 100 via fc00:bbbb:0::2 dev eth1 onlink
-ip -6 route replace fc00:aaaa::3/128 table 100 via fc00:bbbb:0::2 dev eth1 onlink
+ip -6 route replace fc00:0:3::/48 table 100 via fc00:bbbb::2 dev eth1 onlink
+ip -6 route replace fc00:aaaa::3/128 table 100 via fc00:bbbb::2 dev eth1 onlink
 ip -6 route replace fc00:0:4::/48 table 100 via fc00:bbbb:1::2 dev eth2 onlink
 ip -6 route replace fc00:aaaa::4/128 table 100 via fc00:bbbb:1::2 dev eth2 onlink
 ip -6 route replace fc00:0:5::/48 table 100 encap seg6 mode encap segs fc00:0:8:fff0:: dev eth3
 ip -6 route replace fc00:aaaa::5/128 table 100 encap seg6 mode encap segs fc00:0:8:fff0:: dev eth3
-ip -6 route replace fc00:0:6::/48 table 100 via fc00:bbbb:0::2 dev eth1 onlink
-ip -6 route replace fc00:aaaa::6/128 table 100 via fc00:bbbb:0::2 dev eth1 onlink
+ip -6 route replace fc00:0:6::/48 table 100 via fc00:bbbb::2 dev eth1 onlink
+ip -6 route replace fc00:aaaa::6/128 table 100 via fc00:bbbb::2 dev eth1 onlink
 ip -6 route replace fc00:0:7::/48 table 100 via fc00:bbbb:1::2 dev eth2 onlink
 ip -6 route replace fc00:aaaa::7/128 table 100 via fc00:bbbb:1::2 dev eth2 onlink
 ip -6 route replace fc00:0:8::/48 table 100 via fc00:bbbb:1::2 dev eth2 onlink
 ip -6 route replace fc00:aaaa::8/128 table 100 via fc00:bbbb:1::2 dev eth2 onlink
-ip -6 route replace fc00:0:9::/48 table 100 via fc00:bbbb:0::2 dev eth1 onlink
-ip -6 route replace fc00:aaaa::9/128 table 100 via fc00:bbbb:0::2 dev eth1 onlink
-ip -6 route replace fc00:0:10::/48 table 100 via fc00:bbbb:0::2 dev eth1 onlink
-ip -6 route replace fc00:aaaa::10/128 table 100 via fc00:bbbb:0::2 dev eth1 onlink
+ip -6 route replace fc00:0:9::/48 table 100 via fc00:bbbb::2 dev eth1 onlink
+ip -6 route replace fc00:aaaa::9/128 table 100 via fc00:bbbb::2 dev eth1 onlink
+ip -6 route replace fc00:0:10::/48 table 100 via fc00:bbbb::2 dev eth1 onlink
+ip -6 route replace fc00:aaaa::10/128 table 100 via fc00:bbbb::2 dev eth1 onlink
 ip -6 route replace fc00:0:11::/48 table 100 encap seg6 mode encap segs fc00:0:2:fff0:: dev eth2
 ip -6 route replace fc00:aaaa::11/128 table 100 encap seg6 mode encap segs fc00:0:2:fff0:: dev eth2

@@ -111,10 +111,28 @@ def interface_to(G, v: str, peer: str) -> str:
 
 
 def peer_address(G, v: str, peer: str) -> str:
-    """The peer's address on the link it shares with v."""
+    """The peer's address on the link it shares with v, in the canonical form
+    the kernel prints: link 0's fc00:bbbb:0::2 comes back as fc00:bbbb::2."""
     j = TB.links(G).index(tuple(sorted((v, peer))))
     side = 1 if sorted((v, peer))[0] == peer else 2
-    return TB.link_addr(j, side).split("/")[0]
+    return str(ipaddress.ip_address(TB.link_addr(j, side).split("/")[0]))
+
+
+def _addr(text: str):
+    try:
+        return ipaddress.ip_address(text)
+    except ValueError:
+        return None
+
+
+def route_via(line: str):
+    m = re.search(r"\bvia (\S+)", line)
+    return _addr(m.group(1)) if m else None
+
+
+def route_segs(line: str) -> list:
+    m = re.search(r"\bsegs \d+ \[ ([^\]]*?) \]", line)
+    return [_addr(a) for a in m.group(1).split()] if m else []
 
 
 def expected_routes(G, v: str) -> dict[str, dict]:
@@ -274,7 +292,7 @@ def node_problems(G, v: str, text: str) -> list[str]:
     for p, tbl, extra in RULES:
         found = [l for l in rules if l.startswith(f"{p}:")]
         want = f"lookup {tbl}" + (f" {extra}" if extra else "")
-        if len(found) != 1 or want not in found[0]:
+        if len(found) != 1 or not re.search(rf"\b{re.escape(want)}(\s|$)", found[0]):
             out.append(f"{v}: rule {p} is {found or 'missing'}, want '{want}'")
 
     got = parse_table(s.get("repairs", []))
@@ -285,11 +303,13 @@ def node_problems(G, v: str, text: str) -> list[str]:
         out.append(f"{v}: unexpected table {REPAIR_TABLE} route {prefix}")
     for prefix in sorted(set(want) & set(got)):
         line, w = got[prefix], want[prefix]
-        if f"dev {w['dev']}" not in line:
+        if not re.search(rf"\bdev {re.escape(w['dev'])}(\s|$)", line):
             out.append(f"{v}: {prefix} repair not on {w['dev']}: {line}")
-        if "segs" in w and w["segs"] not in line:
+        # compared as addresses, never as text: the kernel prints the
+        # canonical form, so a string match fails on equal addresses
+        if "segs" in w and route_segs(line) != [_addr(w["segs"])]:
             out.append(f"{v}: {prefix} repair not wrapped to {w['segs']}: {line}")
-        if "via" in w and f"via {w['via']}" not in line:
+        if "via" in w and route_via(line) != _addr(w["via"]):
             out.append(f"{v}: {prefix} repair not via {w['via']}: {line}")
 
     decap = s.get("decap", [])
