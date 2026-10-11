@@ -442,7 +442,7 @@ def test_probes_are_compared_with_the_predicted_loop(G, tmp_path, capsys):
             fw["probe_lost"], fw["probe_unreachable"], fw["probe_errors"],
             fw["probe_rtt_us"]) == (21, 20, 1, 1, 1, 1, 0, 1, 1, 300)
     assert fw["probe_events"] == ("TE WASH -10.000; lost 0.000 before LOSA detected; "
-                                  "lost 5.000 on LOSA's repair; E101 10.000; "
+                                  "lost 5.000 on LOSA's repair; ENETUNREACH 10.000; "
                                   "lost 20.000 in the loop; U0 LOSA 130.000")
     assert (g["DPI->NAT"]["probe_in_loop"], g["DPI->NAT"]["probe_lost"]) == (0, 0)
     EE.report(EE.analyse(G, stem))
@@ -477,7 +477,7 @@ def test_a_probe_sent_long_before_the_loop_is_not_counted_in_it(G, tmp_path):
     stem.with_suffix(".probe").write_text(probe_file(G, "LOSA-SNVA", te=in_window(a - 1_500, b)))
     fw = {x["segment"]: x for x in EE.analyse(G, stem)["segments"]}["FW->DPI"]
     assert (fw["probe_in_loop"], fw["probe_te_in_loop"], fw["probe_te_elsewhere"]) == (20, 20, 2)
-    assert fw["probe_events"].startswith("TE WASH -10.000; E101 10.000; TE HSTN 20.000")
+    assert fw["probe_events"].startswith("TE WASH -10.000; ENETUNREACH 10.000; TE HSTN 20.000")
 
 
 def test_without_every_loopback_route_the_locator_windows_are_used(G, tmp_path):
@@ -562,4 +562,19 @@ def test_a_probe_lost_on_the_way_back(G, tmp_path):
     assert (fw["probe_lost_reply"], fw["probe_lost"], fw["probe_lost_repair"]) == (1, 0, 0)
     assert "lost 50.000, reply into the loop SNVA-DNVR" in fw["probe_events"]
     assert "1 lost on the way back" in EE.probe_text(fw)
+
+
+def test_a_send_that_fails_before_the_plr_detects(G, tmp_path):
+    """IPLS-KSCY 001 of pilot 7: KSCY, the PLR, was also the source, and
+    its send at +0.420 ms failed with ENOBUFS before KSCY had noticed the
+    carrier loss. Here LOSA activates its repair at +0.030 ms; a send that
+    fails at t0 is put before that."""
+    k, f, want = SE.build(G, "LOSA-SNVA")
+    stem = write(tmp_path, "LOSA-SNVA", k, f)
+    text = probe_file(G, "LOSA-SNVA").replace(f" {SE.T0 * 1000} R ", f" {SE.T0 * 1000} E105 ", 1)
+    stem.with_suffix(".probe").write_text(text.replace(
+        f"{SE.T0 * 1000} E105 fc00:aaaa::9 {SE.T0 * 1000 + 300_000}", f"{SE.T0 * 1000} E105 - -"))
+    fw = {x["segment"]: x for x in EE.analyse(G, stem)["segments"]}["FW->DPI"]
+    assert fw["probe_errors"] == 2
+    assert "ENOBUFS 0.000 before LOSA detected" in fw["probe_events"]
 

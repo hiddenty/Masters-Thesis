@@ -35,6 +35,7 @@ endpoints' origination for gamma, and the per-route spread for A8.
 from __future__ import annotations
 
 import argparse
+import errno
 import ipaddress
 import sys
 from pathlib import Path
@@ -411,7 +412,10 @@ def probe_columns(run, spans, owner: dict, t0_us: int, detected: dict | None = N
             events.append(f"{o} {who} {CP.fmt_ms(t - t0_us)}")
         elif o.startswith("E"):
             n["errors"] += 1
-            events.append(f"{o} {CP.fmt_ms(t - t0_us)}")
+            on = next((x for x in spans if x[0] == "drop" and x[2] <= t < x[3]), None)
+            early = (f" before {on[1]} detected"
+                     if on is not None and t < detected.get(on[1], t0_us) else "")
+            events.append(f"{errno.errorcode.get(int(o[1:]), o)} {CP.fmt_ms(t - t0_us)}{early}")
     cols.update({f"probe_{k}": v for k, v in n.items()})
     cols["probe_rtt_us"] = int(statistics.median(rtt)) if rtt else None
     cols["probe_events"] = "; ".join(events[:8]) + (f"; ... {len(events) - 8} more"
