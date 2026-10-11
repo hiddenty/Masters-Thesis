@@ -29,6 +29,7 @@ endpoints' origination for gamma, and the per-route spread for A8.
 
     python src/episode_events.py capture/LOSA-SNVA/000
     python src/episode_events.py capture/LOSA-SNVA --csv outputs/episode_events.csv
+    python src/episode_events.py capture/LOSA-SNVA capture/DNVR-KSCY --brief
 """
 
 from __future__ import annotations
@@ -353,19 +354,123 @@ def report(a: dict) -> None:
         print(f"  PROBLEM {p}")
 
 
+def brief(a: dict) -> list[str]:
+    """One episode in two lines, and its problems."""
+    rows = {r["router"]: r for r in a["rows"]}
+    s, t = a["failure"].split("-")
+    others = [r for r in a["rows"] if r["role"] == "router"]
+    got = [r["receipt_us"] for r in others if r["receipt_us"] is not None]
+    informed = (f"all informed by {ms(max(got))}" if got and len(got) == len(others)
+                else f"{len(got)}/{len(others)} informed")
+    th = [r["theta_us"] for r in a["rows"] if r["theta_us"] is not None]
+    inst = f"installs {ms(min(th))}..{ms(max(th))}" if th else "no installation"
+    late = [r[f"install_minus_result_{d}_us"] for r in a["rows"] for d in IR.chain_destinations()
+            if r.get(f"install_minus_result_{d}_us") is not None]
+    loops = [f"{g['segment']} loop {dur(g['loop_us'])} (local {dur(g['local_us'])}, "
+             f"remote {dur(g['remote_us'])}; from zebra {dur(g.get('loop_zebra_us'))})"
+             for g in a["segments"] if g.get("loop_us")]
+    from collections import Counter
+    mon = ", ".join(f"{m} at {n}" for m, n in sorted(Counter(a["monitor"].values()).items()))
+    out = [f"{a['failure']} {a['rows'][0]['trial']}  origination {s} {ms(rows[s]['origination_us'])} "
+           f"{t} {ms(rows[t]['origination_us'])}  {informed}  {inst}",
+           f"    {'; '.join(loops) or 'no loop on the chain'}  monitor late {sum(x > 0 for x in late)}"
+           f"/{len(late)}  monitors {mon or 'not recorded'}"]
+    return out + [f"    PROBLEM {p}" for p in a["problems"]]
+
+
+def stat(xs_us: list) -> str:
+    import statistics as st
+    if not xs_us:
+        return "n=0"
+    xs = [x / 1000 for x in xs_us]
+    return (f"n={len(xs):<3} min {min(xs):8.3f}  median {st.median(xs):8.3f}  "
+            f"max {max(xs):8.3f}")
+
+
+def pooled(G, analyses: list[dict]) -> list[str]:
+    """The quantities of capture rules and calibration step 1, pooled over
+    episodes; all in ms."""
+    keys = ("origination (gamma), after t0", "peer endpoint's detection, after t0",
+            "isisd adjacency loss, after t0", "receipt, after the first origination",
+            "last receipt, after the first origination",
+            "receipt at an endpoint's neighbour, after that endpoint's transmission",
+            "reflood, after receipt", "installation at an endpoint, after its own transmission",
+            "installation elsewhere, after receipt", "zebra request to the monitor's line",
+            "per-route spread, routers with two or more routes")
+    v = {k: [] for k in keys}
+    late = routes = before = with_both = 0
+    for a in analyses:
+        rows = {r["router"]: r for r in a["rows"]}
+        s, t = a["failure"].split("-")
+        Gf = G.copy()
+        Gf.remove_edge(s, t)
+        sends = {e: rows[e]["origination_us"] for e in (s, t)
+                 if rows[e]["origination_us"] is not None}
+        first = min(sends.values()) if sends else None
+        for e in (s, t):
+            if rows[e]["origination_us"] is not None:
+                v[keys[0]].append(rows[e]["origination_us"])
+            if rows[e]["adj_down_us"] is not None:
+                v[keys[2]].append(rows[e]["adj_down_us"])
+            if rows[e]["theta_after_info_us"] is not None:
+                v[keys[7]].append(rows[e]["theta_after_info_us"])
+        if rows[t]["detection_us"] is not None:
+            v[keys[1]].append(rows[t]["detection_us"])
+        rec = []
+        for r in a["rows"]:
+            if r["role"] == "router" and r["receipt_us"] is not None:
+                rec.append(r["receipt_us"])
+                if first is not None:
+                    v[keys[3]].append(r["receipt_us"] - first)
+                frm = r["receipt_from"]
+                if frm in sends and Gf.has_edge(frm, r["router"]):
+                    v[keys[5]].append(r["receipt_us"] - sends[frm])
+                if r["reflood_us"] is not None:
+                    v[keys[6]].append(r["reflood_us"] - r["receipt_us"])
+                if r["theta_after_info_us"] is not None:
+                    v[keys[8]].append(r["theta_after_info_us"])
+            if r["spread_us"] is not None and r["routes_installed"] > 1:
+                v[keys[10]].append(r["spread_us"])
+            for d in IR.chain_destinations():
+                k, z = r.get(f"install_{d}_us"), r.get(f"zebra_send_{d}_us")
+                if k is not None and z is not None:
+                    v[keys[9]].append(k - z)
+                m = r.get(f"install_minus_result_{d}_us")
+                if m is not None:
+                    routes += 1
+                    late += m > 0
+        th = [r["theta_us"] for r in a["rows"] if r["theta_us"] is not None]
+        if rec and first is not None:
+            v[keys[4]].append(max(rec) - first)
+        if rec and th:
+            with_both += 1
+            before += max(rec) < min(th)
+    width = max(len(k) for k in keys)
+    out = [f"pooled over {len(analyses)} episodes, in ms (t0: the failing endpoint's detection)"]
+    out += [f"  {k:{width}}  {stat(v[k])}" for k in keys]
+    out.append(f"  monitor's line after zebra's result: {late} of {routes} routes")
+    out.append(f"  every router informed before the first installation: {before} of "
+               f"{with_both} episodes")
+    return out
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    ap.add_argument("path", help="capture/<failure>/<trial> (no suffix) or capture/<failure>")
+    ap.add_argument("path", nargs="+",
+                    help="capture/<failure>/<trial> (no suffix) or capture/<failure>; several allowed")
     ap.add_argument("--failure", help="default: the capture directory's name")
     ap.add_argument("--csv", help="write every row here")
+    ap.add_argument("--brief", action="store_true",
+                    help="two lines per episode, then statistics pooled over all of them")
     args = ap.parse_args(argv)
     G = T.load_graph()
-    path = Path(args.path)
-    stems = (sorted(p.with_suffix("") for p in path.glob("*.log")) if path.is_dir()
-             else [path.with_suffix("") if path.suffix in (".log", ".frr") else path])
+    stems = []
+    for p in map(Path, args.path):
+        stems += (sorted(x.with_suffix("") for x in p.glob("*.log")) if p.is_dir()
+                  else [p.with_suffix("") if p.suffix in (".log", ".frr") else p])
     if not stems:
-        ap.error(f"no captures under {path}")
-    rows, segs, bad = [], [], 0
+        ap.error(f"no captures under {' '.join(args.path)}")
+    rows, segs, bad, done = [], [], 0, []
     for stem in stems:
         try:
             a = analyse(G, stem, args.failure)
@@ -376,7 +481,11 @@ def main(argv=None) -> int:
                   f"({Path(where.filename).name}:{where.lineno})")
             bad += 1
             continue
-        report(a)
+        if args.brief:
+            print("\n".join(brief(a)))
+        else:
+            report(a)
+        done.append(a)
         rows += a["rows"]
         segs += a["segments"]
         bad += bool(a["problems"])
@@ -386,6 +495,9 @@ def main(argv=None) -> int:
         seg_path = out.with_name(out.stem + "_segments" + out.suffix)
         P.write_csv(seg_path, segs)
         print(f"\nwritten {out}: {len(rows)} rows, {seg_path}: {len(segs)} rows")
+    if args.brief and done:
+        print()
+        print("\n".join(pooled(G, done)))
     print(f"\n{len(stems) - bad} of {len(stems)} episodes complete")
     return 1 if bad else 0
 

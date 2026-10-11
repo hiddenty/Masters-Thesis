@@ -357,3 +357,26 @@ def test_the_second_pilots_loop_from_the_monitor_and_from_zebra(G, tmp_path):
     rows = {r["router"]: r for r in a["rows"]}
     assert rows["STTL"]["install_minus_result_KSCY_us"] == 2_156
 
+
+def test_the_brief_report_and_pooled_statistics(G, tmp_path, capsys):
+    """Synthetic episodes: endpoints send at 100.5 and 100.54 ms, each hop
+    of flooding takes 0.9 ms, reflooding 0.06 ms, installation 20 ms after
+    receipt, and zebra's request comes 0.4 ms before each installation."""
+    k, f, want = SE.build(G, "DNVR-KSCY")
+    write(tmp_path, "DNVR-KSCY", k, f, "000")
+    k, f, _ = SE.build(G, "LOSA-SNVA")
+    write(tmp_path, "LOSA-SNVA", k, f, "000")
+    assert EE.main([str(tmp_path / "DNVR-KSCY"), str(tmp_path / "LOSA-SNVA"), "--brief"]) == 0
+    out = capsys.readouterr().out
+    assert "DNVR-KSCY 000  origination DNVR +100.500 KSCY +100.540  all informed by" in out
+    assert "DPI->NAT loop" in out and "LOSA-SNVA 000" in out
+    line = lambda key: next(l for l in out.splitlines() if l.strip().startswith(key))
+    assert line("origination (gamma), after t0").endswith(
+        "n=4   min  100.500  median  100.520  max  100.540")
+    assert "min    0.900  median    0.900  max    0.900" in line("receipt at an endpoint's neighbour")
+    assert "min    0.060  median    0.060  max    0.060" in line("reflood, after receipt")
+    assert "min   20.000  median   20.000  max   20.000" in line("installation elsewhere, after receipt")
+    assert "min    0.400  median    0.400  max    0.400" in line("zebra request to the monitor's line")
+    assert "monitor's line after zebra's result: 0 of" in out
+    assert "2 of 2 episodes complete" in out
+

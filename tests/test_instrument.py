@@ -179,8 +179,8 @@ def test_probe_command_carries_the_hop_limit(G):
     r = I.probe_plan(G)[0]
     cmd = I.probe_command(r, 10, I.PROBE_INTERVAL_MS)
     assert cmd[:3] == ["docker", "exec", f"clab-{I.LAB}-{r['src'].lower()}"]
-    stamp, trace = cmd[-1].split("; exec ", 1)
-    argv = shlex.split(trace)
+    stamp, argv, end = I.probe_parts(cmd)
+    assert "#!probe-end t_ns=" in end
     h = str(r["hop_limit"])
     assert argv[0] == "traceroute6" and "-I" in argv and "-t" not in argv
     assert argv[argv.index("-f") + 1] == h
@@ -197,7 +197,7 @@ def test_probes_are_sent_from_the_source_loopback(G):
     import shlex
     idx = TB.node_index(G)
     for r in I.probe_plan(G):
-        argv = shlex.split(I.probe_command(r, 10, I.PROBE_INTERVAL_MS)[-1].split("; exec ", 1)[1])
+        argv = I.probe_parts(I.probe_command(r, 10, I.PROBE_INTERVAL_MS))[1]
         assert argv[argv.index("-s") + 1] == r["src_addr"] == TB.loopback(idx[r["src"]]).split("/")[0]
 
 

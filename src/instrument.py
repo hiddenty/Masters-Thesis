@@ -276,7 +276,22 @@ def probe_command(row: dict, count: int, interval_ms: int) -> list[str]:
     trace = ["traceroute6", "-I", "-n", "-f", h, "-m", h, "-q", str(count),
              "-z", str(interval_ms), "-w", "1", "-s", row["src_addr"], row["dst_addr"]]
     return ["docker", "exec", f"clab-{LAB}-{row['src'].lower()}",
-            "sh", "-c", stamp + "; exec " + " ".join(trace)]
+            "sh", "-c", "\n".join([stamp, " ".join(trace), PROBE_END])]
+
+
+# Printed after traceroute6 exits (added 2026-10-12): with the start stamp it
+# lets src/probes.py estimate when each probe was sent, which BusyBox does
+# not print.
+PROBE_END = ("python3 -c 'import time; "
+             "print(\"#!probe-end t_ns=\" + str(time.time_ns()), flush=True)'")
+
+
+def probe_parts(cmd: list[str]) -> tuple[str, list[str], str]:
+    """The start stamp, traceroute6's argv and the end stamp of a probe
+    command (for the tests)."""
+    import shlex
+    stamp, trace, end = cmd[-1].split("\n")
+    return stamp, shlex.split(trace), end
 
 
 # --- Step 22 ---------------------------------------------------------------
