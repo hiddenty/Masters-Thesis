@@ -97,7 +97,9 @@ def build(G, failure: str, *, gamma_us=100_500, skew_us=40, hop_us=900,
     endpoint, and every router whose chain route changes installs
     `install` after its receipt (endpoints: after t0), routes `spread` apart.
     With `loopback_lag_us`, each router also installs its route to the
-    destination's loopback that long after the route to its locator.
+    chain destination's loopback that long after the route to its locator,
+    and its route to every other router's loopback whose next hop changes
+    that long after its first chain installation would be due.
     Returns (kernel lines, router-log lines, expected times after t0)."""
     import networkx as nx
     s, t = failure.split("-")
@@ -134,6 +136,22 @@ def build(G, failure: str, *, gamma_us=100_500, skew_us=40, hop_us=900,
             k.append(kline(v, T0 + at_lb, f"{lb} nhid 31 via fe80::2 dev {r['post_dev']} {TAIL}"))
         f.append(fline(v, T0 + at - 400, "ZEBRA", dp_send(p)))
         f.append(fline(v, T0 + at + 200, "ZEBRA", dp_result(p)))
+
+    if loopback_lag_us is not None:
+        import capture_parse as CP
+        Gf_ = G.copy()
+        Gf_.remove_edge(s, t)
+        for d in sorted(G):
+            if d in order:
+                continue
+            pre_d, post_d = CP.next_hops(G, d, "weight"), CP.next_hops(Gf_, d, "weight")
+            lb = TB.loopback(idx[d]).split("/")[0]
+            for v in sorted(G):
+                if v != d and pre_d[v] != post_d[v]:
+                    at_lb = (det[v] if v in det else receipt[v]) + install_us + loopback_lag_us
+                    expect["install_loopback"][(v, d)] = at_lb
+                    k.append(kline(v, T0 + at_lb, f"{lb} nhid 31 via fe80::2 dev "
+                                   f"{EE.interface_to(G, v, post_d[v])} {TAIL}"))
 
     for e, other in ((s, t), (t, s)):
         lsp = RL.own_lsp(G, e)

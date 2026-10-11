@@ -539,4 +539,27 @@ def test_pooled_probe_totals(G, tmp_path, capsys):
     assert "chain probes in predicted loops: 21 sent, 20 expired in the loop's cycle, 1 lost" in out
     assert "predicted loops with a probe sent in them: 1 of 1; with one expired in the cycle: 1 of 1" in out
     assert ("other chain probe outcomes: 1 expired elsewhere, 1 lost before the PLR detected "
-            "the failure, 1 lost on the repair, 0 lost otherwise, 1 unreachable, 1 not sent") in out
+            "the failure, 0 lost on the way back, 1 lost on the repair, 0 lost otherwise, "
+            "1 unreachable, 1 not sent") in out
+
+
+def test_a_probe_lost_on_the_way_back(G, tmp_path):
+    """Replies from SNVA to LOSA travel on LOSA's loopback route. In the
+    synthetic LOSA-SNVA episode SNVA installs it at 20.34 ms and DNVR, whose
+    old route to LOSA ran through SNVA, at 121.74 ms, so replies loop
+    SNVA-DNVR in between. With HSTN's route to SNVA's loopback moved to
+    30 ms the forward loop closes then, and a probe lost at 50 ms is put
+    down to its reply."""
+    k, f, want = SE.build(G, "LOSA-SNVA", loopback_lag_us=300)
+    snva = TB.loopback(TB.node_index(G)["SNVA"]).split("/")[0]
+    k = [SE.kline("HSTN", SE.T0 + 30_000, x.split("] ", 1)[1])
+         if x.startswith("HSTN") and f" {snva} nhid" in x else x for x in k]
+    stem = write(tmp_path, "LOSA-SNVA", k, f)
+    stem.with_suffix(".probe").write_text(probe_file(G, "LOSA-SNVA", lost=[50_000]))
+    fw = {x["segment"]: x for x in EE.analyse(G, stem)["segments"]}["FW->DPI"]
+    assert (fw["probe_windows"], fw["probe_loop_us"], fw["probe_reply_loop_us"]) == (
+        "loopback", 9_700, 102_260)
+    assert (fw["probe_lost_reply"], fw["probe_lost"], fw["probe_lost_repair"]) == (1, 0, 0)
+    assert "lost 50.000, reply into the loop SNVA-DNVR" in fw["probe_events"]
+    assert "1 lost on the way back" in EE.probe_text(fw)
+

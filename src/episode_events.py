@@ -212,17 +212,9 @@ def analyse(G, stem: Path, failure: str | None = None) -> dict:
     # two routes come from one SPF run and one zebra batch but are programmed
     # one after the other, so the probes are compared with the walk on the
     # loopback routes' own installation times when the capture has all of
-    # them, and with the locator walk otherwise.
-    idx = TB.node_index(G)
-    loopback = {d: TB.loopback(idx[d]) for d in IR.chain_destinations()}
-    lb_key = {k: (k[0], ipaddress.IPv6Network(loopback[r["dest"]])) for k, r in routes.items()}
-    found_lb = CP.chain_installs(cap.events, t0.t_us,
-                                 {lb_key[k]: r["post_dev"] for k, r in routes.items()},
-                                 {lb_key[k]: r["pre_dev"] for k, r in routes.items()})
-    lb_t = {k: rec["install"].t_us for k, rec in found_lb.items() if rec["install"]}
-    by_loopback = ({g["segment"]: g for g in
-                    segment_exposure(G, failure, lb_t, t0.t_us, prefixes=loopback)}
-                   if lb_t and len(lb_t) == len(found_lb) else {})
+    # them, and with the locator walk otherwise. The replies come back on
+    # the source's loopback route, walked the same way.
+    detected_back = {e: ev.t_us for e, ev in det.items() if ev is not None}
     for seg in segments:
         seg["trial"] = stem.name
         if seg.get("error"):
@@ -242,14 +234,20 @@ def analyse(G, stem: Path, failure: str | None = None) -> dict:
         seg["error_zebra"] = err
         run = next((r for r in probe_runs if r.tenant == "A" and r.segment == seg["segment"]
                     and r.src == seg["src"] and r.dst == seg["dst"]), None)
-        w = by_loopback.get(seg["segment"])
-        walk = w if w is not None and not w["error"] else seg
+        fwd = back = None
+        if run is not None and run.prober == "icmp6":
+            fwd = loopback_spans(G, failure, cap.events, t0.t_us, seg["src"], seg["dst"])
+            back = loopback_spans(G, failure, cap.events, t0.t_us, seg["dst"], seg["src"])
+        spans = fwd if fwd is not None else (seg.get("_spans") or [])
         detected = {e: t0.t_us + us for (e, d), us in repair.items()
                     if d == seg["dst"] and us is not None}
-        seg.update(probe_columns(run, walk.get("_spans") or [], owner, t0.t_us, detected))
+        seg.update(probe_columns(run, spans, owner, t0.t_us, detected,
+                                 back or [], detected_back))
         if seg["probe_runs"] == "icmp6":
-            seg["probe_windows"] = "loopback" if walk is w else "locator"
-            seg["probe_loop_us"] = walk["loop_us"]
+            seg["probe_windows"] = "loopback" if fwd is not None else "locator"
+            seg["probe_loop_us"] = sum(tb - ta for k, _, ta, tb in spans if k == "loop")
+            seg["probe_reply_loop_us"] = (None if back is None else
+                                          sum(tb - ta for k, _, ta, tb in back if k == "loop"))
     return {"failure": failure, "t0": t0, "iface": iface, "rows": rows,
             "segments": segments, "problems": problems, "log": log, "capture": cap,
             "monitor": dict(cap.monitor)}
@@ -258,24 +256,42 @@ def analyse(G, stem: Path, failure: str | None = None) -> dict:
 SEGMENT_HORIZON_US = 6_000_000      # the campaign's capture window (CONVERGE_S)
 
 
+def loopback_spans(G, failure: str, events, t0_us: int, src: str, dst: str):
+    """The capture walk for traffic from src to dst's loopback, on that
+    route's installation times at every router whose next hop towards dst
+    changes (R4a: the first IS-IS add through the post-failure interface);
+    None when the capture lacks any of them."""
+    s, t = failure.split("-")
+    Gf = G.copy()
+    Gf.remove_edge(s, t)
+    pre, post = CP.next_hops(G, dst, WEIGHT), CP.next_hops(Gf, dst, WEIGHT)
+    prefix = ipaddress.IPv6Network(TB.loopback(TB.node_index(G)[dst]))
+    movers = [v for v in sorted(G) if v != dst and pre[v] != post[v]]
+    found = CP.chain_installs(events, t0_us,
+                              {(v, prefix): interface_to(G, v, post[v]) for v in movers},
+                              {(v, prefix): interface_to(G, v, pre[v]) for v in movers})
+    times = {v: rec["install"].t_us for (v, _), rec in found.items() if rec["install"]}
+    if len(times) != len(movers):
+        return None
+    return list(CP.segment_exposure(src, dst, pre, post, times, (s, t), t0_us,
+                                    t0_us + SEGMENT_HORIZON_US)["spans"])
+
+
 def segment_exposure(G, failure: str, times: dict, t0_us: int,
-                     horizon_us: int = SEGMENT_HORIZON_US,
-                     prefixes: dict | None = None) -> list[dict]:
+                     horizon_us: int = SEGMENT_HORIZON_US) -> list[dict]:
     """Loop and repair time on each segment of the chain, from installation
     times {(router, locator): t_us}, by capture_parse's walk (which shares no
     code with the model). Until a PLR installs, the walk ends at it and the
     traffic is on the repair. A loop whose cycle contains a PLR of the
     segment's destination is local, since a hold at that PLR breaks it; any
-    other loop is remote. analyse() runs it on the kernel's installation
-    times and on zebra's requests for them, and for the probes on the
-    installation times of the destinations' loopback routes (`prefixes`,
-    destination -> prefix; default the chain locators). These are times
-    between route events; the probes are what confirm a loop in the data
-    plane."""
+    other loop is remote. analyse() runs it twice, on the kernel's
+    installation times and on zebra's requests for them (the probes have
+    their own walk, loopback_spans). These are times between route events;
+    the probes are what confirm a loop in the data plane."""
     s, t = failure.split("-")
     Gf = G.copy()
     Gf.remove_edge(s, t)
-    locs = prefixes or IR.chain_locators(G)
+    locs = IR.chain_locators(G)
     plr_of: dict[str, set] = {}
     for (e, _), d in plrs(G, failure).items():
         plr_of.setdefault(d, set()).add(e)
@@ -316,23 +332,31 @@ time to cross the hops between its source and the cycle. The echo replies'
 round trips (probe_rtt_us) show how much of it is used."""
 
 
-def probe_columns(run, spans, owner: dict, t0_us: int, detected: dict | None = None) -> dict:
+def probe_columns(run, spans, owner: dict, t0_us: int, detected: dict | None = None,
+                  back=(), detected_back: dict | None = None) -> dict:
     """What the segment's probes (tenant A, src/prober.py) met, by send
     time, against the windows of a walk (`spans`): how many were sent during
     a predicted loop, or up to REACH_US before it opened, and how many of
     those ran out of hops at a router of its cycle or came back with
     nothing; and over the rest of the run, how many expired elsewhere, were
-    unreachable or could not be sent, and how many were lost, split by when:
-    while the walk had the traffic on a PLR's repair but before that PLR
-    had detected the failure (`detected`, PLR -> the time its route through
-    the failed interface went), on the repair after that, or otherwise.
-    Runs of BusyBox traceroute6 have no reliable send times and are not
-    compared."""
+    unreachable or could not be sent, and how many were lost, split by
+    where the loss fits: sent while the walk had the traffic on a PLR's
+    repair but before that PLR had detected the failure (`detected`, PLR
+    -> the time its route through the failed interface went); with the
+    reply leaving into a loop, or towards a PLR that had not yet detected
+    the failure, on the way back (`back`, the walk from the destination to
+    the source's loopback, and `detected_back`, endpoint -> its detection);
+    on the forward repair after detection; or otherwise. The reply leaves
+    the destination a fraction of a millisecond after the send, so the
+    reply's windows also open REACH_US early. Runs of BusyBox traceroute6
+    have no reliable send times and are not compared."""
     detected = detected or {}
+    detected_back = detected_back or {}
     cols = {"probe_runs": "", "probe_windows": "", "probe_loop_us": None,
+            "probe_reply_loop_us": None,
             "probe_in_loop": None, "probe_te_in_loop": None, "probe_lost_in_loop": None,
-            "probe_te_elsewhere": None, "probe_lost_detection": None, "probe_lost_repair": None,
-            "probe_lost": None, "probe_unreachable": None,
+            "probe_te_elsewhere": None, "probe_lost_detection": None, "probe_lost_reply": None,
+            "probe_lost_repair": None, "probe_lost": None, "probe_unreachable": None,
             "probe_errors": None, "probe_rtt_us": None, "probe_events": ""}
     if run is None:
         return cols
@@ -342,7 +366,7 @@ def probe_columns(run, spans, owner: dict, t0_us: int, detected: dict | None = N
     import statistics
     names = {PR.norm(a): v for a, v in owner.items()}
     n = dict(in_loop=0, te_in_loop=0, lost_in_loop=0, te_elsewhere=0, lost_detection=0,
-             lost_repair=0, lost=0, unreachable=0, errors=0)
+             lost_reply=0, lost_repair=0, lost=0, unreachable=0, errors=0)
     events, rtt = [], []
     for k, send_ns, o, addr, recv_ns in run.probes:
         t = send_ns // 1000
@@ -361,12 +385,21 @@ def probe_columns(run, spans, owner: dict, t0_us: int, detected: dict | None = N
         elif o == "-":
             when = CP.fmt_ms(t - t0_us)
             on = next((x for x in spans if x[0] == "drop" and x[2] <= t < x[3]), None)
+            rl = next((x for x in back if x[0] == "loop" and x[2] - REACH_US <= t < x[3]), None)
+            rd = next((x for x in back if x[0] == "drop" and x[2] <= t < x[3]
+                       and t < detected_back.get(x[1], t0_us)), None)
             if span is not None:
                 n["lost_in_loop"] += 1
                 events.append(f"lost {when} in the loop")
             elif on is not None and t < detected.get(on[1], t0_us):
                 n["lost_detection"] += 1
                 events.append(f"lost {when} before {on[1]} detected")
+            elif rl is not None:
+                n["lost_reply"] += 1
+                events.append(f"lost {when}, reply into the loop {'-'.join(rl[1])}")
+            elif rd is not None:
+                n["lost_reply"] += 1
+                events.append(f"lost {when}, reply towards {rd[1]} before it detected")
             elif on is not None:
                 n["lost_repair"] += 1
                 events.append(f"lost {when} on {on[1]}'s repair")
@@ -399,6 +432,7 @@ def probe_text(g: dict) -> str:
     extra = [f"{g[f'probe_{k}']} {label}" for k, label in
              (("te_elsewhere", "expired elsewhere"),
               ("lost_detection", "lost before the PLR detected the failure"),
+              ("lost_reply", "lost on the way back"),
               ("lost_repair", "lost on the repair"), ("lost", "lost"),
               ("unreachable", "unreachable"), ("errors", "not sent")) if g[f"probe_{k}"]]
     if extra:
@@ -600,7 +634,7 @@ def pooled(G, analyses: list[dict]) -> list[str]:
     if pr:
         tot = {k: sum(g[f"probe_{k}"] for g in pr) for k in
                ("in_loop", "te_in_loop", "lost_in_loop", "te_elsewhere", "lost_detection",
-                "lost_repair", "lost", "unreachable", "errors")}
+                "lost_reply", "lost_repair", "lost", "unreachable", "errors")}
         loops = [g for g in pr if g["probe_loop_us"]]
         sent = [g for g in loops if g["probe_in_loop"]]
         caught = [g for g in sent if g["probe_te_in_loop"]]
@@ -610,6 +644,7 @@ def pooled(G, analyses: list[dict]) -> list[str]:
                    f"with one expired in the cycle: {len(caught)} of {len(sent)}")
         out.append(f"  other chain probe outcomes: {tot['te_elsewhere']} expired elsewhere, "
                    f"{tot['lost_detection']} lost before the PLR detected the failure, "
+                   f"{tot['lost_reply']} lost on the way back, "
                    f"{tot['lost_repair']} lost on the repair, {tot['lost']} lost otherwise, "
                    f"{tot['unreachable']} unreachable, {tot['errors']} not sent")
     return out
