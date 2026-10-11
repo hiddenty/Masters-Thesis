@@ -45,7 +45,26 @@ SIX = ["DNVR-KSCY", "IPLS-KSCY", "CHIN-IPLS", "ATLA-WASH", "LOSA-SNVA",
 
 # --- Step 15 ---------------------------------------------------------------
 
-MONITOR_RT = "chrt -f 50"
+# Run inside a container: raise this process to SCHED_FIFO 50, or failing
+# that to nice -20, name the result on the first output line, then become
+# `ip -6 -ts monitor route`. The image's BusyBox has no chrt, and musl's
+# sched_setscheduler() returns ENOSYS by design, so the system call is made
+# directly (x86_64 144, aarch64 119; SCHED_FIFO is 1).
+MONITOR_MARK = "#!monitor sched="
+PY_MONITOR = (
+    "import ctypes,os,sys\n"
+    "m='normal'\n"
+    "try:\n"
+    " n={'x86_64':144,'aarch64':119}[os.uname().machine]\n"
+    " p=ctypes.c_int(50)\n"
+    " if ctypes.CDLL(None,use_errno=True).syscall(n,0,1,ctypes.byref(p))==0:m='fifo50'\n"
+    "except Exception:pass\n"
+    "if m=='normal':\n"
+    " try:\n"
+    "  os.nice(-20);m='nice-20'\n"
+    " except OSError:pass\n"
+    f"sys.stdout.write('{MONITOR_MARK}%s\\n'%m);sys.stdout.flush()\n"
+    "os.execvp('ip',['ip','-6','-ts','monitor','route'])\n")
 
 
 def monitor_command(node: str) -> list[str]:
@@ -57,17 +76,14 @@ def monitor_command(node: str) -> list[str]:
     not carry, and its absence left this command capturing nothing.
 
     The stamp is taken when ip gets the CPU, not when the kernel acts. In
-    the second pilot (11 October 2026) the monitor printed some
-    installations up to 2.2 ms after zebra had processed the kernel's
-    acknowledgement of them, during convergence, when every router's isisd
-    and zebra want a CPU at once. So ip runs at real-time priority
-    (SCHED_FIFO 50) when a trial run of chrt succeeds in the container, and
-    as before when it does not.
+    the pilots of 11 October 2026 the monitor printed some installations
+    after zebra had processed the kernel's acknowledgement of them, by up to
+    6.2 ms (ATLA, third pilot, DNVR-KSCY 001), during convergence, when every
+    router's isisd and zebra want a CPU at once. So ip runs at real-time
+    priority (PY_MONITOR), and its first line says which scheduling it got.
     """
-    mon = "ip -6 -ts monitor route"
-    return ["docker", "exec", f"clab-{LAB}-{node.lower()}", "sh", "-c",
-            f"export TZ=UTC; {MONITOR_RT} true 2>/dev/null && exec {MONITOR_RT} {mon}; "
-            f"exec {mon}"]
+    return ["docker", "exec", "-e", "TZ=UTC", f"clab-{LAB}-{node.lower()}",
+            "python3", "-c", PY_MONITOR]
 
 
 EVENT = re.compile(
@@ -93,6 +109,10 @@ def parse_monitor(text: str) -> list[dict]:
             # One next hop of a multipath route, printed under the route's
             # own line (capture_parse rule R1 calls it a continuation).
             events.append({"ok": False, "continuation": True, "raw": line})
+            continue
+        if line.strip().startswith(MONITOR_MARK):
+            events.append({"ok": False, "continuation": True,
+                           "monitor": line.strip()[len(MONITOR_MARK):], "raw": line})
             continue
         m = EVENT.match(line.strip())
         if not m:

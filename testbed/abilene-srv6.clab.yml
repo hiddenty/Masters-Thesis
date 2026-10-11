@@ -7,6 +7,8 @@ topology:
     atla:
       kind: linux
       image: quay.io/frrouting/frr:10.2.1
+      # the log directory the host's AppArmor profiles allow, then FRR
+      cmd: "sh -c 'mkdir -p /var/log/frr; chown frr:frr /var/log/frr; exec /usr/lib/frr/docker-start'"
       binds:
         - configs/atla/daemons:/etc/frr/daemons
         - configs/atla/frr.conf:/etc/frr/frr.conf
@@ -23,6 +25,8 @@ topology:
     chin:
       kind: linux
       image: quay.io/frrouting/frr:10.2.1
+      # the log directory the host's AppArmor profiles allow, then FRR
+      cmd: "sh -c 'mkdir -p /var/log/frr; chown frr:frr /var/log/frr; exec /usr/lib/frr/docker-start'"
       binds:
         - configs/chin/daemons:/etc/frr/daemons
         - configs/chin/frr.conf:/etc/frr/frr.conf
@@ -39,6 +43,8 @@ topology:
     dnvr:
       kind: linux
       image: quay.io/frrouting/frr:10.2.1
+      # the log directory the host's AppArmor profiles allow, then FRR
+      cmd: "sh -c 'mkdir -p /var/log/frr; chown frr:frr /var/log/frr; exec /usr/lib/frr/docker-start'"
       binds:
         - configs/dnvr/daemons:/etc/frr/daemons
         - configs/dnvr/frr.conf:/etc/frr/frr.conf
@@ -55,6 +61,8 @@ topology:
     hstn:
       kind: linux
       image: quay.io/frrouting/frr:10.2.1
+      # the log directory the host's AppArmor profiles allow, then FRR
+      cmd: "sh -c 'mkdir -p /var/log/frr; chown frr:frr /var/log/frr; exec /usr/lib/frr/docker-start'"
       binds:
         - configs/hstn/daemons:/etc/frr/daemons
         - configs/hstn/frr.conf:/etc/frr/frr.conf
@@ -71,6 +79,8 @@ topology:
     ipls:
       kind: linux
       image: quay.io/frrouting/frr:10.2.1
+      # the log directory the host's AppArmor profiles allow, then FRR
+      cmd: "sh -c 'mkdir -p /var/log/frr; chown frr:frr /var/log/frr; exec /usr/lib/frr/docker-start'"
       binds:
         - configs/ipls/daemons:/etc/frr/daemons
         - configs/ipls/frr.conf:/etc/frr/frr.conf
@@ -87,6 +97,8 @@ topology:
     kscy:
       kind: linux
       image: quay.io/frrouting/frr:10.2.1
+      # the log directory the host's AppArmor profiles allow, then FRR
+      cmd: "sh -c 'mkdir -p /var/log/frr; chown frr:frr /var/log/frr; exec /usr/lib/frr/docker-start'"
       binds:
         - configs/kscy/daemons:/etc/frr/daemons
         - configs/kscy/frr.conf:/etc/frr/frr.conf
@@ -103,6 +115,8 @@ topology:
     losa:
       kind: linux
       image: quay.io/frrouting/frr:10.2.1
+      # the log directory the host's AppArmor profiles allow, then FRR
+      cmd: "sh -c 'mkdir -p /var/log/frr; chown frr:frr /var/log/frr; exec /usr/lib/frr/docker-start'"
       binds:
         - configs/losa/daemons:/etc/frr/daemons
         - configs/losa/frr.conf:/etc/frr/frr.conf
@@ -119,6 +133,8 @@ topology:
     nycm:
       kind: linux
       image: quay.io/frrouting/frr:10.2.1
+      # the log directory the host's AppArmor profiles allow, then FRR
+      cmd: "sh -c 'mkdir -p /var/log/frr; chown frr:frr /var/log/frr; exec /usr/lib/frr/docker-start'"
       binds:
         - configs/nycm/daemons:/etc/frr/daemons
         - configs/nycm/frr.conf:/etc/frr/frr.conf
@@ -135,6 +151,8 @@ topology:
     snva:
       kind: linux
       image: quay.io/frrouting/frr:10.2.1
+      # the log directory the host's AppArmor profiles allow, then FRR
+      cmd: "sh -c 'mkdir -p /var/log/frr; chown frr:frr /var/log/frr; exec /usr/lib/frr/docker-start'"
       binds:
         - configs/snva/daemons:/etc/frr/daemons
         - configs/snva/frr.conf:/etc/frr/frr.conf
@@ -151,6 +169,8 @@ topology:
     sttl:
       kind: linux
       image: quay.io/frrouting/frr:10.2.1
+      # the log directory the host's AppArmor profiles allow, then FRR
+      cmd: "sh -c 'mkdir -p /var/log/frr; chown frr:frr /var/log/frr; exec /usr/lib/frr/docker-start'"
       binds:
         - configs/sttl/daemons:/etc/frr/daemons
         - configs/sttl/frr.conf:/etc/frr/frr.conf
@@ -167,6 +187,8 @@ topology:
     wash:
       kind: linux
       image: quay.io/frrouting/frr:10.2.1
+      # the log directory the host's AppArmor profiles allow, then FRR
+      cmd: "sh -c 'mkdir -p /var/log/frr; chown frr:frr /var/log/frr; exec /usr/lib/frr/docker-start'"
       binds:
         - configs/wash/daemons:/etc/frr/daemons
         - configs/wash/frr.conf:/etc/frr/frr.conf

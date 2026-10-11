@@ -67,23 +67,30 @@ LAB_NAME = "abilene-srv6"
 DATA_PLANE_BLOCK = "fc00::/16"
 REJECT_TABLE = 200
 
-# Router logging, one file per daemon, in /var/run/frr. Two arrangements in
-# /tmp failed for isisd on 11 October 2026. With one shared /tmp/frr.log,
-# zebra created the file and mgmtd opened it, but isisd and staticd answered
-# "can't open logfile" when vtysh -b applied the line. With one file per
-# daemon, zebra created /tmp/frr-zebra.log, while /tmp/frr-isisd.log never
-# appeared although isisd's running config named it (FRR records the file
-# name before it tries the open). zebra and isisd both run as uid 100 in all
-# four ids, so neither ownership nor fs.protected_regular (2 on the VM)
-# accounts for the difference; the cause is not established. /var/run/frr
-# belongs to frr, and every daemon creates its pid file and vty socket there
-# under the same identity it opens the log with, so isisd is known to create
-# files in it. The debug set is the smallest that records receipt,
-# origination and programming: spf-events and route-events stay off, since
-# they log every vertex and every route of every SPF run, inside the
-# computation whose timing is being measured.
-LOG_DIR = "/var/run/frr"
+# Router logging, one file per daemon, in /var/log/frr. The VM (Ubuntu
+# 26.04, apparmor 5.0.2-0ubuntu1~26.04.1) loads AppArmor profiles for isisd,
+# staticd and other FRR daemons, though not for zebra, mgmtd or watchfrr. The
+# containers run privileged, so Docker applies no profile of its own, and the
+# host's profile attaches to /usr/lib/frr/isisd by path inside every
+# container (isisd's label: "isisd (enforce)"; zebra's: "unconfined"). The
+# profiles' shared FRR rules (abstractions/frr) let a daemon create log
+# files only under /var/log/frr/; under /run/frr they allow just the pid
+# file, the vty socket and two sockets. So isisd's log opens in /tmp and
+# /var/run/frr were refused (dmesg, 11 October 2026: apparmor="DENIED"
+# operation="mknod" profile="isisd" name="/tmp/frr-isisd.log") while zebra's
+# succeeded. The image has no /var/log/frr, so each container's start
+# command creates it for frr before FRR starts (START_CMD). The debug set is
+# the smallest that records receipt, origination and programming:
+# spf-events and route-events stay off, since they log every vertex and
+# every route of every SPF run, inside the computation whose timing is being
+# measured.
+LOG_DIR = "/var/log/frr"
 LOG_FILES = {"zebra": f"{LOG_DIR}/zebra.log", "isisd": f"{LOG_DIR}/isisd.log"}
+# The image's own command (CMD of quay.io/frrouting/frr, docker/alpine in the
+# FRR tree), run after the log directory exists. A failed mkdir or chown
+# must not keep FRR from starting, hence ';' rather than '&&'.
+FRR_START = "/usr/lib/frr/docker-start"
+START_CMD = f"sh -c 'mkdir -p {LOG_DIR}; chown frr:frr {LOG_DIR}; exec {FRR_START}'"
 LOG_TAGS = {"zebra": "ZEBRA", "isisd": "ISIS"}     # each daemon's line prefix
 LOG_PRECISION = 6
 LOG_CONFIG = (*(f"log daemon {d} file {f} debugging" for d, f in LOG_FILES.items()),
@@ -161,6 +168,8 @@ def clab_topology(G) -> str:
         lines += [f"    {v.lower()}:",
                   f"      kind: linux",
                   f"      image: {FRR_IMAGE}",
+                  f"      # the log directory the host's AppArmor profiles allow, then FRR",
+                  f"      cmd: \"{START_CMD}\"",
                   f"      binds:",
                   f"        - configs/{v.lower()}/daemons:/etc/frr/daemons",
                   f"        - configs/{v.lower()}/frr.conf:/etc/frr/frr.conf",

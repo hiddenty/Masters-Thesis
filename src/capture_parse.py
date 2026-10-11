@@ -8,7 +8,9 @@ Line format (one netlink message per line, node-prefixed by the harness):
 
 Parse contract
   R1  Every line is classified: event, continuation (node prefix but no
-      timestamp), blank, or unparsed. lines == the sum of the four.
+      timestamp: a multipath route's next hops, or the monitor's first line,
+      "#!monitor sched=<how>", which is also kept per node in
+      Parse.monitor), blank, or unparsed. lines == the sum of the four.
   R2  Timestamps are the container's UTC wall clock at print time (iproute2
       print_timestamp calls gettimeofday). Stored as integer microseconds
       since the epoch; only differences are used.
@@ -98,6 +100,7 @@ class Parse:
     continuations: list
     blanks: list
     unparsed: list
+    monitor: dict = field(default_factory=dict)    # node -> its monitor's scheduling
 
     def balanced(self):
         return self.n_lines == (len(self.events) + len(self.continuations)
@@ -153,8 +156,12 @@ def _parse_body(lineno, node, t_us, body, raw):
     return Event(lineno, node, t_us, deleted, rtype, prefix, attrs, raw)
 
 
+MONITOR_MARK = "#!monitor sched="       # instrument.PY_MONITOR's first line
+
+
 def parse_lines(lines):
     events, conts, blanks, bad = [], [], [], []
+    monitor = {}
     n = 0
     for n, raw in enumerate(lines, 1):
         line = raw.rstrip("\n")
@@ -167,13 +174,15 @@ def parse_lines(lines):
             continue
         if m["ts"] is None:
             conts.append((n, line))
+            if m["body"].startswith(MONITOR_MARK):
+                monitor[m["node"]] = m["body"][len(MONITOR_MARK):].strip()
             continue
         ev = _parse_body(n, m["node"], ts_to_us(m["ts"]), m["body"], line)
         if ev is None:
             bad.append((n, line))
         else:
             events.append(ev)
-    return Parse(n, events, conts, blanks, bad)
+    return Parse(n, events, conts, blanks, bad, monitor)
 
 
 def by_time(events):

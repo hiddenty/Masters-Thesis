@@ -263,6 +263,16 @@ def test_a_repair_table_request_is_shown_apart(G, tmp_path, capsys):
     assert "(table 100 request at +10.400)" in out and "earlier" not in out
 
 
+def test_the_monitors_scheduling_is_reported(G, tmp_path, capsys):
+    k, f, _ = SE.build(G, "LOSA-SNVA")
+    k = [f"{v}\t#!monitor sched=fifo50" for v in sorted(G)] + k
+    a = EE.analyse(G, write(tmp_path, "LOSA-SNVA", k, f))
+    assert a["problems"] == []
+    assert {r["monitor"] for r in a["rows"]} == {"fifo50"}
+    EE.report(a)
+    assert f"  monitors: fifo50 at {G.number_of_nodes()}" in capsys.readouterr().out
+
+
 def test_without_router_logs_there_is_no_zebra_loop(G, tmp_path):
     k, _, _ = SE.build(G, "LOSA-SNVA", frr=False)
     a = EE.analyse(G, write(tmp_path, "LOSA-SNVA", k, None))

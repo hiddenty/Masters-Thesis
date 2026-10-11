@@ -63,6 +63,24 @@ def test_a_multipath_next_hop_line_is_a_continuation_not_unparsed():
     assert len(ev) == 1 and ev[0]["ok"] is False and ev[0]["continuation"] is True
 
 
+def test_the_monitors_first_line_names_its_scheduling():
+    ev = I.parse_monitor("#!monitor sched=fifo50\n"
+                         "[2026-10-11T08:58:01.100000] fc00:0:6::/48 nhid 30 via fe80::1 dev eth7 proto isis\n")
+    assert ev[0]["continuation"] is True and ev[0]["monitor"] == "fifo50"
+    assert ev[1]["ok"] is True
+
+
+def test_the_monitor_runs_python_which_becomes_ip(G):
+    """BusyBox in the image has no chrt (third pilot: "sh: chrt: not found"),
+    so the monitor raises its own priority before it becomes ip."""
+    cmd = I.monitor_command("ATLA")
+    assert cmd[:6] == ["docker", "exec", "-e", "TZ=UTC", "clab-abilene-srv6-atla", "python3"]
+    assert cmd[6] == "-c" and cmd[7] == I.PY_MONITOR
+    compile(I.PY_MONITOR, "<monitor>", "exec")
+    assert "os.execvp('ip',['ip','-6','-ts','monitor','route'])" in I.PY_MONITOR
+    assert I.MONITOR_MARK in I.PY_MONITOR
+
+
 def test_timestamps_are_ordered_and_monotone():
     text = "\n".join(
         f"[2026-09-03T10:15:3{i}.000000] fc00:aaaa::{i} via fe80::1 "

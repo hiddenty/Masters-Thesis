@@ -383,10 +383,25 @@ def test_no_two_daemons_share_a_log_file():
     assert set(TB.LOG_TAGS) == set(TB.LOG_FILES)
 
 
-def test_the_logs_are_where_the_daemons_keep_their_pid_files():
-    """In /tmp isisd created no file at all in the second attempt (11 October
-    2026). /var/run/frr is the image's frr-owned run-state directory, where
-    every daemon creates its pid file and vty socket."""
+def test_the_logs_are_where_the_hosts_apparmor_profiles_allow():
+    """On the VM, Ubuntu's AppArmor profile for isisd attaches inside the
+    privileged containers and lets it create log files only under
+    /var/log/frr/ (abstractions/frr in apparmor 5.0.2). It refused
+    /tmp/frr-isisd.log and /var/run/frr/isisd.log on 11 October 2026."""
+    assert TB.LOG_DIR == "/var/log/frr"
     for path in TB.LOG_FILES.values():
-        assert path.startswith(TB.LOG_DIR + "/") and TB.LOG_DIR == "/var/run/frr"
-        assert not path.startswith("/tmp/")
+        assert path.startswith(TB.LOG_DIR + "/") and path.count("/") == 4
+
+
+def test_each_container_creates_the_log_directory_before_frr_starts(G):
+    """The image has no /var/log/frr. The start command makes it, gives it
+    to frr and then runs the image's own start script; containerlab splits
+    the command with shlex (runtime/docker/docker.go, v0.78.2)."""
+    import shlex
+    for name, node in _clab_nodes(G).items():
+        assert node["cmd"] == TB.START_CMD, name
+        argv = shlex.split(node["cmd"])
+        assert argv[:2] == ["sh", "-c"] and len(argv) == 3
+        steps = [s.strip() for s in argv[2].split(";")]
+        assert steps == [f"mkdir -p {TB.LOG_DIR}", f"chown frr:frr {TB.LOG_DIR}",
+                         f"exec {TB.FRR_START}"], name

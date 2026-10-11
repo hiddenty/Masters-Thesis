@@ -214,6 +214,54 @@ def parse_capture(G, text: str) -> list[dict]:
     return events
 
 
+# --- The VM's load (added 2026-10-11) -----------------------------------------
+# The third pilot ran with the VM about twice as slow as the second (test
+# suite 323 s against 144 s, episodes 18 s against 9 s), and its installation
+# times spread wider. Each episode records the VM's load so that sessions can
+# be compared and a slow one recognised.
+
+def load_average() -> float | str:
+    try:
+        return float(open("/proc/loadavg").read().split()[0])
+    except (OSError, ValueError, IndexError):
+        return ""
+
+
+def cpu_times(text: str | None = None) -> tuple[int, int, int] | None:
+    """(total, idle, steal) jiffies from the aggregate cpu line of /proc/stat;
+    iowait counts as idle."""
+    try:
+        if text is None:
+            text = open("/proc/stat").read()
+        head, *rest = text.splitlines()[0].split()
+        f = [int(x) for x in rest]
+    except (OSError, ValueError, IndexError):
+        return None
+    if head != "cpu" or len(f) < 4:
+        return None
+    f += [0] * (8 - len(f))
+    return sum(f[:8]), f[3] + f[4], f[7]
+
+
+def cpu_shares(a, b) -> tuple[float | str, float | str]:
+    """Busy and steal percentages of all CPUs between two cpu_times()."""
+    if not a or not b or b[0] <= a[0]:
+        return "", ""
+    total = b[0] - a[0]
+    return (round(100.0 * (total - (b[1] - a[1])) / total, 1),
+            round(100.0 * (b[2] - a[2]) / total, 1))
+
+
+def monitor_modes(events) -> str:
+    """How the monitors were scheduled, from each one's first line, e.g.
+    "fifo50 x11"; a node whose monitor named nothing counts as "?"."""
+    from collections import Counter
+    got = {e["node"]: e["monitor"] for e in events if e.get("monitor")}
+    nodes = {e["node"] for e in events}
+    c = Counter(got.get(v, "?") for v in nodes)
+    return ", ".join(f"{m} x{n}" for m, n in sorted(c.items()))
+
+
 # --- Guards (added 2026-09-28) ---------------------------------------------
 
 def clock_offset() -> float:
@@ -279,8 +327,9 @@ def run_episode(G, failure: str, trial: int) -> dict:
     node, iface, peer = link_interface(G, failure)
     log = CAPTURE / failure / f"{trial:03d}.log"
     rec = {"failure": failure, "trial": trial, "node": node, "iface": iface,
-           "status": "", "events": 0, "included": 0, "unparsed": 0,
+           "status": "", "events": 0, "included": 0, "unparsed": 0, "monitor": "",
            "log_lines": 0, "log_problems": "",
+           "load1": "", "cpu_busy_pct": "", "cpu_steal_pct": "",
            "duration_s": 0.0, "clock_step_ms": "", "reason": ""}
 
     problems = pre_check(G)
@@ -291,6 +340,8 @@ def run_episode(G, failure: str, trial: int) -> dict:
 
     off0 = clock_offset()
     t0 = time.time()
+    rec["load1"] = load_average()
+    cpu0 = cpu_times()
     marks = RL.marks(G)
     probes = start_probes(G, failure)
     try:
@@ -310,10 +361,12 @@ def run_episode(G, failure: str, trial: int) -> dict:
 
     off1 = clock_offset()
     rec["duration_s"] = round(time.time() - t0, 3)
+    rec["cpu_busy_pct"], rec["cpu_steal_pct"] = cpu_shares(cpu0, cpu_times())
     events = parse_capture(G, log.read_text())
     rec["events"] = len(events)
     rec["included"] = sum(1 for e in events if e["included"])
     rec["unparsed"] = sum(1 for e in events if not e["ok"] and not e.get("continuation"))
+    rec["monitor"] = monitor_modes(events)
     rec["status"] = "ok"
 
     time.sleep(SETTLE_S)
@@ -378,10 +431,17 @@ def main() -> int:
         rec = run_episode(G, f, t)
         rows.append(rec)
         flag = "" if rec["status"] == "ok" else f"  <- {rec['status']}"
+        busy, steal = rec.get("cpu_busy_pct", ""), rec.get("cpu_steal_pct", "")
+        load = f"  cpu {busy:.0f}%" if busy != "" else ""
+        if steal not in ("", 0.0):
+            load += f" (steal {steal:.1f}%)"
         print(f"    [{n:>3}/{len(plan)}] {f:12} #{t:<3} "
-              f"{rec['included']:>3} installs  {rec['duration_s']:>5.1f}s{flag}")
+              f"{rec['included']:>3} installs  {rec['duration_s']:>5.1f}s{load}{flag}")
         if rec["unparsed"]:
             print(f"          {rec['unparsed']} unparsed monitor lines")
+        mon = rec.get("monitor", "")
+        if rec["status"] != "aborted" and not (mon.startswith("fifo50 x") and "," not in mon):
+            print(f"          monitors scheduled: {mon or 'not recorded'}")
         if rec.get("log_problems"):
             print(f"          router logs: {rec['log_problems']}")
         if should_halt([r["status"] for r in rows]):

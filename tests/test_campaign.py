@@ -123,6 +123,23 @@ def test_multipath_next_hops_are_not_counted_as_unparsed(G, monkeypatch, tmp_pat
     assert sum(1 for e in ev if e.get("continuation")) == 2
 
 
+def test_the_monitors_scheduling_is_recorded(G):
+    text = "".join(f"{v}\t#!monitor sched={'fifo50' if v != 'WASH' else 'nice-20'}\n"
+                   for v in ("ATLA", "CHIN", "WASH"))
+    ev = C.parse_capture(G, text)
+    assert sum(1 for e in ev if not e["ok"] and not e.get("continuation")) == 0
+    assert C.monitor_modes(ev) == "fifo50 x2, nice-20 x1"
+
+
+def test_the_vms_cpu_shares_over_an_episode():
+    a = C.cpu_times("cpu  1000 0 500 8000 500 0 0 0 0 0\ncpu0 1 2 3\n")
+    b = C.cpu_times("cpu  1600 0 800 8400 600 0 0 100 0 0\n")
+    assert a == (10_000, 8_500, 0) and b == (11_500, 9_000, 100)
+    assert C.cpu_shares(a, b) == (66.7, 6.7)
+    assert C.cpu_shares(a, None) == ("", "") and C.cpu_shares(b, a) == ("", "")
+    assert C.cpu_times("garbage") is None
+
+
 def test_capture_ignores_lines_without_a_node_tag(G):
     assert C.parse_capture(G, "no tab here\n") == []
 

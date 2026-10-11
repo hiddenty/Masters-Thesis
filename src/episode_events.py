@@ -152,6 +152,7 @@ def analyse(G, stem: Path, failure: str | None = None) -> dict:
         rcp = x["receipts"].get(v) or {}
         theta, spread, n_inst, n_exp = times.get(v, (None, None, 0, 0))
         row = {"failure": failure, "trial": stem.name, "router": v, "role": role,
+               "monitor": cap.monitor.get(v, ""),
                "detection_us": rel(det[v].t_us) if v in det and det[v] else None,
                "adj_down_us": rel(end.get("adj_down_us")),
                "regen_us": rel(end.get("regen_us")),
@@ -218,7 +219,8 @@ def analyse(G, stem: Path, failure: str | None = None) -> dict:
         seg["spans_zebra"] = "" if err else z["spans"]
         seg["error_zebra"] = err
     return {"failure": failure, "t0": t0, "iface": iface, "rows": rows,
-            "segments": segments, "problems": problems, "log": log, "capture": cap}
+            "segments": segments, "problems": problems, "log": log, "capture": cap,
+            "monitor": dict(cap.monitor)}
 
 
 SEGMENT_HORIZON_US = 6_000_000      # the campaign's capture window (CONVERGE_S)
@@ -288,6 +290,10 @@ def report(a: dict) -> None:
           f"(capture line {t0.lineno}); times in ms after t0")
     if a["log"] is not None:
         print(f"  router log: {RL.summary(a['log'])}")
+    from collections import Counter
+    modes = Counter(a["monitor"].values())
+    print("  monitors: " + (", ".join(f"{m} at {n}" for m, n in sorted(modes.items()))
+                            if modes else "scheduling not recorded (captures before the monitor named it)"))
     print(f"  {'router':7}{'detect':>9}{'adj down':>10}{'sent':>10}{'receipt':>10}"
           f"{'from':>6}{'reflood':>9}{'theta':>10}{'theta-info':>11}{'spread':>8}")
     for r in a["rows"]:
