@@ -179,11 +179,11 @@ PROBE_WAIT_S = 60
 def collect_probes(procs) -> str:
     """Wait for every probe run to exit, then return its output.
 
-    traceroute6 finishes on its own after about 5.6 ms per probe, plus up
-    to -w seconds for each unanswered one. Terminating the docker client
-    early loses whatever the run has not yet delivered, and docker exec
-    does not forward the signal, so traceroute6 would keep running inside
-    the node.
+    A prober run (src/prober.py) lasts its count times its interval plus
+    0.3 s. Terminating the docker client early loses whatever the run has
+    not yet delivered, and docker exec does not forward the signal, so the
+    prober would keep running inside the node; on a timeout it is stopped
+    there. (The runs of 11 October 2026 and earlier were BusyBox traceroute6.)
     """
     out = []
     for p in procs:
@@ -192,7 +192,7 @@ def collect_probes(procs) -> str:
         except subprocess.TimeoutExpired:
             p.kill()
             s, _ = p.communicate()
-            subprocess.run(["docker", "exec", p.args[2], "killall", "traceroute6"],
+            subprocess.run(["docker", "exec", p.args[2], "killall", "python3"],
                            capture_output=True)
             s = (s or "") + "\n#!probe-timeout\n"
         out.append(s or "")

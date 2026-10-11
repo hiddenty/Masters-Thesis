@@ -168,37 +168,45 @@ def test_probe_targets_are_resolvable_loopbacks(G):
         assert r["dst_addr"] in lb
 
 
-def test_probe_command_carries_the_hop_limit(G):
-    """The hop limit reaches traceroute6 as both -f and -m.
+def test_probe_command_runs_the_prober_at_the_hop_limit(G):
+    """The prober's own text runs under the container's python3, with the
+    plan row as its tag and the hop limit as its own argument.
 
-    This test once asserted that the hop limit travelled as -t. BusyBox
-    ping6 reads -t as a TOS value, so every probe it approved ran to its
-    destination and none could expire.
-    """
-    import shlex
+    The first form of this check asserted that the hop limit travelled as
+    -t to BusyBox ping6, which reads -t as a TOS value, so no probe it
+    approved could expire."""
+    import prober
     r = I.probe_plan(G)[0]
     cmd = I.probe_command(r, 10, I.PROBE_INTERVAL_MS)
-    assert cmd[:3] == ["docker", "exec", f"clab-{I.LAB}-{r['src'].lower()}"]
-    stamp, argv, end = I.probe_parts(cmd)
-    assert "#!probe-end t_ns=" in end
-    h = str(r["hop_limit"])
-    assert argv[0] == "traceroute6" and "-I" in argv and "-t" not in argv
-    assert argv[argv.index("-f") + 1] == h
-    assert argv[argv.index("-m") + 1] == h
-    assert argv[-1] == r["dst_addr"]
-    assert f"#!probe={r['failure']},{r['tenant']},{r['segment']}" in stamp
+    assert cmd[:6] == ["docker", "exec", f"clab-{I.LAB}-{r['src'].lower()}", "python3", "-c",
+                       I.prober_source()]
+    tag, src, dst, hop, count, interval_us, ident = cmd[6:]
+    assert tag == ",".join([r["failure"], r["tenant"], r["segment"], r["src"], r["dst"],
+                            str(r["hop_limit"])])
+    assert (dst, hop, count, interval_us) == (r["dst_addr"], str(r["hop_limit"]), "10", "5000")
+    assert 0 < int(ident) < 65536
+    assert "def main(argv)" in cmd[5] and cmd[5] == open(prober.__file__).read()
 
 
 def test_probes_are_sent_from_the_source_loopback(G):
-    """BusyBox traceroute fixes its source address when it starts. Left to
-    the kernel, a probe whose first hop is the failed link keeps that link's
-    address, and no reply can reach it after the failure (LOSA-SNVA in the
-    pilot of 11 October 2026)."""
-    import shlex
+    """A probe sent from the address of the failed link's interface gets
+    no reply after the failure (LOSA-SNVA in the pilot of 11 October 2026)."""
     idx = TB.node_index(G)
     for r in I.probe_plan(G):
-        argv = I.probe_parts(I.probe_command(r, 10, I.PROBE_INTERVAL_MS))[1]
-        assert argv[argv.index("-s") + 1] == r["src_addr"] == TB.loopback(idx[r["src"]]).split("/")[0]
+        src = I.probe_command(r, 10, I.PROBE_INTERVAL_MS)[7]
+        assert src == r["src_addr"] == TB.loopback(idx[r["src"]]).split("/")[0]
+
+
+def test_two_runs_from_one_router_have_different_identifiers(G):
+    """SNVA probes for tenants A and B at once; each prober keeps only the
+    replies carrying its own identifier."""
+    for f in I.SIX:
+        rows = [r for r in I.probe_plan(G) if r["failure"] == f]
+        by_src = {}
+        for r in rows:
+            by_src.setdefault(r["src"], []).append(I.probe_command(r, 10, 5)[-1])
+        for src, ids in by_src.items():
+            assert len(set(ids)) == len(ids), (f, src)
 
 
 def test_a_probe_crosses_the_failed_link_from_its_first_hop(G):
@@ -211,3 +219,46 @@ def test_a_probe_crosses_the_failed_link_from_its_first_hop(G):
             if {r["src"], first} == {a, b}:
                 crossing.append((r["failure"], r["src"], r["dst"]))
     assert ("LOSA-SNVA", "LOSA", "SNVA") in crossing
+
+
+def fake_prober(G, src, dst, hop_limit_outcome):
+    """subprocess.run for instrument.probe_check: reads the hop limit from
+    the prober's arguments and answers every probe as `hop_limit_outcome`
+    says, (outcome, responder) by hop limit."""
+    import types
+    idx = TB.node_index(G)
+
+    def run(cmd, **kw):
+        hop = int(cmd[9])
+        o, who = hop_limit_outcome[hop]
+        addr = TB.loopback(idx[who]).split("/")[0]
+        lines = [f"#!probe=check,A,check,{src},{dst},{hop} t0_ns=1000 prober=icmp6 "
+                 f"interval_us=5000 count=40 id=9"]
+        for k in range(40):
+            send = 2_000_000_000 + k * 5_000_000
+            lines.append(f"{k} {send} {o} {addr} {send + 250_000}")
+        lines.append("#!probe-end t_ns=3000000000 sent=40 errors=0")
+        return types.SimpleNamespace(stdout="\n".join(lines) + "\n", stderr="", returncode=0)
+    return run
+
+
+def test_the_probe_check_passes_when_the_lab_answers(G, monkeypatch, capsys):
+    hops = I.metric_hops(G, "KSCY", "CHIN")
+    nb = next(iter(G.neighbors("KSCY")))
+    monkeypatch.setattr(I.subprocess, "run",
+                        fake_prober(G, "KSCY", "CHIN", {hops: ("R", "CHIN"), 1: ("TE", nb)}))
+    assert I.probe_check(G, "KSCY", "CHIN") == 0
+    out = capsys.readouterr().out
+    assert f"hop limit {hops}: 40 probes: CHIN x40" in out
+    assert f"hop limit 1: 40 probes: {nb} TE x40" in out
+    assert "round trip median 0.250 ms" in out and "gap between sends 5.000..5.000 ms" in out
+
+
+def test_the_probe_check_fails_when_probes_expire_beyond_the_first_hop(G, monkeypatch, capsys):
+    hops = I.metric_hops(G, "KSCY", "CHIN")
+    far = next(v for v in G if v != "KSCY" and not G.has_edge("KSCY", v))
+    monkeypatch.setattr(I.subprocess, "run",
+                        fake_prober(G, "KSCY", "CHIN", {hops: ("R", "CHIN"), 1: ("TE", far)}))
+    assert I.probe_check(G, "KSCY", "CHIN") == 1
+    assert "FAIL: expected every probe to expire at a neighbour of KSCY" in capsys.readouterr().out
+

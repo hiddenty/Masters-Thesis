@@ -14,6 +14,8 @@ relied on silently.
     python src/instrument.py                 emit the plan, run offline checks
     python src/instrument.py --capture       start monitors on the running lab
     python src/instrument.py --debug NODE    dump raw monitor output
+    python src/instrument.py --probe-check SRC DST
+                                             run the chain prober on the lab
 
 Writes outputs/probe_plan.csv and outputs/hop_annotation.csv.
 """
@@ -247,51 +249,36 @@ PROBE_INTERVAL_MS = 5
 
 
 def probe_command(row: dict, count: int, interval_ms: int) -> list[str]:
-    """One traceroute6 run at the plan's hop limit, stamped with its start.
+    """One run of src/prober.py in the source router's container: `count`
+    ICMPv6 echo requests from the source loopback to the destination's
+    loopback, `interval_ms` apart, at the plan's hop limit, each line
+    stamped with the probe's send time and its outcome (src/probes.py reads
+    them). The prober's text goes to the container's python3 as a program.
 
-    BusyBox ping6 has no hop-limit option; its -t sets TOS, so the old
-    ping6 form never expired a probe. traceroute6 -f and -m pin the hop
-    limit, and -I sends ICMP echo rather than UDP datagrams. Each probe
-    prints the destination's address if it arrived, another node's
-    address if its hop limit ran out there, an address with !N or
-    similar if unreachable, or * if nothing returned within -w.
-
-    traceroute6 prints no send times, so each run opens with a #!probe
-    line carrying the plan row and the kernel clock, read inside the node
-    just before traceroute6 starts.
-
-    -s binds the probes to the source router's loopback (added
-    2026-10-11). Without it BusyBox traceroute connects its socket once, so
-    every probe carries the source address the kernel picked at the start:
-    the address of the outgoing interface. When that interface is on the
-    failed link (LOSA's eth12 at LOSA-SNVA), the replies are addressed to a
-    subnet no router reaches after the failure, every later probe waits out
-    -w, and the run hit the 60 s collection limit in the 11 October pilot.
+    Until the pilots of 11 October 2026 a run was one BusyBox traceroute6
+    (-I -f/-m at the hop limit, -s at the source loopback). BusyBox printed
+    no send times, waited a full second after any lost probe before sending
+    the next, so that one loss blinded it for the rest of convergence
+    (DNVR-KSCY 001 of the fourth pilot showed no probe in its 10 ms loop),
+    and exited on the first failed send (IPLS-KSCY 000 of step 6: KSCY's
+    run to CHIN stopped at probe 239, near the failure). The source address
+    is still the source loopback: a probe sent from the address of a failed
+    link's interface gets no reply after the failure (LOSA-SNVA, 11 October
+    2026).
     """
+    import zlib
     h = str(row["hop_limit"])
     tag = ",".join([row["failure"], row["tenant"], row["segment"],
                     row["src"], row["dst"], h])
-    stamp = ("python3 -c 'import time; "
-             f"print(\"#!probe={tag} t0_ns=\" + str(time.time_ns()), flush=True)'")
-    trace = ["traceroute6", "-I", "-n", "-f", h, "-m", h, "-q", str(count),
-             "-z", str(interval_ms), "-w", "1", "-s", row["src_addr"], row["dst_addr"]]
-    return ["docker", "exec", f"clab-{LAB}-{row['src'].lower()}",
-            "sh", "-c", "\n".join([stamp, " ".join(trace), PROBE_END])]
+    ident = zlib.crc32(tag.encode()) & 0xFFFF or 1
+    return ["docker", "exec", f"clab-{LAB}-{row['src'].lower()}", "python3", "-c",
+            prober_source(), tag, row["src_addr"], row["dst_addr"], h, str(count),
+            str(interval_ms * 1000), str(ident)]
 
 
-# Printed after traceroute6 exits (added 2026-10-12): with the start stamp it
-# lets src/probes.py estimate when each probe was sent, which BusyBox does
-# not print.
-PROBE_END = ("python3 -c 'import time; "
-             "print(\"#!probe-end t_ns=\" + str(time.time_ns()), flush=True)'")
-
-
-def probe_parts(cmd: list[str]) -> tuple[str, list[str], str]:
-    """The start stamp, traceroute6's argv and the end stamp of a probe
-    command (for the tests)."""
-    import shlex
-    stamp, trace, end = cmd[-1].split("\n")
-    return stamp, shlex.split(trace), end
+def prober_source() -> str:
+    import prober
+    return Path(prober.__file__).read_text()
 
 
 # --- Step 22 ---------------------------------------------------------------
@@ -310,8 +297,64 @@ def proxy_capture_command(node: str = "SNVA") -> list[str]:
 
 # --- report ----------------------------------------------------------------
 
+def probe_check(G, src: str, dst: str, count: int = 40) -> int:
+    """The chain prober on the running lab, outside an episode: `count`
+    probes from src to dst at the hop limit of the path in use, all of which
+    should be answered by dst, then as many at hop limit 1, all of which
+    should expire at a neighbour of src (every router answers each one, as
+    the testbed sets net.ipv6.icmp.ratelimit to 0). Prints what came back,
+    the round trips and the gaps between sends; returns 1 if either run
+    falls short."""
+    import statistics as st
+    import probes as PR
+    idx = TB.node_index(G)
+    owner = TB.address_to_node(G)
+    src_addr = TB.loopback(idx[src]).split("/")[0]
+    dst_addr = TB.loopback(idx[dst]).split("/")[0]
+    limit = metric_hops(G, src, dst)
+    bad = 0
+    for hop in (limit, 1):
+        row = {"failure": "check", "tenant": "A", "segment": "check", "src": src, "dst": dst,
+               "src_addr": src_addr, "dst_addr": dst_addr, "hop_limit": hop}
+        try:
+            done = subprocess.run(probe_command(row, count, PROBE_INTERVAL_MS),
+                                  capture_output=True, text=True, timeout=30)
+        except subprocess.TimeoutExpired:
+            print(f"    hop limit {hop}: no output within 30 s")
+            bad += 1
+            continue
+        runs = PR.parse(done.stdout)
+        if not runs or runs[0].error or not runs[0].probes:
+            why = runs[0].error if runs and runs[0].error else (done.stderr.strip() or "no output")
+            print(f"    hop limit {hop}: FAILED {why[:200]}")
+            bad += 1
+            continue
+        r = runs[0]
+        seen = PR.labels(r, owner, dst_addr)
+        print(f"    hop limit {hop}: {len(seen)} probes: "
+              + " | ".join(f"{s} x{n}" for s, _, n in PR.runs_of(seen)))
+        back = [(p[4] - p[1]) / 1e6 for p in r.probes if p[4] is not None]
+        gaps = [(b[1] - a[1]) / 1e6 for a, b in zip(r.probes, r.probes[1:])]
+        if back:
+            print(f"      round trip median {st.median(back):.3f} ms, max {max(back):.3f} ms")
+        if gaps:
+            print(f"      gap between sends {min(gaps):.3f}..{max(gaps):.3f} ms")
+        if hop == limit:
+            ok = all(x == dst for x in seen)
+        else:
+            ok = all(x.endswith(" TE") and G.has_edge(src, x.split()[0]) for x in seen)
+        if not ok:
+            print(f"      FAIL: expected every probe {'answered by ' + dst if hop == limit else 'to expire at a neighbour of ' + src}")
+            bad += 1
+    return 1 if bad else 0
+
+
 def main() -> int:
     G = T.load_graph()
+
+    if "--probe-check" in sys.argv:
+        i = sys.argv.index("--probe-check")
+        return probe_check(G, sys.argv[i + 1], sys.argv[i + 2])
 
     if "--debug" in sys.argv:
         node = sys.argv[sys.argv.index("--debug") + 1]

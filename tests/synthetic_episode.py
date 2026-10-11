@@ -90,12 +90,14 @@ SEQ = 0x2C          # each endpoint's first post-failure sequence number
 
 
 def build(G, failure: str, *, gamma_us=100_500, skew_us=40, hop_us=900,
-          install_us=20_000, spread_us=150, reflood_us=60, frr=True):
+          install_us=20_000, spread_us=150, reflood_us=60, frr=True, loopback_lag_us=None):
     """A complete episode: kernel capture and router log, consistent with the
     frozen topology. Endpoints send at gamma (the peer `skew` later), each
     other router receives `hop` per hop of its distance from the nearer
     endpoint, and every router whose chain route changes installs
     `install` after its receipt (endpoints: after t0), routes `spread` apart.
+    With `loopback_lag_us`, each router also installs its route to the
+    destination's loopback that long after the route to its locator.
     Returns (kernel lines, router-log lines, expected times after t0)."""
     import networkx as nx
     s, t = failure.split("-")
@@ -110,7 +112,9 @@ def build(G, failure: str, *, gamma_us=100_500, skew_us=40, hop_us=900,
 
     k = [kline(s, T0, f"Deleted fc00:bbbb:99::/64 dev {iface} proto kernel metric 256 pref medium"),
          kline(t, T0 + skew_us, f"Deleted fc00:bbbb:99::/64 dev {iface} proto kernel metric 256 pref medium")]
-    expect = {"receipt": receipt, "send": send, "det": det, "install": {}, "repair": {}}
+    expect = {"receipt": receipt, "send": send, "det": det, "install": {}, "repair": {},
+              "install_loopback": {}}
+    idx = TB.node_index(G)
     for (e, p), d in EE.plrs(G, failure).items():
         k.append(kline(e, T0 + det[e] + 30, f"Deleted {p} nhid 40 via fe80::1 dev {iface} {TAIL}"))
         expect["repair"][(e, d)] = det[e] + 30
@@ -123,6 +127,11 @@ def build(G, failure: str, *, gamma_us=100_500, skew_us=40, hop_us=900,
         at = base + n * spread_us
         expect["install"][(v, r["dest"])] = at
         k.append(kline(v, T0 + at, f"{p} nhid 31 via fe80::2 dev {r['post_dev']} {TAIL}"))
+        if loopback_lag_us is not None:
+            lb = TB.loopback(idx[r["dest"]]).split("/")[0]
+            at_lb = at + loopback_lag_us
+            expect["install_loopback"][(v, r["dest"])] = at_lb
+            k.append(kline(v, T0 + at_lb, f"{lb} nhid 31 via fe80::2 dev {r['post_dev']} {TAIL}"))
         f.append(fline(v, T0 + at - 400, "ZEBRA", dp_send(p)))
         f.append(fline(v, T0 + at + 200, "ZEBRA", dp_result(p)))
 

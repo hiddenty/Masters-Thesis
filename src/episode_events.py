@@ -41,6 +41,7 @@ from pathlib import Path
 
 import capture_parse as CP
 import install_race as IR
+import probes as PR
 import provenance as P
 import router_log as RL
 import testbed as TB
@@ -193,6 +194,10 @@ def analyse(G, stem: Path, failure: str | None = None) -> dict:
             row[f"reprogrammed_{d}"] = len(rec["old"]) + len(rec["after"]) if rec else 0
             row[f"repair_{d}_us"] = repair.get((v, d))
         rows.append(row)
+    probe_path = stem.with_suffix(".probe")
+    probe_runs = PR.parse(probe_path.read_text()) if probe_path.exists() else []
+    owner = TB.address_to_node(G)
+
     # The same walk on zebra's request times. The request is logged just
     # before the kernel acts and the monitor's stamp can lag the kernel, so
     # where the two disagree the request is the closer of the two; the
@@ -202,6 +207,22 @@ def analyse(G, stem: Path, failure: str | None = None) -> dict:
                if progs[key]["send_us"] is not None}
     segments = segment_exposure(G, failure, kernel_t, t0.t_us)
     by_zebra = {g["segment"]: g for g in segment_exposure(G, failure, zebra_t, t0.t_us)}
+
+    # The probes go to the destination's loopback, not into its locator. The
+    # two routes come from one SPF run and one zebra batch but are programmed
+    # one after the other, so the probes are compared with the walk on the
+    # loopback routes' own installation times when the capture has all of
+    # them, and with the locator walk otherwise.
+    idx = TB.node_index(G)
+    loopback = {d: TB.loopback(idx[d]) for d in IR.chain_destinations()}
+    lb_key = {k: (k[0], ipaddress.IPv6Network(loopback[r["dest"]])) for k, r in routes.items()}
+    found_lb = CP.chain_installs(cap.events, t0.t_us,
+                                 {lb_key[k]: r["post_dev"] for k, r in routes.items()},
+                                 {lb_key[k]: r["pre_dev"] for k, r in routes.items()})
+    lb_t = {k: rec["install"].t_us for k, rec in found_lb.items() if rec["install"]}
+    by_loopback = ({g["segment"]: g for g in
+                    segment_exposure(G, failure, lb_t, t0.t_us, prefixes=loopback)}
+                   if lb_t and len(lb_t) == len(found_lb) else {})
     for seg in segments:
         seg["trial"] = stem.name
         if seg.get("error"):
@@ -219,6 +240,14 @@ def analyse(G, stem: Path, failure: str | None = None) -> dict:
             seg[f"{k}_zebra_us"] = None if err else z[f"{k}_us"]
         seg["spans_zebra"] = "" if err else z["spans"]
         seg["error_zebra"] = err
+        run = next((r for r in probe_runs if r.tenant == "A" and r.segment == seg["segment"]
+                    and r.src == seg["src"] and r.dst == seg["dst"]), None)
+        w = by_loopback.get(seg["segment"])
+        walk = w if w is not None and not w["error"] else seg
+        seg.update(probe_columns(run, walk.get("_spans") or [], owner, t0.t_us))
+        if seg["probe_runs"] == "icmp6":
+            seg["probe_windows"] = "loopback" if walk is w else "locator"
+            seg["probe_loop_us"] = walk["loop_us"]
     return {"failure": failure, "t0": t0, "iface": iface, "rows": rows,
             "segments": segments, "problems": problems, "log": log, "capture": cap,
             "monitor": dict(cap.monitor)}
@@ -228,20 +257,23 @@ SEGMENT_HORIZON_US = 6_000_000      # the campaign's capture window (CONVERGE_S)
 
 
 def segment_exposure(G, failure: str, times: dict, t0_us: int,
-                     horizon_us: int = SEGMENT_HORIZON_US) -> list[dict]:
+                     horizon_us: int = SEGMENT_HORIZON_US,
+                     prefixes: dict | None = None) -> list[dict]:
     """Loop and repair time on each segment of the chain, from installation
     times {(router, locator): t_us}, by capture_parse's walk (which shares no
     code with the model). Until a PLR installs, the walk ends at it and the
     traffic is on the repair. A loop whose cycle contains a PLR of the
     segment's destination is local, since a hold at that PLR breaks it; any
-    other loop is remote. analyse() runs it twice, on the kernel's
-    installation times and on zebra's requests for them. These are times
+    other loop is remote. analyse() runs it on the kernel's installation
+    times and on zebra's requests for them, and for the probes on the
+    installation times of the destinations' loopback routes (`prefixes`,
+    destination -> prefix; default the chain locators). These are times
     between route events; the probes are what confirm a loop in the data
     plane."""
     s, t = failure.split("-")
     Gf = G.copy()
     Gf.remove_edge(s, t)
-    locs = IR.chain_locators(G)
+    locs = prefixes or IR.chain_locators(G)
     plr_of: dict[str, set] = {}
     for (e, _), d in plrs(G, failure).items():
         plr_of.setdefault(d, set()).add(e)
@@ -265,13 +297,91 @@ def segment_exposure(G, failure: str, times: dict, t0_us: int,
                     if kind == "loop" and plr_of.get(dst, set()) & set(cyc))
         names = {"drop": "repair", "loop": "loop", "delivered": "delivered"}
         row.update(loop_us=x["loop_us"], local_us=local, remote_us=x["loop_us"] - local,
-                   repair_us=x["drop_us"],
+                   repair_us=x["drop_us"], _spans=x["spans"],
                    spans="; ".join(
                        f"{names[k]}{'' if d is None else ' ' + ('-'.join(d) if isinstance(d, tuple) else d)}"
                        f" {CP.fmt_ms(ta - t0_us)}..{CP.fmt_ms(tb - t0_us)}"
                        for k, d, ta, tb in x["spans"]))
         out.append(row)
     return out
+
+
+# --- probes -----------------------------------------------------------------------
+
+REACH_US = 1_000
+"""How long before a loop opens a probe may be sent and still meet it: the
+time to cross the hops between its source and the cycle. The echo replies'
+round trips (probe_rtt_us) show how much of it is used."""
+
+
+def probe_columns(run, spans, owner: dict, t0_us: int) -> dict:
+    """What the segment's probes (tenant A, src/prober.py) met, by send
+    time, against the windows of a walk (`spans`): how many were sent during
+    a predicted loop, or up to REACH_US before it opened, and how many of
+    those ran out of hops at a router of its cycle or came back with
+    nothing; and over the rest of the run, how many expired elsewhere, were
+    lost, were unreachable or could not be sent. Runs of BusyBox traceroute6
+    have no reliable send times and are not compared."""
+    cols = {"probe_runs": "", "probe_windows": "", "probe_loop_us": None,
+            "probe_in_loop": None, "probe_te_in_loop": None, "probe_lost_in_loop": None,
+            "probe_te_elsewhere": None, "probe_lost": None, "probe_unreachable": None,
+            "probe_errors": None, "probe_rtt_us": None, "probe_events": ""}
+    if run is None:
+        return cols
+    cols["probe_runs"] = run.prober
+    if run.prober != "icmp6":
+        return cols
+    import statistics
+    names = {PR.norm(a): v for a, v in owner.items()}
+    n = dict(in_loop=0, te_in_loop=0, lost_in_loop=0, te_elsewhere=0, lost=0,
+             unreachable=0, errors=0)
+    events, rtt = [], []
+    for k, send_ns, o, addr, recv_ns in run.probes:
+        t = send_ns // 1000
+        who = names.get(PR.norm(addr), addr) if addr else None
+        span = next((x for x in spans if x[0] == "loop" and x[2] - REACH_US <= t < x[3]), None)
+        if o == "R":
+            rtt.append((recv_ns - send_ns) // 1000)
+        if span is not None:
+            n["in_loop"] += 1
+            if o == "TE" and who in span[1]:
+                n["te_in_loop"] += 1
+                continue
+        if o == "TE":
+            n["te_elsewhere"] += 1
+            events.append(f"TE {who} {CP.fmt_ms(t - t0_us)}")
+        elif o == "-":
+            n["lost_in_loop" if span is not None else "lost"] += 1
+            events.append(f"lost {CP.fmt_ms(t - t0_us)}")
+        elif o.startswith("U"):
+            n["unreachable"] += 1
+            events.append(f"{o} {who} {CP.fmt_ms(t - t0_us)}")
+        elif o.startswith("E"):
+            n["errors"] += 1
+            events.append(f"{o} {CP.fmt_ms(t - t0_us)}")
+    cols.update({f"probe_{k}": v for k, v in n.items()})
+    cols["probe_rtt_us"] = int(statistics.median(rtt)) if rtt else None
+    cols["probe_events"] = "; ".join(events[:8]) + (f"; ... {len(events) - 8} more"
+                                                   if len(events) > 8 else "")
+    return cols
+
+
+def probe_text(g: dict) -> str:
+    if g.get("probe_runs") != "icmp6":
+        return ""
+    parts = []
+    if g["probe_in_loop"]:
+        parts.append(f"{g['probe_in_loop']} sent in the loop, {g['probe_te_in_loop']} expired "
+                     f"in its cycle" + (f", {g['probe_lost_in_loop']} lost"
+                                        if g["probe_lost_in_loop"] else ""))
+    elif g.get("probe_loop_us"):
+        parts.append("none sent in the loop")
+    extra = [f"{g[f'probe_{k}']} {label}" for k, label in
+             (("te_elsewhere", "expired elsewhere"), ("lost", "lost"),
+              ("unreachable", "unreachable"), ("errors", "not sent")) if g[f"probe_{k}"]]
+    if extra:
+        parts.append(("other outcomes: " if parts else "") + ", ".join(extra))
+    return "probes: " + ("; ".join(parts) if parts else "all delivered")
 
 
 # --- report ---------------------------------------------------------------------
@@ -340,6 +450,16 @@ def report(a: dict) -> None:
               f"on repair {dur(g['repair_us'])} ms")
         if g["loop_us"]:
             print(f"      {g['spans']}")
+        if probe_text(g):
+            rt = f"median round trip {dur(g['probe_rtt_us'])} ms"
+            if g["loop_us"] or g["probe_loop_us"]:
+                print(f"      {probe_text(g)}")
+                print(f"        windows from the {g['probe_windows']} routes (loop "
+                      f"{dur(g['probe_loop_us'])} ms); {rt}")
+            else:
+                print(f"      {probe_text(g)}; {rt}")
+            if g["probe_events"]:
+                print(f"        {g['probe_events']}")
         if g.get("error_zebra") == "no router log":
             pass
         elif g.get("error_zebra"):
@@ -368,7 +488,10 @@ def brief(a: dict) -> list[str]:
             if r.get(f"install_minus_result_{d}_us") is not None]
     loops = [f"{g['segment']} loop {dur(g['loop_us'])} (local {dur(g['local_us'])}, "
              f"remote {dur(g['remote_us'])}; from zebra {dur(g.get('loop_zebra_us'))})"
+             + (f", {probe_text(g)}" if probe_text(g) else "")
              for g in a["segments"] if g.get("loop_us")]
+    loops += [f"{g['segment']} {probe_text(g)}" for g in a["segments"]
+              if not g.get("loop_us") and probe_text(g) and "all delivered" not in probe_text(g)]
     from collections import Counter
     mon = ", ".join(f"{m} at {n}" for m, n in sorted(Counter(a["monitor"].values()).items()))
     out = [f"{a['failure']} {a['rows'][0]['trial']}  origination {s} {ms(rows[s]['origination_us'])} "
@@ -451,6 +574,21 @@ def pooled(G, analyses: list[dict]) -> list[str]:
     out.append(f"  monitor's line after zebra's result: {late} of {routes} routes")
     out.append(f"  every router informed before the first installation: {before} of "
                f"{with_both} episodes")
+    pr = [g for a in analyses for g in a["segments"] if g.get("probe_runs") == "icmp6"]
+    if pr:
+        tot = {k: sum(g[f"probe_{k}"] for g in pr) for k in
+               ("in_loop", "te_in_loop", "lost_in_loop", "te_elsewhere", "lost",
+                "unreachable", "errors")}
+        loops = [g for g in pr if g["probe_loop_us"]]
+        sent = [g for g in loops if g["probe_in_loop"]]
+        caught = [g for g in sent if g["probe_te_in_loop"]]
+        out.append(f"  chain probes in predicted loops: {tot['in_loop']} sent, "
+                   f"{tot['te_in_loop']} expired in the loop's cycle, {tot['lost_in_loop']} lost")
+        out.append(f"  predicted loops with a probe sent in them: {len(sent)} of {len(loops)}; "
+                   f"with one expired in the cycle: {len(caught)} of {len(sent)}")
+        out.append(f"  other chain probe outcomes: {tot['te_elsewhere']} expired elsewhere, "
+                   f"{tot['lost']} lost, {tot['unreachable']} unreachable, "
+                   f"{tot['errors']} not sent")
     return out
 
 
@@ -493,7 +631,8 @@ def main(argv=None) -> int:
         out = Path(args.csv)
         P.write_csv(out, rows)
         seg_path = out.with_name(out.stem + "_segments" + out.suffix)
-        P.write_csv(seg_path, segs)
+        P.write_csv(seg_path, [{k: v for k, v in g.items() if not k.startswith("_")}
+                               for g in segs])
         print(f"\nwritten {out}: {len(rows)} rows, {seg_path}: {len(segs)} rows")
     if args.brief and done:
         print()
