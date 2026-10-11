@@ -127,3 +127,52 @@ def test_probe_run_outlasts_the_capture_window():
 def test_settle_exceeds_the_capture_window():
     """The network must reconverge after restore before the next pre-check."""
     assert C.SETTLE_S > 0 and C.SETTLE_S >= C.CONVERGE_S
+
+
+# --- router logs (added 2026-10-11) --------------------------------------------
+
+def test_the_link_is_restored_even_if_log_collection_fails(G, monkeypatch, tmp_path):
+    """A failure while copying the logs must not leave the link down for the
+    next episode."""
+    import contextlib
+    calls = []
+    monkeypatch.setattr(C, "CAPTURE", tmp_path)
+    monkeypatch.setattr(C, "pre_check", lambda G: [])
+    monkeypatch.setattr(C.RL, "marks", lambda G: {})
+    monkeypatch.setattr(C, "start_probes", lambda G, f: [])
+    monkeypatch.setattr(C, "collect_probes", lambda procs: "")
+    monkeypatch.setattr(C, "Monitors", lambda G, log: contextlib.nullcontext())
+    monkeypatch.setattr(C.time, "sleep", lambda s: None)
+    monkeypatch.setattr(C, "set_link", lambda node, iface, up: calls.append(up))
+
+    def broken(G, marks, path):
+        raise RuntimeError("docker exec failed")
+    monkeypatch.setattr(C.RL, "collect", broken)
+    (tmp_path / "LOSA-SNVA").mkdir()
+    with pytest.raises(RuntimeError):
+        C.run_episode(G, "LOSA-SNVA", 0)
+    assert calls == [False, True]
+
+
+def test_an_episode_records_its_router_log(G, monkeypatch, tmp_path):
+    import contextlib
+    monkeypatch.setattr(C, "CAPTURE", tmp_path)
+    monkeypatch.setattr(C, "pre_check", lambda G: [])
+    monkeypatch.setattr(C.RL, "marks", lambda G: {"LOSA": {"from": 5, "tz": "+0000"}})
+    monkeypatch.setattr(C, "start_probes", lambda G, f: [])
+    monkeypatch.setattr(C, "collect_probes", lambda procs: "")
+    monkeypatch.setattr(C, "Monitors", lambda G, log: contextlib.nullcontext())
+    monkeypatch.setattr(C.time, "sleep", lambda s: None)
+    monkeypatch.setattr(C, "set_link", lambda node, iface, up: None)
+    seen = {}
+
+    def collect(G, marks, path):
+        seen.update(marks=marks, path=path)
+        return {"lines": 42, "per_router": {}, "problems": ["HSTN: log not read"]}
+    monkeypatch.setattr(C.RL, "collect", collect)
+    (tmp_path / "LOSA-SNVA").mkdir()
+    (tmp_path / "LOSA-SNVA" / "000.log").write_text("")
+    rec = C.run_episode(G, "LOSA-SNVA", 0)
+    assert seen["path"] == tmp_path / "LOSA-SNVA" / "000.frr"
+    assert seen["marks"]["LOSA"]["from"] == 5
+    assert (rec["log_lines"], rec["log_problems"]) == (42, "HSTN: log not read")

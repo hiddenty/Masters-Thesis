@@ -1,0 +1,270 @@
+"""Router logs: parsing (L1-L3) and the derived events (E1-E5).
+
+The message formats are FRR 10.2.1's own (see tests/synthetic_episode.py for
+the format strings). Nothing here needs the lab; the in-container scripts are
+run with the local interpreter on a temporary file.
+"""
+import ipaddress
+import subprocess
+import sys
+
+import pytest
+
+import campaign as C
+import router_log as RL
+import synthetic_episode as SE
+import testbed as TB
+import topology as T
+
+
+@pytest.fixture(scope="module")
+def G():
+    return T.load_graph()
+
+
+def parse(lines):
+    return RL.parse_lines([l + "\n" for l in lines])
+
+
+# --- L1, L2: accounting and timestamps -------------------------------------------
+
+def test_every_line_is_classified():
+    lines = ["#!frrlog node=LOSA from=0 size=10 tz=+0000 status=ok",
+             SE.fline("LOSA", SE.T0, "ISIS", SE.rcvd_head("eth10")),
+             "LOSA\t2026/10/11 07:10:00 ISIS: [QZG7B-NWRZB] stamped to the second",
+             "LOSA\t2026/10/11 07:10:00.123 ISIS: [QZG7B-NWRZB] stamped to the millisecond",
+             "LOSA\tcontinuation of a multi-line message",
+             "",
+             "not a router line"]
+    p = parse(lines)
+    assert p.balanced()
+    assert (len(p.entries), len(p.header_lines), len(p.imprecise), len(p.continuations),
+            len(p.blanks), len(p.unparsed)) == (1, 1, 2, 1, 1, 1)
+
+
+def test_stamps_are_utc_microseconds():
+    p = parse([SE.fline("LOSA", SE.T0 + 123_456, "ISIS", SE.rcvd_head("eth10"))])
+    assert p.entries[0].t_us == SE.T0 + 123_456
+
+
+def test_the_header_offset_converts_local_time_to_utc():
+    """A container left on UTC+1 prints an hour ahead; its header says so."""
+    p = parse(["#!frrlog node=LOSA from=0 size=10 tz=+0100 status=ok",
+               SE.fline("LOSA", SE.T0, "ISIS", SE.rcvd_head("eth10"), offset_h=1),
+               SE.fline("HSTN", SE.T0, "ISIS", SE.rcvd_head("eth9"))])
+    assert [e.t_us for e in p.entries] == [SE.T0, SE.T0]
+
+
+def test_unique_id_and_error_code_prefixes_are_optional():
+    base = f"LOSA\t{SE.fstamp(SE.T0)} ISIS: "
+    msg = SE.rcvd("0000.0000.0009.00-00", 5, "eth12")
+    for line in (base + msg, base + f"[{SE.XID}] " + msg,
+                 base + f"[{SE.XID}][EC 100663314] " + msg):
+        [e] = parse([line]).entries
+        assert e.kind == "rcvd" and e.f["lsp"] == "0000.0000.0009.00-00"
+
+
+# --- L3: the messages ----------------------------------------------------------
+
+def test_each_message_is_recognised():
+    p = parse([SE.fline("HSTN", SE.T0, "ISIS", m) for m in (
+        SE.rcvd("0000.0000.0007.00-00", 0x2C, "eth10"),
+        SE.sending("0000.0000.0007.00-00", 0x2C, "eth9"),
+        SE.refreshed("0000.0000.0004.00-00", 0x31),
+        SE.adjchange("LOSA", "eth10"),
+        "ISIS (1): LSP L2 refresh timer expired. Refreshing LSP...")]
+        + [SE.fline("HSTN", SE.T0, "ZEBRA", m) for m in (
+            SE.dp_send("fc00:0:9::/48"), SE.dp_result("fc00:0:9::/48"))])
+    kinds = [e.kind for e in p.entries]
+    assert kinds == ["rcvd", "send", "regen", "adj", "sched", "dp_send", "dp_result"]
+    rcvd, send, regen, adj, sched, dps, dpr = p.entries
+    assert (rcvd.f["seq"], rcvd.f["iface"]) == (0x2C, "eth10")
+    assert (send.f["seq"], send.f["iface"]) == (0x2C, "eth9")
+    assert (regen.f["how"], regen.f["seq"]) == ("Refreshed our", 0x31)
+    assert (adj.f["peer"], adj.f["iface"], adj.f["old"], adj.f["new"]) == ("losa", "eth10", "Up", "Down")
+    assert sched.f["text"].startswith("LSP L2 refresh timer expired")
+    assert dps.f["prefix"] == ipaddress.IPv6Network("fc00:0:9::/48") and dps.f["op"] == "ROUTE_UPDATE"
+    assert (dpr.f["table"], dpr.f["result"]) == (254, "SUCCESS")
+
+
+def test_the_receive_header_line_is_not_a_receipt():
+    """process_lsp logs 'Rcvd L2 LSP on <iface>' before it knows the LSP."""
+    [e] = parse([SE.fline("HSTN", SE.T0, "ISIS", SE.rcvd_head("eth10"))]).entries
+    assert e.kind == "other"
+
+
+def test_circuit_scoped_sends_and_first_builds_are_read():
+    p = parse([SE.fline("HSTN", SE.T0, "ISIS",
+                        "ISIS-Upd (1): Sending Circuit scoped L2 LSP 0000.0000.0004.00-00, "
+                        "seq 0x00000003, cksum 0x1a2b, lifetime 1199s on eth9"),
+               SE.fline("HSTN", SE.T0, "ISIS",
+                        "ISIS-Upd (1): Building L2 LSP 0000.0000.0004.00-00, len 211, "
+                        "seq 0x00000001, cksum 0x1a2b, lifetime 1200s refresh 900s")])
+    assert [e.kind for e in p.entries] == ["send", "regen"]
+    assert p.entries[1].f["how"] == "Building"
+
+
+# --- identifiers -----------------------------------------------------------------
+
+def test_lsp_ids_follow_the_net_of_each_router(G):
+    owners = RL.lsp_owner(G)
+    assert len(owners) == G.number_of_nodes()
+    for v, i in TB.node_index(G).items():
+        assert RL.own_lsp(G, v) == f"0000.0000.{i:04d}.00-00"
+        assert TB.isis_net(i) == f"49.0001.{RL.sysid(i)}.00"
+
+
+def test_failed_interface_is_the_one_the_campaign_downs(G):
+    for a, b in TB.links(G):
+        node, iface, peer = C.link_interface(G, f"{a}-{b}")
+        assert RL.failed_interface(G, f"{a}-{b}") == iface
+
+
+# --- E1-E5 -----------------------------------------------------------------------
+
+def test_events_of_a_complete_episode(G):
+    k, f, want = SE.build(G, "LOSA-SNVA")
+    x = RL.episode(G, parse(f).entries, "LOSA-SNVA", SE.T0, prefixes=["fc00:0:9::/48"])
+    assert x["problems"] == []
+    for e in ("LOSA", "SNVA"):
+        r = x["endpoints"][e]
+        assert r["origination_us"] - SE.T0 == want["send"][e]
+        assert r["regen_us"] - SE.T0 == want["send"][e] - 50
+        assert r["adj_down_us"] - SE.T0 == want["det"][e] + 300
+        assert r["seq"] == SE.SEQ
+        assert any("instability timer" in text for _, text in r["sched"])
+    for v, t in want["receipt"].items():
+        r = x["receipts"][v]
+        assert r["t_us"] - SE.T0 == t
+        assert r["reflood_us"] - r["t_us"] == want["reflood"]
+    assert x["dplane"][("LOSA", ipaddress.IPv6Network("fc00:0:9::/48"))]["result"] == "SUCCESS"
+
+
+def test_an_old_lsp_retransmitted_after_t0_is_not_a_receipt(G):
+    """A neighbour may resend the pre-failure LSP after t0; only an LSP at or
+    above the endpoint's first post-failure sequence number informs."""
+    _, f, want = SE.build(G, "LOSA-SNVA")
+    lsp = RL.own_lsp(G, "LOSA")
+    early = SE.fline("HSTN", SE.T0 + 50, "ISIS", SE.rcvd(lsp, SE.SEQ - 1, "eth10"))
+    x = RL.episode(G, parse(f + [early]).entries, "LOSA-SNVA", SE.T0)
+    assert x["receipts"]["HSTN"]["t_us"] - SE.T0 == want["receipt"]["HSTN"]
+
+
+def test_lsps_before_t0_are_ignored(G):
+    _, f, want = SE.build(G, "LOSA-SNVA")
+    lsp = RL.own_lsp(G, "SNVA")
+    before = SE.fline("ATLA", SE.T0 - 10, "ISIS", SE.rcvd(lsp, SE.SEQ + 5, "eth1"))
+    x = RL.episode(G, parse(f + [before]).entries, "LOSA-SNVA", SE.T0)
+    assert x["receipts"]["ATLA"]["t_us"] - SE.T0 == want["receipt"]["ATLA"]
+
+
+def test_the_earlier_endpoint_informs_and_the_later_is_recorded(G):
+    _, f, want = SE.build(G, "LOSA-SNVA")
+    x0 = RL.episode(G, parse(f).entries, "LOSA-SNVA", SE.T0)
+    first = x0["receipts"]["HSTN"]["from"]
+    later = "SNVA" if first == "LOSA" else "LOSA"
+    extra = SE.fline("HSTN", SE.T0 + want["receipt"]["HSTN"] + 700, "ISIS",
+                     SE.rcvd(RL.own_lsp(G, later), SE.SEQ, "eth9"))
+    x = RL.episode(G, parse(f + [extra]).entries, "LOSA-SNVA", SE.T0)
+    r = x["receipts"]["HSTN"]
+    assert (r["from"], r["second_from"]) == (first, later)
+    assert r["second_us"] - r["t_us"] == 700
+
+
+def test_a_missing_regeneration_is_reported_not_guessed(G):
+    _, f, _ = SE.build(G, "LOSA-SNVA")
+    lsp = RL.own_lsp(G, "LOSA")
+    kept = [l for l in f if "Refreshed our" not in l or lsp not in l]
+    x = RL.episode(G, parse(kept).entries, "LOSA-SNVA", SE.T0)
+    assert "LOSA: no LSP regeneration logged after t0" in x["problems"]
+    assert "LOSA: no LSP transmission logged after t0" in x["problems"]
+
+
+def test_no_receipt_is_a_problem(G):
+    _, f, _ = SE.build(G, "LOSA-SNVA")
+    kept = [l for l in f if not l.startswith("WASH\t")]
+    x = RL.episode(G, parse(kept).entries, "LOSA-SNVA", SE.T0)
+    assert x["receipts"]["WASH"] is None
+    assert any(p.startswith("WASH: no post-failure LSP") for p in x["problems"])
+
+
+# --- collection ------------------------------------------------------------------
+
+def test_marks_read_size_and_zone(G):
+    got = {v: (0, "48211\n+0000\n") for v in G}
+    got["ATLA"] = (1, "Error response from daemon: container not running")
+    m = RL.marks(G, run=lambda cmds: {v: got[v] for v in cmds})
+    assert m["CHIN"] == {"from": 48211, "tz": "+0000"}
+    assert m["ATLA"]["from"] == -1 and "not running" in m["ATLA"]["error"]
+
+
+def test_collect_tags_every_line_and_reports_trouble(G, tmp_path):
+    marks = {v: {"from": 100, "tz": "+0000"} for v in G}
+    body = SE.fline("X", SE.T0, "ISIS", "x").split("\t", 1)[1]
+    got = {v: (0, f"#!from=100 size=900\n{body}\n{body}\n") for v in G}
+    got["DNVR"] = (0, "#!from=0 size=50\n" + body + "\n")       # shorter than its mark
+    got["HSTN"] = (0, "#!from=100 size=-1\n")                     # no log file
+    got["KSCY"] = (1, "OCI runtime exec failed")
+    path = tmp_path / "000.frr"
+    out = RL.collect(G, marks, path, run=lambda cmds: {v: got[v] for v in cmds})
+    text = path.read_text()
+    p = RL.parse_lines(text.splitlines(keepends=True))
+    assert p.balanced() and not p.unparsed
+    assert p.headers["DNVR"]["status"] == "reset"
+    assert p.headers["HSTN"]["status"] == "missing"
+    assert p.headers["KSCY"]["status"] == "error"
+    assert out["per_router"]["ATLA"] == 2 and out["per_router"]["KSCY"] == 0
+    assert len(out["problems"]) == 3
+    assert all(e.node in G for e in p.entries)
+
+
+@pytest.mark.parametrize("start, content, want_from, want_body", [
+    (9, "line one\nline two\nline three\n", 9, "line two\nline three\n"),
+    (0, "line one\n", 0, "line one\n"),
+    (999, "line one\n", 0, "line one\n"),
+])
+def test_the_container_reader_starts_at_the_mark(tmp_path, start, content, want_from, want_body):
+    log = tmp_path / "frr.log"
+    log.write_text(content)
+    out = subprocess.run([sys.executable, "-c", RL.PY_READ, str(log), str(start)],
+                         capture_output=True, text=True, check=True).stdout
+    head, _, body = out.partition("\n")
+    assert head == f"#!from={want_from} size={len(content)}"
+    assert body == want_body
+
+
+def test_the_container_reader_reports_a_missing_log(tmp_path):
+    out = subprocess.run([sys.executable, "-c", RL.PY_READ, str(tmp_path / "none"), "5"],
+                         capture_output=True, text=True, check=True).stdout
+    assert out == "#!from=5 size=-1\n"
+
+
+def test_the_container_mark_prints_size_and_zone(tmp_path):
+    log = tmp_path / "frr.log"
+    log.write_text("x" * 37)
+    out = subprocess.run([sys.executable, "-c", RL.PY_MARK, str(log)],
+                         capture_output=True, text=True, check=True,
+                         env={"TZ": "UTC", "PATH": "/usr/bin:/bin"}).stdout.split()
+    assert out == ["37", "+0000"]
+
+
+def test_zebra_programming_is_the_new_route_not_the_withdrawal(G):
+    """At an endpoint zebra may first withdraw the route whose interface went
+    down; the programming event is the request for the new route, and its
+    result is the one with the same context."""
+    p = "fc00:0:9::/48"
+    lines = [SE.fline("LOSA", SE.T0 + 500, "ZEBRA",
+                      f"0:{p} Dplane route update ctx 0xaaaa op ROUTE_DELETE"),
+             SE.fline("LOSA", SE.T0 + 700, "ZEBRA",
+                      f"default(0:254):{p} Processing dplane result ctx 0xaaaa, op ROUTE_DELETE result SUCCESS"),
+             SE.fline("LOSA", SE.T0 + 20_000, "ZEBRA",
+                      f"0:{p} Dplane route update ctx 0xbbbb op ROUTE_INSTALL"),
+             SE.fline("LOSA", SE.T0 + 20_100, "ZEBRA",
+                      f"default(0:254):{p} Processing dplane result ctx 0xcccc, op ROUTE_UPDATE result SUCCESS"),
+             SE.fline("LOSA", SE.T0 + 20_300, "ZEBRA",
+                      f"default(0:254):{p} Processing dplane result ctx 0xbbbb, op ROUTE_INSTALL result SUCCESS")]
+    x = RL.episode(G, parse(lines).entries, "LOSA-SNVA", SE.T0, prefixes=[p])
+    d = x["dplane"][("LOSA", ipaddress.IPv6Network(p))]
+    assert (d["withdrawn_us"], d["send_us"], d["result_us"]) == (
+        SE.T0 + 500, SE.T0 + 20_000, SE.T0 + 20_300)
+    assert (d["op"], d["result"]) == ("ROUTE_INSTALL", "SUCCESS")

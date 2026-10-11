@@ -34,6 +34,14 @@ management network's IPv6 default route out eth0.
 
     testbed/repairs/<node>.sh    each router's repairs, emitted here and
                                  installed by `python src/repairs.py --install`
+
+Every router logs to LOG_FILE with microsecond timestamps: isisd's LSP
+receipt, transmission and regeneration, its regeneration scheduling and
+adjacency changes, and zebra's dataplane requests and results. These are
+the receipt, origination and programming events the kernel capture cannot
+see. The containers run with TZ=UTC, so the log's local-time stamps are
+UTC like the monitor's. src/campaign.py copies each episode's part of every
+log to capture/<failure>/<trial>.frr and src/router_log.py parses it.
 """
 
 from __future__ import annotations
@@ -57,6 +65,25 @@ LAB_NAME = "abilene-srv6"
 # processing, so in the main table it would hide the repairs (src/repairs.py).
 DATA_PLANE_BLOCK = "fc00::/16"
 REJECT_TABLE = 200
+
+# Router logging. /tmp because the image has no /var/log/frr and the
+# daemons, running as frr, open the file themselves. The debug set is the
+# smallest that records receipt, origination and programming: spf-events and
+# route-events stay off, since they log every vertex and every route of every
+# SPF run, inside the computation whose timing is being measured.
+LOG_FILE = "/tmp/frr.log"
+LOG_PRECISION = 6
+LOG_CONFIG = (f"log file {LOG_FILE} debugging",
+              f"log timestamp precision {LOG_PRECISION}")
+DEBUG_CONFIG = ("debug isis update-packets",   # Rcvd / Sending / Refreshed our LSP
+                "debug isis lsp-sched",        # regeneration scheduling, instability timer
+                "debug isis events",           # circuit and adjacency events
+                "debug zebra dplane detailed")  # route requests to the kernel, results
+# How the same settings read back from `show running-config`: FRR omits the
+# file's level when it is the default (debugging).
+LOG_RUNNING = (f"log file {LOG_FILE}", f"log timestamp precision {LOG_PRECISION}",
+               *DEBUG_CONFIG, " log-adjacency-changes")
+TIMEZONE = "UTC"
 
 
 # --- addressing ------------------------------------------------------------
@@ -122,6 +149,8 @@ def clab_topology(G) -> str:
                   f"      binds:",
                   f"        - configs/{v.lower()}/daemons:/etc/frr/daemons",
                   f"        - configs/{v.lower()}/frr.conf:/etc/frr/frr.conf",
+                  f"      env:",
+                  f"        TZ: {TIMEZONE}",
                   f"      sysctls:",
                   f"        net.ipv6.conf.all.forwarding: 1",
                   f"        net.ipv6.conf.default.forwarding: 1",
@@ -149,6 +178,14 @@ def frr_config(G, v: str) -> str:
            f"! node {v}, index {i}",
            "frr defaults traditional",
            f"hostname {v.lower()}",
+           "!",
+           "! Router logging: receipt, transmission and regeneration of LSPs,",
+           "! regeneration scheduling and adjacency changes from isisd, and",
+           "! zebra's requests to the kernel and their results, stamped to the",
+           "! microsecond. Copied per episode by src/campaign.py and parsed by",
+           "! src/router_log.py.",
+           *LOG_CONFIG,
+           *DEBUG_CONFIG,
            "!",
            "interface lo",
            f" ipv6 address {loopback(i)}",
@@ -195,6 +232,7 @@ def frr_config(G, v: str) -> str:
             f" net {isis_net(i)}",
             " is-type level-2-only",
             " metric-style wide",
+            " log-adjacency-changes",
             " segment-routing srv6",
             "  locator MAIN",
             " exit",

@@ -13,15 +13,27 @@ Parse contract
       print_timestamp calls gettimeofday). Stored as integer microseconds
       since the epoch; only differences are used.
   R3  t0 is the first Deleted event at the failing node on the failed iface.
-  R4  An install of prefix p at node v is a post-t0 event at v that is not a
-      deletion, sits in the main table and has proto isis.
+  R4  A programming event for prefix p at node v is a post-t0 event at v
+      that is not a deletion, sits in the main table and has proto isis.
+      (Until 2026-10-11 every such event counted as an install.)
+  R4a The installation of chain locator p at v, theta_{v,d}, is v's first
+      programming event for p whose interface is v's interface to its
+      post-failure next hop towards d (specification, Table 1 and A9). Other
+      programming events for p at v are reported, not counted: through the
+      pre-failure interface they re-program the old next hop; through any
+      third interface they are a next hop the model does not have. Only
+      routers whose next hop towards d changes are expected to install.
   R5  The failed link's own subnet is never an install. An IS-IS re-add of
       it within 100 ms of t0 is reported as carryover: isisd holds LSP
       regeneration for 100 ms after a topology change (the instability
       timer in isis_lsp.c), so no SPF reflecting the failure can have run
       that early, and the route must predate t0.
-  R6  A node's first-locator time is its earliest R4 install whose prefix
-      lies in the locator block. Seeds get no special treatment.
+  R6  (revised 2026-10-11) A router's installation time theta_v is its
+      earliest R4a installation over the chain locators whose next hop
+      changes at it; the spread of its R4a times is the per-route test of
+      A8. The earlier first-locator time, the earliest R4 event anywhere in
+      the locator block, is kept for the September scripts as
+      first_locator_times.
   R7  Repeat installs of one prefix at one node are kept and reported.
 
 Exposure (segment_exposure) walks the mixed forwarding state between
@@ -198,6 +210,52 @@ def installs(events, t0_us, exclude=()):
     return out
 
 
+def chain_installs(events, t0_us, expected, pre_dev=None):
+    """R4a: theta_{v,d} for every expected (node, prefix).
+
+    expected maps (node, prefix) to the interface towards the node's
+    post-failure next hop; pre_dev, when given, to the one towards its
+    pre-failure next hop. Returns, per expected pair, the installing event
+    (None if the trace has none) and the other programming events for that
+    prefix at that node, split into re-programming of the old next hop,
+    transient next hops, and repeats after the installation.
+    """
+    pre_dev = pre_dev or {}
+    out = {}
+    for key, dev in expected.items():
+        node, prefix = key
+        prefix = ipaddress.IPv6Network(prefix)
+        evs = [ev for ev in by_time(events)
+               if ev.node == node and ev.prefix == prefix and ev.t_us > t0_us
+               and not ev.deleted and ev.table == "main" and ev.proto == "isis"]
+        inst = next((ev for ev in evs if ev.dev == dev), None)
+        rec = {"install": inst, "old": [], "transient": [], "after": []}
+        for ev in evs:
+            if ev is inst:
+                continue
+            if inst is not None and ev.t_us >= inst.t_us:
+                rec["after"].append(ev)
+            elif pre_dev.get(key) is not None and ev.dev == pre_dev[key]:
+                rec["old"].append(ev)
+            else:
+                rec["transient"].append(ev)
+        out[(node, prefix)] = rec
+    return out
+
+
+def installation_times(found):
+    """R6: node -> (theta_v, spread in us, routes installed, routes expected)."""
+    per = {}
+    for (node, _), rec in found.items():
+        per.setdefault(node, []).append(rec["install"].t_us if rec["install"] else None)
+    out = {}
+    for node, ts in per.items():
+        got = [t for t in ts if t is not None]
+        out[node] = (min(got) if got else None, max(got) - min(got) if got else None,
+                     len(got), len(ts))
+    return out
+
+
 def first_locator_times(inst, locator_block="fc00:0::/32"):
     block = ipaddress.IPv6Network(locator_block)
     first = {}
@@ -302,7 +360,8 @@ def main(argv=None):
     first = first_locator_times(inst, args.locator_block)
     print(f"t0 {t0.node} line {t0.lineno}  failed subnet {subnet}")
 
-    print("first locator install, ms after t0:")
+    print("first programming event in the locator block (R6 before 2026-10-11;"
+          " theta_v is in src/episode_events.py), ms after t0:")
     for node, t in sorted(first.items(), key=lambda kv: kv[1]):
         print(f"  {node}  +{fmt_ms(t - t0.t_us)}")
     silent = sorted({e.node for e in p.events} - set(first))

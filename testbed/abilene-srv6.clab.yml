@@ -10,6 +10,8 @@ topology:
       binds:
         - configs/atla/daemons:/etc/frr/daemons
         - configs/atla/frr.conf:/etc/frr/frr.conf
+      env:
+        TZ: UTC
       sysctls:
         net.ipv6.conf.all.forwarding: 1
         net.ipv6.conf.default.forwarding: 1
@@ -24,6 +26,8 @@ topology:
       binds:
         - configs/chin/daemons:/etc/frr/daemons
         - configs/chin/frr.conf:/etc/frr/frr.conf
+      env:
+        TZ: UTC
       sysctls:
         net.ipv6.conf.all.forwarding: 1
         net.ipv6.conf.default.forwarding: 1
@@ -38,6 +42,8 @@ topology:
       binds:
         - configs/dnvr/daemons:/etc/frr/daemons
         - configs/dnvr/frr.conf:/etc/frr/frr.conf
+      env:
+        TZ: UTC
       sysctls:
         net.ipv6.conf.all.forwarding: 1
         net.ipv6.conf.default.forwarding: 1
@@ -52,6 +58,8 @@ topology:
       binds:
         - configs/hstn/daemons:/etc/frr/daemons
         - configs/hstn/frr.conf:/etc/frr/frr.conf
+      env:
+        TZ: UTC
       sysctls:
         net.ipv6.conf.all.forwarding: 1
         net.ipv6.conf.default.forwarding: 1
@@ -66,6 +74,8 @@ topology:
       binds:
         - configs/ipls/daemons:/etc/frr/daemons
         - configs/ipls/frr.conf:/etc/frr/frr.conf
+      env:
+        TZ: UTC
       sysctls:
         net.ipv6.conf.all.forwarding: 1
         net.ipv6.conf.default.forwarding: 1
@@ -80,6 +90,8 @@ topology:
       binds:
         - configs/kscy/daemons:/etc/frr/daemons
         - configs/kscy/frr.conf:/etc/frr/frr.conf
+      env:
+        TZ: UTC
       sysctls:
         net.ipv6.conf.all.forwarding: 1
         net.ipv6.conf.default.forwarding: 1
@@ -94,6 +106,8 @@ topology:
       binds:
         - configs/losa/daemons:/etc/frr/daemons
         - configs/losa/frr.conf:/etc/frr/frr.conf
+      env:
+        TZ: UTC
       sysctls:
         net.ipv6.conf.all.forwarding: 1
         net.ipv6.conf.default.forwarding: 1
@@ -108,6 +122,8 @@ topology:
       binds:
         - configs/nycm/daemons:/etc/frr/daemons
         - configs/nycm/frr.conf:/etc/frr/frr.conf
+      env:
+        TZ: UTC
       sysctls:
         net.ipv6.conf.all.forwarding: 1
         net.ipv6.conf.default.forwarding: 1
@@ -122,6 +138,8 @@ topology:
       binds:
         - configs/snva/daemons:/etc/frr/daemons
         - configs/snva/frr.conf:/etc/frr/frr.conf
+      env:
+        TZ: UTC
       sysctls:
         net.ipv6.conf.all.forwarding: 1
         net.ipv6.conf.default.forwarding: 1
@@ -136,6 +154,8 @@ topology:
       binds:
         - configs/sttl/daemons:/etc/frr/daemons
         - configs/sttl/frr.conf:/etc/frr/frr.conf
+      env:
+        TZ: UTC
       sysctls:
         net.ipv6.conf.all.forwarding: 1
         net.ipv6.conf.default.forwarding: 1
@@ -150,6 +170,8 @@ topology:
       binds:
         - configs/wash/daemons:/etc/frr/daemons
         - configs/wash/frr.conf:/etc/frr/frr.conf
+      env:
+        TZ: UTC
       sysctls:
         net.ipv6.conf.all.forwarding: 1
         net.ipv6.conf.default.forwarding: 1

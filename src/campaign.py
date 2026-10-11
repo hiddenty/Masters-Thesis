@@ -32,6 +32,12 @@ episode clock-step, because its timeline then contains a jump.
 
 Writes capture/<failure>/<trial>.log, .probe, and outputs/episodes.csv
 (outputs/episodes-from-NNN.csv for a resumed run).
+
+ROUTER LOGS ARE COPIED PER EPISODE (added 2026-10-11). Each router's FRR log
+is marked once the pre-check has passed and copied from the mark before the
+link is restored, to capture/<failure>/<trial>.frr. It holds the receipt,
+origination and programming events (src/router_log.py); the kernel capture
+holds detection and installation. src/episode_events.py joins the two.
 """
 
 from __future__ import annotations
@@ -44,6 +50,7 @@ from pathlib import Path
 import instrument as I
 import provenance as P
 import repairs as R
+import router_log as RL
 import testbed as TB
 import testbed_verify as TV
 import topology as T
@@ -273,6 +280,7 @@ def run_episode(G, failure: str, trial: int) -> dict:
     log = CAPTURE / failure / f"{trial:03d}.log"
     rec = {"failure": failure, "trial": trial, "node": node, "iface": iface,
            "status": "", "events": 0, "included": 0, "unparsed": 0,
+           "log_lines": 0, "log_problems": "",
            "duration_s": 0.0, "clock_step_ms": "", "reason": ""}
 
     problems = pre_check(G)
@@ -283,6 +291,7 @@ def run_episode(G, failure: str, trial: int) -> dict:
 
     off0 = clock_offset()
     t0 = time.time()
+    marks = RL.marks(G)
     probes = start_probes(G, failure)
     try:
         with Monitors(G, log):
@@ -290,9 +299,14 @@ def run_episode(G, failure: str, trial: int) -> dict:
             set_link(node, iface, up=False)
             time.sleep(CONVERGE_S)
     finally:
-        (CAPTURE / failure / f"{trial:03d}.probe").write_text(
-            collect_probes(probes))
-        set_link(node, iface, up=True)
+        try:
+            (CAPTURE / failure / f"{trial:03d}.probe").write_text(
+                collect_probes(probes))
+            got = RL.collect(G, marks, CAPTURE / failure / f"{trial:03d}.frr")
+            rec["log_lines"] = got["lines"]
+            rec["log_problems"] = "; ".join(got["problems"])[:200]
+        finally:
+            set_link(node, iface, up=True)
 
     off1 = clock_offset()
     rec["duration_s"] = round(time.time() - t0, 3)
@@ -368,6 +382,8 @@ def main() -> int:
               f"{rec['included']:>3} installs  {rec['duration_s']:>5.1f}s{flag}")
         if rec["unparsed"]:
             print(f"          {rec['unparsed']} unparsed monitor lines")
+        if rec.get("log_problems"):
+            print(f"          router logs: {rec['log_problems']}")
         if should_halt([r["status"] for r in rows]):
             halted_at = n
             break
@@ -381,7 +397,7 @@ def main() -> int:
         if n:
             print(f"    {n} {status} — recorded, not replaced")
     shown = csv_path.relative_to(ROOT) if csv_path.is_relative_to(ROOT) else csv_path
-    print(f"\n  written  {shown}  capture/<failure>/<trial>.log\n")
+    print(f"\n  written  {shown}  capture/<failure>/<trial>.log, .probe, .frr\n")
     if halted_at is not None:
         print(f"  HALTED at position {halted_at} of {len(plan)}: {HALT_AFTER} consecutive "
               f"episodes ended aborted or no-recovery.")

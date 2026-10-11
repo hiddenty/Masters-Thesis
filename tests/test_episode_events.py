@@ -1,0 +1,182 @@
+"""The six events of an episode, and capture rules R4a and R6 (revised
+2026-10-11), on the September pilot lines and on synthetic episodes."""
+import csv
+import ipaddress
+
+import pytest
+
+import capture_parse as CP
+import episode_events as EE
+import install_race as IR
+import synthetic_episode as SE
+import testbed as TB
+import topology as T
+from test_capture_parse import TRIAL_000, TRIAL_001
+
+CHAIN_FAILURES = ("CHIN-IPLS", "DNVR-KSCY", "DNVR-SNVA", "IPLS-KSCY", "LOSA-SNVA")
+
+
+@pytest.fixture(scope="module")
+def G():
+    return T.load_graph()
+
+
+def write(tmp_path, failure, k, f, trial="000"):
+    d = tmp_path / failure
+    d.mkdir(parents=True, exist_ok=True)
+    (d / f"{trial}.log").write_text("\n".join(k) + "\n")
+    if f:
+        (d / f"{trial}.frr").write_text("\n".join(f) + "\n")
+    return d / trial
+
+
+# --- which routes are expected to change -----------------------------------------
+
+def test_expected_routers_are_the_install_race_sets(G):
+    """capture_parse.next_hops shares no code with install_race; the routers
+    they find for every failure must agree."""
+    rows = list(csv.DictReader(l for l in open(IR.OUT / "install_race.csv")
+                               if not l.startswith("#")))
+    assert len(rows) == 14
+    for r in rows:
+        got = {v for v, _ in EE.chain_routes(G, r["failure"])}
+        assert got == set(r["U_f"].split()), r["failure"]
+
+
+@pytest.mark.parametrize("failure, plr, dest", [
+    ("LOSA-SNVA", "LOSA", "SNVA"), ("DNVR-SNVA", "SNVA", "KSCY"),
+    ("DNVR-KSCY", "DNVR", "KSCY"), ("IPLS-KSCY", "KSCY", "CHIN"),
+    ("CHIN-IPLS", "IPLS", "CHIN")])
+def test_the_chain_segments_plr_is_found(G, failure, plr, dest):
+    loc = ipaddress.IPv6Network(IR.chain_locators(G)[dest])
+    assert EE.plrs(G, failure)[(plr, loc)] == dest
+
+
+def test_expected_interfaces_are_the_generated_ones(G):
+    for f in CHAIN_FAILURES:
+        for (v, _), r in EE.chain_routes(G, f).items():
+            assert TB.interface_map(G)[v][r["post_dev"]] == r["post"]
+            assert TB.interface_map(G)[v][r["pre_dev"]] == r["pre"]
+
+
+# --- R4a and R6 on the September pilot lines ------------------------------------
+
+def pilot(text):
+    p = CP.parse_lines(text.splitlines(keepends=True))
+    t0 = CP.find_t0(p.events, "DNVR", "eth6")
+    return p, t0
+
+
+def test_r4a_on_the_pilot_trial(G):
+    p, t0 = pilot(TRIAL_001)
+    routes = EE.chain_routes(G, "DNVR-KSCY")
+    found = CP.chain_installs(p.events, t0.t_us, {k: r["post_dev"] for k, r in routes.items()},
+                              {k: r["pre_dev"] for k, r in routes.items()})
+    got = {(v, str(pfx)): CP.fmt_ms(rec["install"].t_us - t0.t_us)
+           for (v, pfx), rec in found.items() if rec["install"]}
+    assert got == {("DNVR", "fc00:0:6::/48"): "125.733", ("DNVR", "fc00:0:2::/48"): "125.428",
+                   ("SNVA", "fc00:0:6::/48"): "128.074", ("LOSA", "fc00:0:6::/48"): "128.635",
+                   ("KSCY", "fc00:0:9::/48"): "121.281"}
+
+
+def test_r6_takes_chain_locators_only(G):
+    """The old first-locator time at DNVR was ATLA's locator (fc00:0:1::/48,
+    +125.252); theta_DNVR is CHIN's, the earliest of its two chain routes."""
+    p, t0 = pilot(TRIAL_001)
+    routes = EE.chain_routes(G, "DNVR-KSCY")
+    found = CP.chain_installs(p.events, t0.t_us, {k: r["post_dev"] for k, r in routes.items()})
+    theta, spread, n, m = CP.installation_times(found)["DNVR"]
+    assert (CP.fmt_ms(theta - t0.t_us), CP.fmt_ms(spread), n, m) == ("125.428", "0.305", 2, 2)
+    old = CP.first_locator_times(CP.installs(p.events, t0.t_us))
+    assert CP.fmt_ms(old["DNVR"] - t0.t_us) == "125.252"
+
+
+def test_routes_without_their_installation_in_the_trace_are_found(G):
+    """The excerpt keeps only the lines checked by hand in September, so it
+    lacks CHIN's locator everywhere and every route at ATLA, NYCM and STTL."""
+    p, t0 = pilot(TRIAL_000)
+    routes = EE.chain_routes(G, "DNVR-KSCY")
+    found = CP.chain_installs(p.events, t0.t_us, {k: r["post_dev"] for k, r in routes.items()})
+    missing = {(v, str(pfx)) for (v, pfx), rec in found.items() if rec["install"] is None}
+    assert missing == {("ATLA", "fc00:0:9::/48"), ("NYCM", "fc00:0:9::/48"),
+                       ("STTL", "fc00:0:6::/48"), ("STTL", "fc00:0:2::/48"),
+                       ("DNVR", "fc00:0:2::/48"), ("LOSA", "fc00:0:2::/48"),
+                       ("SNVA", "fc00:0:2::/48")}
+
+
+def test_reprogramming_the_old_next_hop_is_not_an_installation():
+    t0 = SE.T0
+    lines = [SE.kline("DNVR", t0, "Deleted fc00:bbbb:5::/64 dev eth6 proto kernel metric 256 pref medium"),
+             SE.kline("SNVA", t0 + 10_000, f"fc00:0:6::/48 nhid 30 via fe80::1 dev eth7 {SE.TAIL}"),
+             SE.kline("SNVA", t0 + 20_000, f"fc00:0:6::/48 nhid 33 via fe80::2 dev eth9 {SE.TAIL}"),
+             SE.kline("SNVA", t0 + 30_000, f"fc00:0:6::/48 nhid 32 via fe80::3 dev eth12 {SE.TAIL}"),
+             SE.kline("SNVA", t0 + 40_000, f"fc00:0:6::/48 nhid 32 via fe80::3 dev eth12 {SE.TAIL}")]
+    p = CP.parse_lines([l + "\n" for l in lines])
+    key = ("SNVA", "fc00:0:6::/48")
+    [rec] = CP.chain_installs(p.events, t0, {key: "eth12"}, {key: "eth7"}).values()
+    assert rec["install"].t_us - t0 == 30_000
+    assert [e.dev for e in rec["old"]] == ["eth7"]
+    assert [e.dev for e in rec["transient"]] == ["eth9"]
+    assert [e.t_us - t0 for e in rec["after"]] == [40_000]
+
+
+# --- whole episodes ---------------------------------------------------------------
+
+@pytest.mark.parametrize("failure", CHAIN_FAILURES + ("ATLA-WASH",))
+def test_a_complete_episode_has_all_six_events(G, tmp_path, failure):
+    k, f, want = SE.build(G, failure)
+    a = EE.analyse(G, write(tmp_path, failure, k, f))
+    assert a["problems"] == []
+    rows = {r["router"]: r for r in a["rows"]}
+    s, t = failure.split("-")
+    assert rows[s]["role"] == "failing endpoint" and rows[t]["role"] == "peer endpoint"
+    for e in (s, t):
+        assert rows[e]["detection_us"] == want["det"][e]
+        assert rows[e]["origination_us"] == want["send"][e]
+        assert rows[e]["adj_down_us"] == want["det"][e] + 300
+    for v, tr in want["receipt"].items():
+        assert rows[v]["receipt_us"] == tr
+        assert rows[v]["reflood_us"] - rows[v]["receipt_us"] == want["reflood"]
+    for (v, d), at in want["install"].items():
+        assert rows[v][f"install_{d}_us"] == at
+        assert rows[v][f"zebra_send_{d}_us"] == at - 400
+        assert rows[v][f"zebra_result_{d}_us"] == at + 200
+    for v in {v for v, _ in want["install"]}:
+        mine = [at for (w, _), at in want["install"].items() if w == v]
+        assert rows[v]["theta_us"] == min(mine)
+        assert rows[v]["spread_us"] == max(mine) - min(mine)
+        assert rows[v]["routes_installed"] == rows[v]["routes_expected"] == len(mine)
+    for (e, d), at in want["repair"].items():
+        assert rows[e][f"repair_{d}_us"] == at
+    for v, r in rows.items():
+        if r["theta_us"] is not None:
+            info = want["send"][v] if v in (s, t) else want["receipt"][v]
+            assert r["theta_after_info_us"] == r["theta_us"] - info
+
+
+def test_without_router_logs_the_kernel_events_remain(G, tmp_path):
+    k, _, want = SE.build(G, "LOSA-SNVA", frr=False)
+    a = EE.analyse(G, write(tmp_path, "LOSA-SNVA", k, None))
+    assert a["problems"] == ["000.frr missing: no receipt, origination or programming events"]
+    rows = {r["router"]: r for r in a["rows"]}
+    assert rows["HSTN"]["install_SNVA_us"] == want["install"][("HSTN", "SNVA")]
+    assert rows["HSTN"]["receipt_us"] is None
+
+
+def test_a_missing_installation_is_a_problem(G, tmp_path):
+    k, f, _ = SE.build(G, "LOSA-SNVA")
+    k = [l for l in k if not (l.startswith("HSTN") and "fc00:0:9::/48" in l)]
+    a = EE.analyse(G, write(tmp_path, "LOSA-SNVA", k, f))
+    assert a["problems"] == [
+        "HSTN: next hop for fc00:0:9::/48 changes but no installation in the capture"]
+
+
+def test_the_command_line_writes_one_row_per_router(G, tmp_path, capsys):
+    k, f, _ = SE.build(G, "DNVR-KSCY")
+    write(tmp_path, "DNVR-KSCY", k, f, "000")
+    write(tmp_path, "DNVR-KSCY", k, f, "001")
+    out = tmp_path / "events.csv"
+    assert EE.main([str(tmp_path / "DNVR-KSCY"), "--csv", str(out)]) == 0
+    rows = list(csv.DictReader(l for l in open(out) if not l.startswith("#")))
+    assert len(rows) == 2 * G.number_of_nodes()
+    assert "2 of 2 episodes complete" in capsys.readouterr().out

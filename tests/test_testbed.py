@@ -324,3 +324,49 @@ def test_loopback_metric_falls_back_to_the_frr_default(G, tmp_path):
 def test_link_metrics_are_unaffected_by_the_loopback_change(G):
     """The loopback stanza must not disturb the fourteen link metrics."""
     assert TB.round_trip_problems() == []
+
+
+# --- router logging (added 2026-10-11) ---------------------------------------
+
+def _live(conf: str) -> list[str]:
+    return [l for l in conf.splitlines() if not l.strip().startswith("!")]
+
+
+def test_every_router_logs_to_the_microsecond(G):
+    """Receipt, origination and programming happen inside the daemons, so
+    only their log can time them."""
+    for v in G:
+        live = _live((TB.TESTBED / "configs" / v.lower() / "frr.conf").read_text())
+        for line in (*TB.LOG_CONFIG, *TB.DEBUG_CONFIG):
+            assert live.count(line) == 1, (v, line)
+        assert f"log timestamp precision {TB.LOG_PRECISION}" in live
+
+
+def test_adjacency_changes_are_logged_inside_router_isis(G):
+    for v in G:
+        conf = (TB.TESTBED / "configs" / v.lower() / "frr.conf").read_text()
+        block = conf.split("\nrouter isis 1\n", 1)[1].split("!\n", 1)[0]
+        assert " log-adjacency-changes\n" in block, v
+
+
+def test_no_per_vertex_or_per_route_spf_logging(G):
+    """spf-events and route-events log every vertex and every route of every
+    SPF run, inside the computation whose timing is measured."""
+    for v in G:
+        live = _live((TB.TESTBED / "configs" / v.lower() / "frr.conf").read_text())
+        assert not [l for l in live if l.startswith("debug isis")
+                    and l.split()[-1] in ("spf-events", "route-events", "adj-packets",
+                                          "snp-packets", "packet-dump")], v
+
+
+def test_containers_run_on_utc(G):
+    """FRR stamps its log in local time; the monitor's stamps are UTC."""
+    for name, node in _clab_nodes(G).items():
+        assert (node.get("env") or {}).get("TZ") == TB.TIMEZONE == "UTC", name
+
+
+def test_the_running_settings_cover_every_emitted_line():
+    """The verify check looks for these in `show running-config`; each
+    emitted line must have its read-back form there."""
+    for line in (*TB.LOG_CONFIG, *TB.DEBUG_CONFIG):
+        assert any(line == want or line.startswith(want + " ") for want in TB.LOG_RUNNING), line

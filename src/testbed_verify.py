@@ -8,6 +8,10 @@ and different from the model is exactly the failure this phase exists to catch.
     python src/testbed_verify.py            all checks
     python src/testbed_verify.py --step 14  one check
 
+Step 15 (added 2026-10-11) checks the router logging: the logging lines in
+each running config, a microsecond stamp on the last line of each log, and
+a UTC container clock.
+
 Requires containerlab running the lab emitted by src/testbed.py.
 """
 
@@ -181,6 +185,37 @@ def spf_delay_applied(G) -> list[str]:
             if want not in vtysh(v, "show running-config")]
 
 
+def logging_problems(v: str, running: str, tail: str, zone: str) -> list[str]:
+    """One router's logging, from its running config, the last line of its
+    log and its UTC offset. Separate from the docker calls so it can be
+    tested offline."""
+    import router_log as RL
+    lines = [l.rstrip() for l in running.splitlines()]
+    out = [f"{v}: running config lacks '{want.strip()}'" for want in TB.LOG_RUNNING
+           if not any(l == want or l.startswith(want + " ") for l in lines)]
+    m = RL.FRR_LINE.match(tail.strip())
+    if not m:
+        out.append(f"{v}: {TB.LOG_FILE} has no FRR line at its end: {tail.strip()[:60]!r}")
+    elif m["frac"] is None or len(m["frac"]) != TB.LOG_PRECISION:
+        out.append(f"{v}: {TB.LOG_FILE} is stamped to {len(m['frac'] or '')} decimals, "
+                   f"not {TB.LOG_PRECISION}")
+    if zone.strip() != "+0000":
+        out.append(f"{v}: container clock is UTC{zone.strip() or '?'}, not UTC")
+    return out
+
+
+def router_logging(G) -> list[str]:
+    """The logging lines took effect: FRR skips a line it rejects at startup,
+    and a log written to the second rather than the microsecond would be
+    useless for timing receipt and origination."""
+    problems = []
+    for v in sorted(G):
+        problems += logging_problems(v, vtysh(v, "show running-config"),
+                                     shell(v, f"tail -n 1 {TB.LOG_FILE}"),
+                                     shell(v, "date +%z"))
+    return problems
+
+
 # --- Step 13 ---------------------------------------------------------------
 
 def full_mesh_reachable(G) -> list[str]:
@@ -279,6 +314,7 @@ CHECKS = [
     (12, "ICMPv6 rate limiting disabled", icmp_ratelimit_disabled),
     (7, "SRv6 forwarding and SRH processing", srv6_forwarding_enabled),
     (10, "SPF delay in the running config", spf_delay_applied),
+    (15, "router logging to the microsecond", router_logging),
     (13, "full mesh reachable", full_mesh_reachable),
     (14, "forwarding matches the model", forwarding_matches_model),
 ]
