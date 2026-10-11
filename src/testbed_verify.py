@@ -9,8 +9,9 @@ and different from the model is exactly the failure this phase exists to catch.
     python src/testbed_verify.py --step 14  one check
 
 Step 15 (added 2026-10-11) checks the router logging: the logging lines in
-each running config, a microsecond stamp on the last line of each log, and
-a UTC container clock.
+each running config; for zebra's and isisd's own log files, that each
+exists, holds lines from its daemon and ends on a microsecond stamp; and a
+UTC container clock.
 
 Requires containerlab running the lab emitted by src/testbed.py.
 """
@@ -185,44 +186,68 @@ def spf_delay_applied(G) -> list[str]:
             if want not in vtysh(v, "show running-config")]
 
 
-LOGGING_DAEMONS = ("ZEBRA", "ISIS")
+# Run inside each container: per log file, whether it exists, its line
+# count, how many lines carry its daemon's tag, and its last line; and the
+# container's UTC offset. Arguments: file tag file tag ...
+PY_LOG_SUMMARY = ("import json,os,sys,time\n"
+                  "out={'zone':time.strftime('%z'),'files':{}}\n"
+                  "a=sys.argv[1:]\n"
+                  "for p,t in zip(a[0::2],a[1::2]):\n"
+                  " d={'exists':os.path.exists(p),'lines':0,'tagged':0,'last':''}\n"
+                  " if d['exists']:\n"
+                  "  for line in open(p,errors='replace'):\n"
+                  "   d['lines']+=1;d['tagged']+=(' %s: '%t) in line;d['last']=line.rstrip('\\n')\n"
+                  " out['files'][p]=d\n"
+                  "print(json.dumps(out))\n")
 
 
-def logging_problems(v: str, running: str, tail: str, zone: str,
-                     counts: dict | None = None) -> list[str]:
-    """One router's logging, from its running config, the last line of its
-    log, its UTC offset and the number of lines each daemon has written.
-    Separate from the docker calls so it can be tested offline.
+def logging_problems(v: str, running: str, summary: dict) -> list[str]:
+    """One router's logging, from its running config and the in-container
+    summary of its log files (PY_LOG_SUMMARY). Separate from the docker
+    calls so it can be tested offline.
 
-    The per-daemon count was added after the pilot of 11 October 2026: every
-    check here passed while isisd wrote nothing to the log, because the
-    running config and the last line came from zebra."""
+    Each daemon's file must exist, hold lines tagged with that daemon, and end
+    on a line stamped to the microsecond. In the first pilot (11 October
+    2026) every check passed while isisd wrote nothing, because the running
+    config and the last line of the shared log came from zebra."""
     import router_log as RL
     lines = [l.rstrip() for l in running.splitlines()]
     out = [f"{v}: running config lacks '{want.strip()}'" for want in TB.LOG_RUNNING
            if not any(l == want or l.startswith(want + " ") for l in lines)]
-    m = RL.FRR_LINE.match(tail.strip())
-    if not m:
-        out.append(f"{v}: {TB.LOG_FILE} has no FRR line at its end: {tail.strip()[:60]!r}")
-    elif m["frac"] is None or len(m["frac"]) != TB.LOG_PRECISION:
-        out.append(f"{v}: {TB.LOG_FILE} is stamped to {len(m['frac'] or '')} decimals, "
-                   f"not {TB.LOG_PRECISION}")
+    files = summary.get("files", {})
+    for daemon, path in TB.LOG_FILES.items():
+        tag = TB.LOG_TAGS[daemon]
+        d = files.get(path)
+        if not d or not d.get("exists"):
+            out.append(f"{v}: {path} does not exist")
+            continue
+        if not d.get("tagged"):
+            out.append(f"{v}: no {tag} lines in {path}")
+            continue
+        m = RL.FRR_LINE.match(d.get("last", "").strip())
+        if not m:
+            out.append(f"{v}: {path} has no FRR line at its end: {d.get('last', '')[:60]!r}")
+        elif m["frac"] is None or len(m["frac"]) != TB.LOG_PRECISION:
+            out.append(f"{v}: {path} is stamped to {len(m['frac'] or '')} decimals, "
+                       f"not {TB.LOG_PRECISION}")
+    zone = summary.get("zone", "")
     if zone.strip() != "+0000":
         out.append(f"{v}: container clock is UTC{zone.strip() or '?'}, not UTC")
-    for d in LOGGING_DAEMONS if counts is not None else ():
-        if not counts.get(d):
-            out.append(f"{v}: no {d} lines in {TB.LOG_FILE}")
     return out
 
 
-def daemon_counts(text: str) -> dict:
-    """'ZEBRA 412\nISIS 0' -> {'ZEBRA': 412, 'ISIS': 0}."""
-    out = {}
-    for line in text.splitlines():
-        parts = line.split()
-        if len(parts) == 2 and parts[1].isdigit():
-            out[parts[0]] = int(parts[1])
-    return out
+def log_summary(node: str) -> dict:
+    import json
+    args = []
+    for daemon, path in TB.LOG_FILES.items():
+        args += [path, TB.LOG_TAGS[daemon]]
+    out = subprocess.run(["docker", "exec", f"clab-{LAB}-{node.lower()}", "python3", "-c",
+                          PY_LOG_SUMMARY, *args], capture_output=True, text=True,
+                         timeout=30).stdout
+    try:
+        return json.loads(out)
+    except ValueError:
+        return {"files": {}, "zone": "", "error": out.strip()[:120]}
 
 
 def router_logging(G) -> list[str]:
@@ -230,13 +255,8 @@ def router_logging(G) -> list[str]:
     and a log written to the second rather than the microsecond would be
     useless for timing receipt and origination."""
     problems = []
-    count = "; ".join(f"printf '{d} %s\\n' $(grep -c ' {d}: ' {TB.LOG_FILE})"
-                      for d in LOGGING_DAEMONS)
     for v in sorted(G):
-        problems += logging_problems(v, vtysh(v, "show running-config"),
-                                     shell(v, f"tail -n 1 {TB.LOG_FILE}"),
-                                     shell(v, "date +%z"),
-                                     daemon_counts(shell(v, count)))
+        problems += logging_problems(v, vtysh(v, "show running-config"), log_summary(v))
     return problems
 
 

@@ -367,6 +367,17 @@ def test_containers_run_on_utc(G):
 
 def test_the_running_settings_cover_every_emitted_line():
     """The verify check looks for these in `show running-config`; each
-    emitted line must have its read-back form there."""
-    for line in (*TB.LOG_CONFIG, *TB.DEBUG_CONFIG):
-        assert any(line == want or line.startswith(want + " ") for want in TB.LOG_RUNNING), line
+    emitted line must have its read-back form there. A per-daemon file reads
+    back as that daemon's "log file"."""
+    for daemon, path in TB.LOG_FILES.items():
+        assert f"log daemon {daemon} file {path} debugging" in TB.LOG_CONFIG
+        assert f"log file {path}" in TB.LOG_RUNNING
+    for line in (f"log timestamp precision {TB.LOG_PRECISION}", *TB.DEBUG_CONFIG):
+        assert line in TB.LOG_CONFIG + TB.DEBUG_CONFIG and line in TB.LOG_RUNNING
+
+
+def test_no_two_daemons_share_a_log_file():
+    """isisd and staticd could not open the file zebra had created in the
+    first pilot (fs.protected_regular = 2 on the VM)."""
+    assert len(set(TB.LOG_FILES.values())) == len(TB.LOG_FILES)
+    assert set(TB.LOG_TAGS) == set(TB.LOG_FILES)

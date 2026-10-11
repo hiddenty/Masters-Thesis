@@ -35,13 +35,14 @@ management network's IPv6 default route out eth0.
     testbed/repairs/<node>.sh    each router's repairs, emitted here and
                                  installed by `python src/repairs.py --install`
 
-Every router logs to LOG_FILE with microsecond timestamps: isisd's LSP
-receipt, transmission and regeneration, its regeneration scheduling and
-adjacency changes, and zebra's dataplane requests and results. These are
-the receipt, origination and programming events the kernel capture cannot
-see. The containers run with TZ=UTC, so the log's local-time stamps are
-UTC like the monitor's. src/campaign.py copies each episode's part of every
-log to capture/<failure>/<trial>.frr and src/router_log.py parses it.
+Every router's zebra and isisd log to their own files (LOG_FILES) with
+microsecond timestamps: isisd's LSP receipt, transmission and regeneration,
+its regeneration scheduling and adjacency changes, and zebra's dataplane
+requests and results. These are the receipt, origination and programming
+events the kernel capture cannot see. The containers run with TZ=UTC, so
+the logs' local-time stamps are UTC like the monitor's. src/campaign.py
+copies each episode's part of every log to capture/<failure>/<trial>.frr and
+src/router_log.py parses it.
 """
 
 from __future__ import annotations
@@ -66,22 +67,32 @@ LAB_NAME = "abilene-srv6"
 DATA_PLANE_BLOCK = "fc00::/16"
 REJECT_TABLE = 200
 
-# Router logging. /tmp because the image has no /var/log/frr and the
-# daemons, running as frr, open the file themselves. The debug set is the
-# smallest that records receipt, origination and programming: spf-events and
-# route-events stay off, since they log every vertex and every route of every
-# SPF run, inside the computation whose timing is being measured.
-LOG_FILE = "/tmp/frr.log"
+# Router logging, one file per daemon. In the first pilot (11 October 2026)
+# all daemons shared /tmp/frr.log: zebra created it and mgmtd opened it, but
+# isisd and staticd could not ("can't open logfile" when vtysh -b applied
+# the line), on a VM with fs.protected_regular = 2, under which an O_CREAT
+# open of an existing file in a sticky world-writable directory fails unless
+# the opener or the directory's owner owns it. Each daemon now creates its own
+# file, so none opens a file another created. /tmp because the image has no
+# /var/log/frr and the daemons, running as frr, open the files themselves.
+# The debug set is the smallest that records receipt, origination and
+# programming: spf-events and route-events stay off, since they log every
+# vertex and every route of every SPF run, inside the computation whose
+# timing is being measured.
+LOG_FILES = {"zebra": "/tmp/frr-zebra.log", "isisd": "/tmp/frr-isisd.log"}
+LOG_TAGS = {"zebra": "ZEBRA", "isisd": "ISIS"}     # each daemon's line prefix
 LOG_PRECISION = 6
-LOG_CONFIG = (f"log file {LOG_FILE} debugging",
+LOG_CONFIG = (*(f"log daemon {d} file {f} debugging" for d, f in LOG_FILES.items()),
               f"log timestamp precision {LOG_PRECISION}")
 DEBUG_CONFIG = ("debug isis update-packets",   # Rcvd / Sending / Refreshed our LSP
                 "debug isis lsp-sched",        # regeneration scheduling, instability timer
                 "debug isis events",           # circuit and adjacency events
                 "debug zebra dplane detailed")  # route requests to the kernel, results
-# How the same settings read back from `show running-config`: FRR omits the
-# file's level when it is the default (debugging).
-LOG_RUNNING = (f"log file {LOG_FILE}", f"log timestamp precision {LOG_PRECISION}",
+# How the same settings read back from `show running-config`: each daemon
+# shows its own file as "log file", without the level when it is the default
+# (debugging).
+LOG_RUNNING = (*(f"log file {f}" for f in LOG_FILES.values()),
+               f"log timestamp precision {LOG_PRECISION}",
                *DEBUG_CONFIG, " log-adjacency-changes")
 TIMEZONE = "UTC"
 

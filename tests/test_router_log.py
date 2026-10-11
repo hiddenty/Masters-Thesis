@@ -191,62 +191,73 @@ def test_no_receipt_is_a_problem(G):
 
 # --- collection ------------------------------------------------------------------
 
-def test_marks_read_size_and_zone(G):
-    got = {v: (0, "48211\n+0000\n") for v in G}
+ZF, IF = TB.LOG_FILES["zebra"], TB.LOG_FILES["isisd"]
+
+
+def test_marks_read_each_file_and_the_zone(G):
+    got = {v: (0, "48211\n9120\n+0000\n") for v in G}
     got["ATLA"] = (1, "Error response from daemon: container not running")
     m = RL.marks(G, run=lambda cmds: {v: got[v] for v in cmds})
-    assert m["CHIN"] == {"from": 48211, "tz": "+0000"}
-    assert m["ATLA"]["from"] == -1 and "not running" in m["ATLA"]["error"]
+    assert m["CHIN"] == {"from": {ZF: 48211, IF: 9120}, "tz": "+0000"}
+    assert m["ATLA"]["from"] == {ZF: -1, IF: -1} and "not running" in m["ATLA"]["error"]
 
 
-def test_collect_tags_every_line_and_reports_trouble(G, tmp_path):
-    marks = {v: {"from": 100, "tz": "+0000"} for v in G}
-    body = SE.fline("X", SE.T0, "ISIS", "x").split("\t", 1)[1]
-    got = {v: (0, f"#!from=100 size=900\n{body}\n{body}\n") for v in G}
-    got["DNVR"] = (0, "#!from=0 size=50\n" + body + "\n")       # shorter than its mark
-    got["HSTN"] = (0, "#!from=100 size=-1\n")                     # no log file
+def section(path, frm, size, body):
+    return f"#!file={path} from={frm} size={size} lines={len(body)}\n" + "".join(
+        b + "\n" for b in body)
+
+
+def test_collect_tags_every_line_of_both_logs_and_reports_trouble(G, tmp_path):
+    marks = {v: {"from": {ZF: 100, IF: 50}, "tz": "+0000"} for v in G}
+    z = SE.fline("X", SE.T0, "ZEBRA", "z").split("\t", 1)[1]
+    i = SE.fline("X", SE.T0, "ISIS", "i").split("\t", 1)[1]
+    got = {v: (0, section(ZF, 100, 900, [z, z]) + section(IF, 50, 80, [i])) for v in G}
+    got["DNVR"] = (0, section(ZF, 0, 60, [z]) + section(IF, 50, 80, [i]))  # zebra's log shrank
+    got["HSTN"] = (0, section(ZF, 100, 900, [z]) + section(IF, 50, -1, []))  # no isisd log
     got["KSCY"] = (1, "OCI runtime exec failed")
     path = tmp_path / "000.frr"
     out = RL.collect(G, marks, path, run=lambda cmds: {v: got[v] for v in cmds})
-    text = path.read_text()
-    p = RL.parse_lines(text.splitlines(keepends=True))
+    p = RL.parse_lines(path.read_text().splitlines(keepends=True))
     assert p.balanced() and not p.unparsed
-    assert p.headers["DNVR"]["status"] == "reset"
-    assert p.headers["HSTN"]["status"] == "missing"
-    assert p.headers["KSCY"]["status"] == "error"
-    assert out["per_router"]["ATLA"] == 2 and out["per_router"]["KSCY"] == 0
+    assert p.headers[("DNVR", ZF)]["status"] == "reset"
+    assert p.headers[("HSTN", IF)]["status"] == "missing"
+    assert p.headers[("KSCY", ZF)]["status"] == p.headers[("KSCY", IF)]["status"] == "error"
+    assert out["per_router"]["ATLA"] == 3 and out["per_router"]["KSCY"] == 0
     assert len(out["problems"]) == 3
-    assert all(e.node in G for e in p.entries)
+    assert {e.daemon for e in p.entries} == {"ZEBRA", "ISIS"}
 
 
-@pytest.mark.parametrize("start, content, want_from, want_body", [
-    (9, "line one\nline two\nline three\n", 9, "line two\nline three\n"),
-    (0, "line one\n", 0, "line one\n"),
-    (999, "line one\n", 0, "line one\n"),
-])
-def test_the_container_reader_starts_at_the_mark(tmp_path, start, content, want_from, want_body):
-    log = tmp_path / "frr.log"
-    log.write_text(content)
-    out = subprocess.run([sys.executable, "-c", RL.PY_READ, str(log), str(start)],
+def test_collect_passes_each_files_mark_to_the_container(G, tmp_path):
+    marks = {v: {"from": {ZF: 100, IF: 50}, "tz": "+0000"} for v in G}
+    seen = {}
+
+    def run(cmds):
+        seen.update(cmds)
+        return {v: (0, section(ZF, 100, 100, []) + section(IF, 50, 50, [])) for v in cmds}
+    RL.collect(G, marks, tmp_path / "x.frr", run=run)
+    assert seen["LOSA"][-4:] == [ZF, "100", IF, "50"]
+
+
+def test_the_container_reader_starts_each_file_at_its_mark(tmp_path):
+    a, b = tmp_path / "a.log", tmp_path / "b.log"
+    a.write_text("line one\nline two\nline three\n")
+    b.write_text("partial last line")
+    out = subprocess.run([sys.executable, "-c", RL.PY_READ, str(a), "9", str(b), "999",
+                          str(tmp_path / "none"), "5"],
                          capture_output=True, text=True, check=True).stdout
-    head, _, body = out.partition("\n")
-    assert head == f"#!from={want_from} size={len(content)}"
-    assert body == want_body
+    secs = RL.sections(out)
+    assert secs[str(a)] == (9, 29, ["line two", "line three"])
+    assert secs[str(b)] == (0, 17, ["partial last line"])     # shrank: read from 0
+    assert secs[str(tmp_path / "none")] == (5, -1, [])
 
 
-def test_the_container_reader_reports_a_missing_log(tmp_path):
-    out = subprocess.run([sys.executable, "-c", RL.PY_READ, str(tmp_path / "none"), "5"],
-                         capture_output=True, text=True, check=True).stdout
-    assert out == "#!from=5 size=-1\n"
-
-
-def test_the_container_mark_prints_size_and_zone(tmp_path):
+def test_the_container_mark_prints_each_size_and_the_zone(tmp_path):
     log = tmp_path / "frr.log"
     log.write_text("x" * 37)
-    out = subprocess.run([sys.executable, "-c", RL.PY_MARK, str(log)],
+    out = subprocess.run([sys.executable, "-c", RL.PY_MARK, str(log), str(tmp_path / "none")],
                          capture_output=True, text=True, check=True,
                          env={"TZ": "UTC", "PATH": "/usr/bin:/bin"}).stdout.split()
-    assert out == ["37", "+0000"]
+    assert out == ["37", "-1", "+0000"]
 
 
 def test_zebra_programming_is_the_request_behind_the_installation(G):
@@ -301,3 +312,17 @@ def test_message_shapes_count_lines_of_one_kind_together():
     assert got[0] == (3, "ZEBRA", "other: ID (N) Dplane nexthop update ctx 0x_ op NH_INSTALL")
     assert (1, "ZEBRA", "dp_send") in got and (1, "ISIS", "rcvd") in got
     assert "by daemon ISIS 1  ZEBRA 4" in RL.summary(p)
+
+
+def test_the_trace_merges_log_and_kernel_lines_in_time(G, tmp_path, capsys):
+    import synthetic_episode as SE2
+    k, f, _ = SE2.build(G, "DNVR-KSCY")
+    d = tmp_path / "DNVR-KSCY"
+    d.mkdir()
+    (d / "000.log").write_text("\n".join(k) + "\n")
+    (d / "000.frr").write_text("\n".join(f) + "\n")
+    RL.main([str(d / "000.frr"), "--trace", "DNVR:fc00:0:6::/48", "--window", "50"])
+    out = capsys.readouterr().out
+    block = out.split("trace DNVR containing 'fc00:0:6::/48':", 1)[1].splitlines()[1:5]
+    assert [line.split()[1] for line in block] == ["KERNEL", "ZEBRA", "KERNEL", "ZEBRA"]
+    assert block[0].split()[0] == "+0.030" and block[2].split()[0] == "+20.000"

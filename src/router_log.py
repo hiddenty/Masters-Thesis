@@ -3,15 +3,16 @@ Router logs: what isisd and zebra recorded during an episode.
 
 The kernel capture (capture_parse.py) times detection and installation.
 Origination, receipt and zebra's programming result happen inside the
-daemons, so they come from FRR's own log, which every router writes to
-TB.LOG_FILE with microsecond timestamps (the logging lines are emitted by
-src/testbed.py). src/campaign.py marks each log before an episode and copies
-what was written after the mark to capture/<failure>/<trial>.frr.
+daemons, so they come from FRR's own logs, which zebra and isisd write to
+their own files (TB.LOG_FILES) with microsecond timestamps (the logging
+lines are emitted by src/testbed.py). src/campaign.py marks each log before
+an episode and copies what was written after the mark to
+capture/<failure>/<trial>.frr.
 
-File format. One header per router, then that router's lines, each tagged
-with the router's name and a tab as the monitor capture is:
+File format. One header per router and log file, then that file's lines,
+each tagged with the router's name and a tab as the monitor capture is:
 
-  #!frrlog node=DNVR from=48211 size=51960 tz=+0000 status=ok
+  #!frrlog node=DNVR file=/tmp/frr-isisd.log from=48211 size=51960 tz=+0000 status=ok
   DNVR\t2026/10/11 07:10:00.123456 ISIS: [QZG7B-NWRZB] ISIS-Upd (1): Rcvd L2 LSP ...
 
 An FRR line is the legacy file format of FRR 10.2.1 (lib/zlog_targets.c,
@@ -132,7 +133,7 @@ class Entry:
 class Parse:
     n_lines: int
     entries: list
-    headers: dict          # node -> header fields
+    headers: dict          # (node, file) -> header fields
     header_lines: list
     imprecise: list
     continuations: list
@@ -199,7 +200,7 @@ def parse_lines(lines) -> Parse:
         if h:
             kv = dict(p.split("=", 1) for p in h["kv"].split() if "=" in p)
             node = kv.get("node", "")
-            headers[node] = kv
+            headers[(node, kv.get("file", ""))] = kv
             header_lines.append((n, line))
             try:
                 offsets[node] = tz_offset(kv.get("tz", "+0000"))
@@ -364,16 +365,23 @@ def programming(dp: dict | None, theta_us: int | None = None) -> dict:
 
 # --- collection, for the campaign ---------------------------------------------
 
-PY_MARK = ("import os,sys,time;p=sys.argv[1];"
-           "print(os.path.getsize(p) if os.path.exists(p) else -1);"
-           "print(time.strftime('%z'))")
+PY_MARK = ("import os,sys,time\n"
+           "for p in sys.argv[1:]:\n"
+           " print(os.path.getsize(p) if os.path.exists(p) else -1)\n"
+           "print(time.strftime('%z'))\n")
 PY_READ = ("import os,sys\n"
-           "p,o=sys.argv[1],int(sys.argv[2])\n"
-           "n=os.path.getsize(p) if os.path.exists(p) else -1\n"
-           "o=0 if 0<=n<o else max(o,0)\n"
-           "sys.stdout.write('#!from=%d size=%d\\n'%(o,n));sys.stdout.flush()\n"
-           "if n>=0:\n"
-           " f=open(p,'rb');f.seek(o);sys.stdout.buffer.write(f.read())\n")
+           "a=sys.argv[1:]\n"
+           "for i in range(0,len(a),2):\n"
+           " p,o=a[i],int(a[i+1])\n"
+           " n=os.path.getsize(p) if os.path.exists(p) else -1\n"
+           " o=0 if 0<=n<o else max(o,0)\n"
+           " d=b''\n"
+           " if n>=0:\n"
+           "  f=open(p,'rb');f.seek(o);d=f.read();f.close()\n"
+           " if d and not d.endswith(b'\\n'):d+=b'\\n'\n"
+           " sys.stdout.write('#!file=%s from=%d size=%d lines=%d\\n'%(p,o,n,d.count(b'\\n')))\n"
+           " sys.stdout.flush();sys.stdout.buffer.write(d);sys.stdout.buffer.flush()\n")
+SECTION = re.compile(r"#!file=(\S+) from=(\d+) size=(-?\d+) lines=(\d+)")
 
 
 def _container(v: str) -> str:
@@ -395,56 +403,86 @@ def _run_all(commands: dict[str, list[str]], timeout: float = 30) -> dict[str, t
     return out
 
 
+def log_files() -> list[str]:
+    return list(TB.LOG_FILES.values())
+
+
 def marks(G, run=_run_all) -> dict[str, dict]:
-    """Each router's log size and UTC offset, read before an episode."""
-    got = run({v: ["docker", "exec", _container(v), "python3", "-c", PY_MARK, TB.LOG_FILE]
+    """Each router's log sizes and UTC offset, read before an episode."""
+    files = log_files()
+    got = run({v: ["docker", "exec", _container(v), "python3", "-c", PY_MARK, *files]
                for v in sorted(G)})
     out = {}
     for v, (code, text) in got.items():
         lines = text.split()
-        if code == 0 and len(lines) == 2 and lines[0].lstrip("-").isdigit():
-            out[v] = {"from": int(lines[0]), "tz": lines[1]}
+        sizes = lines[:len(files)]
+        if (code == 0 and len(lines) == len(files) + 1
+                and all(x.lstrip("-").isdigit() for x in sizes)):
+            out[v] = {"from": {f: int(x) for f, x in zip(files, sizes)}, "tz": lines[-1]}
         else:
-            out[v] = {"from": -1, "tz": "+0000", "error": text.strip()[:120] or f"exit {code}"}
+            out[v] = {"from": {f: -1 for f in files}, "tz": "+0000",
+                      "error": text.strip()[:120] or f"exit {code}"}
+    return out
+
+
+def sections(text: str) -> dict[str, tuple[int, int, list[str]]]:
+    """PY_READ's output -> file: (from, size, lines)."""
+    out, lines, i = {}, text.split("\n"), 0
+    while i < len(lines):
+        m = SECTION.fullmatch(lines[i].strip())
+        if not m:
+            i += 1
+            continue
+        n = int(m.group(4))
+        out[m.group(1)] = (int(m.group(2)), int(m.group(3)), lines[i + 1:i + 1 + n])
+        i += 1 + n
     return out
 
 
 def collect(G, start: dict[str, dict], path: Path, run=_run_all) -> dict:
-    """Copy what each router logged since its mark into one tagged file.
+    """Copy what each router logged since its marks into one tagged file.
 
-    A log that shrank since the mark (the lab was redeployed) is read from
-    its beginning, and the header says so. Returns line counts and problems.
+    A log that shrank since its mark (the lab was redeployed) is read from
+    its beginning, and its header says so. Returns line counts and problems.
     """
-    got = run({v: ["docker", "exec", _container(v), "python3", "-c", PY_READ,
-                   TB.LOG_FILE, str(max(start.get(v, {}).get("from", 0), 0))]
-               for v in sorted(G)})
-    lines, counts, problems = [], {}, []
+    files = log_files()
+    cmds = {}
+    for v in sorted(G):
+        frm = start.get(v, {}).get("from", {})
+        args = []
+        for f in files:
+            args += [f, str(max(frm.get(f, 0), 0))]
+        cmds[v] = ["docker", "exec", _container(v), "python3", "-c", PY_READ, *args]
+    got = run(cmds)
+    out_lines, counts, problems = [], {}, []
     for v in sorted(G):
         code, text = got.get(v, (1, ""))
         mark = start.get(v, {})
-        head, _, body = text.partition("\n")
-        m = re.fullmatch(r"#!from=(\d+) size=(-?\d+)", head.strip())
-        status = "ok"
-        if code != 0 or not m:
-            status, body = "error", ""
-            problems.append(f"{v}: log not read ({text.strip()[:80] or f'exit {code}'})")
-        elif int(m.group(2)) < 0:
-            status = "missing"
-            problems.append(f"{v}: {TB.LOG_FILE} does not exist")
-        elif mark.get("from", -1) >= 0 and int(m.group(1)) != mark["from"]:
-            status = "reset"
-            problems.append(f"{v}: log shorter than its mark, read from the start")
         if mark.get("error"):
             problems.append(f"{v}: mark failed ({mark['error']})")
-        size = m.group(2) if m else "-1"
-        frm = m.group(1) if m else "-1"
-        lines.append(f"#!frrlog node={v} from={frm} size={size} "
-                     f"tz={mark.get('tz', '+0000')} status={status}")
-        body_lines = body.splitlines()
-        lines += [f"{v}\t{x}" for x in body_lines]
-        counts[v] = len(body_lines)
+        secs = sections(text) if code == 0 else {}
+        if code != 0:
+            problems.append(f"{v}: logs not read ({text.strip()[:80] or f'exit {code}'})")
+        counts[v] = 0
+        for f in files:
+            sec = secs.get(f)
+            status = "ok"
+            if sec is None:
+                status, sec = "error", (-1, -1, [])
+                if code == 0:
+                    problems.append(f"{v}: {f} not read")
+            elif sec[1] < 0:
+                status = "missing"
+                problems.append(f"{v}: {f} does not exist")
+            elif mark.get("from", {}).get(f, -1) >= 0 and sec[0] != mark["from"][f]:
+                status = "reset"
+                problems.append(f"{v}: {f} shorter than its mark, read from the start")
+            out_lines.append(f"#!frrlog node={v} file={f} from={sec[0]} size={sec[1]} "
+                             f"tz={mark.get('tz', '+0000')} status={status}")
+            out_lines += [f"{v}\t{x}" for x in sec[2]]
+            counts[v] += len(sec[2])
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text("\n".join(lines) + "\n")
+    path.write_text("\n".join(out_lines) + "\n")
     return {"lines": sum(counts.values()), "per_router": counts, "problems": problems}
 
 
@@ -504,6 +542,10 @@ def main(argv=None) -> int:
     ap.add_argument("--failure", help="default: the capture directory's name")
     ap.add_argument("--shapes", type=int, default=0, metavar="N",
                     help="also print the N most common message shapes")
+    ap.add_argument("--trace", action="append", default=[], metavar="NODE[:TEXT]",
+                    help="print NODE's messages (those containing TEXT) from 1 ms "
+                         "before t0 to --window ms after it; may be repeated")
+    ap.add_argument("--window", type=float, default=300.0, metavar="MS")
     args = ap.parse_args(argv)
     path = Path(args.frr)
     failure = args.failure or path.parent.name
@@ -515,9 +557,9 @@ def main(argv=None) -> int:
         print(f"  {n:5}  {daemon:6} {kind}")
     for n, line in (p.imprecise + p.unparsed)[:5]:
         print(f"  line {n}: {line[:140]}")
-    for v, h in sorted(p.headers.items()):
+    for key, h in sorted(p.headers.items()):
         if h.get("status") != "ok" or h.get("tz") != "+0000":
-            print(f"  header {v}: {h}")
+            print(f"  header {' '.join(key)}: {h}")
 
     log = path.with_suffix(".log")
     cap = CP.parse_lines(log.read_text().splitlines(keepends=True))
@@ -525,6 +567,17 @@ def main(argv=None) -> int:
     t0 = CP.find_t0(cap.events, s, failed_interface(G, failure))
     x = episode(G, p.entries, failure, t0.t_us)
     print(f"t0 {t0.node} {x['iface']} (capture line {t0.lineno}); times in ms after t0")
+    for spec in args.trace:
+        node, _, text = spec.partition(":")
+        node = node.upper()
+        lo, hi = t0.t_us - 1000, t0.t_us + int(args.window * 1000)
+        rows = [(e.t_us, 1, e.daemon, e.msg) for e in p.entries
+                if e.node == node and (not text or text in e.msg) and lo <= e.t_us <= hi]
+        rows += [(ev.t_us, 0, "KERNEL", ev.raw.split("] ", 1)[-1]) for ev in cap.events
+                 if ev.node == node and (not text or text in ev.raw) and lo <= ev.t_us <= hi]
+        print(f"  trace {node}{' containing ' + repr(text) if text else ''}:")
+        for t_us, _, who, msg in sorted(rows):
+            print(f"    {fmt_ms(t_us - t0.t_us):>10}  {who:6} {msg[:150]}")
     for e, r in x["endpoints"].items():
         print(f"  {e}  adjacency down {fmt_ms(r['adj_down_us'] - t0.t_us if r['adj_down_us'] else None)}"
               f"  rebuilt {fmt_ms(r['regen_us'] - t0.t_us if r['regen_us'] else None)}"

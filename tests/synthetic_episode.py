@@ -28,6 +28,7 @@ from datetime import datetime, timezone
 
 import episode_events as EE
 import router_log as RL
+import testbed as TB
 
 T0 = 1_791_700_200_000_000          # 2026-10-11T07:10:00Z, in microseconds
 TAIL = "proto isis metric 20 pref medium"
@@ -141,5 +142,6 @@ def build(G, failure: str, *, gamma_us=100_500, skew_us=40, hop_us=900,
         f.append(fline(v, T0 + receipt[v], "ISIS", rcvd(lsp, SEQ, into)))
         f.append(fline(v, T0 + receipt[v] + reflood_us, "ISIS", sending(lsp, SEQ, into)))
     expect["reflood"] = reflood_us
-    head = [f"#!frrlog node={v} from=0 size=1000 tz=+0000 status=ok" for v in sorted(G)]
+    head = [f"#!frrlog node={v} file={path} from=0 size=1000 tz=+0000 status=ok"
+            for v in sorted(G) for path in TB.LOG_FILES.values()]
     return k, (head + f) if frr else [], expect
