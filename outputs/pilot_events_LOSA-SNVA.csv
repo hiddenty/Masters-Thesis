@@ -1,30 +1,30 @@
 #!spec_sha256=c9731ff146e1990eb2f1ee6486b11af9126eb852dd55e7ba665b123b818eebc7
-#!code_commit=71892f1
+#!code_commit=8e65a33
 #!code_dirty=False
 #!seed=20260819
 #!python=3.14.4
 #!networkx=3.6.1
-#!generated_utc=2026-10-11T08:56:10+00:00
-failure,trial,router,role,detection_us,adj_down_us,regen_us,origination_us,receipt_us,receipt_from,receipt_iface,reflood_us,theta_us,spread_us,routes_installed,routes_expected,theta_after_info_us,install_SNVA_us,zebra_send_SNVA_us,zebra_result_SNVA_us,zebra_requests_SNVA,zebra_first_SNVA_us,reprogrammed_SNVA,repair_SNVA_us,install_KSCY_us,zebra_send_KSCY_us,zebra_result_KSCY_us,zebra_requests_KSCY,zebra_first_KSCY_us,reprogrammed_KSCY,repair_KSCY_us,install_CHIN_us,zebra_send_CHIN_us,zebra_result_CHIN_us,zebra_requests_CHIN,zebra_first_CHIN_us,reprogrammed_CHIN,repair_CHIN_us
-LOSA-SNVA,000,ATLA,router,,,,,,,,,,,0,0,,,,,0,,0,,,,,0,,0,,,,,0,,0,
-LOSA-SNVA,000,CHIN,router,,,,,,,,,,,0,0,,,,,0,,0,,,,,0,,0,,,,,0,,0,
-LOSA-SNVA,000,DNVR,router,,,,,,,,,,,0,0,,,,,0,,0,,,,,0,,0,,,,,0,,0,
-LOSA-SNVA,000,HSTN,router,,,,,,,,,125903,0,1,1,,125903,125716,126066,1,125716,0,,,,,0,,0,,,,,0,,0,
-LOSA-SNVA,000,IPLS,router,,,,,,,,,,,0,0,,,,,0,,0,,,,,0,,0,,,,,0,,0,
-LOSA-SNVA,000,KSCY,router,,,,,,,,,,,0,0,,,,,0,,0,,,,,0,,0,,,,,0,,0,
-LOSA-SNVA,000,LOSA,failing endpoint,0,,,,,,,,128980,113,3,3,,129093,128875,129344,2,10399,0,701,129079,128875,129337,2,10397,0,870,128980,128870,129305,2,10393,0,943
-LOSA-SNVA,000,NYCM,router,,,,,,,,,,,0,0,,,,,0,,0,,,,,0,,0,,,,,0,,0,
-LOSA-SNVA,000,SNVA,peer endpoint,425,,,,,,,,,,0,0,,,,,0,,0,,,,,0,,0,,,,,0,,0,
-LOSA-SNVA,000,STTL,router,,,,,,,,,,,0,0,,,,,0,,0,,,,,0,,0,,,,,0,,0,
-LOSA-SNVA,000,WASH,router,,,,,,,,,,,0,0,,,,,0,,0,,,,,0,,0,,,,,0,,0,
-LOSA-SNVA,001,ATLA,router,,,,,,,,,,,0,0,,,,,0,,0,,,,,0,,0,,,,,0,,0,
-LOSA-SNVA,001,CHIN,router,,,,,,,,,,,0,0,,,,,0,,0,,,,,0,,0,,,,,0,,0,
-LOSA-SNVA,001,DNVR,router,,,,,,,,,,,0,0,,,,,0,,0,,,,,0,,0,,,,,0,,0,
-LOSA-SNVA,001,HSTN,router,,,,,,,,,117339,0,1,1,,117339,117274,117455,1,117274,0,,,,,0,,0,,,,,0,,0,
-LOSA-SNVA,001,IPLS,router,,,,,,,,,,,0,0,,,,,0,,0,,,,,0,,0,,,,,0,,0,
-LOSA-SNVA,001,KSCY,router,,,,,,,,,,,0,0,,,,,0,,0,,,,,0,,0,,,,,0,,0,
-LOSA-SNVA,001,LOSA,failing endpoint,0,,,,,,,,117297,701,3,3,,117998,117147,117460,2,10498,0,293,117975,117146,117455,2,10497,0,300,117297,117142,117433,2,10495,0,125
-LOSA-SNVA,001,NYCM,router,,,,,,,,,,,0,0,,,,,0,,0,,,,,0,,0,,,,,0,,0,
-LOSA-SNVA,001,SNVA,peer endpoint,663,,,,,,,,,,0,0,,,,,0,,0,,,,,0,,0,,,,,0,,0,
-LOSA-SNVA,001,STTL,router,,,,,,,,,,,0,0,,,,,0,,0,,,,,0,,0,,,,,0,,0,
-LOSA-SNVA,001,WASH,router,,,,,,,,,,,0,0,,,,,0,,0,,,,,0,,0,,,,,0,,0,
+#!generated_utc=2026-10-11T16:00:54+00:00
+failure,trial,router,role,detection_us,adj_down_us,regen_us,origination_us,receipt_us,receipt_from,receipt_iface,reflood_us,theta_us,spread_us,routes_installed,routes_expected,theta_after_info_us,install_SNVA_us,zebra_send_SNVA_us,zebra_result_SNVA_us,zebra_requests_SNVA,zebra_first_SNVA_us,zebra_other_table_SNVA,zebra_other_SNVA_us,install_minus_result_SNVA_us,reprogrammed_SNVA,repair_SNVA_us,install_KSCY_us,zebra_send_KSCY_us,zebra_result_KSCY_us,zebra_requests_KSCY,zebra_first_KSCY_us,zebra_other_table_KSCY,zebra_other_KSCY_us,install_minus_result_KSCY_us,reprogrammed_KSCY,repair_KSCY_us,install_CHIN_us,zebra_send_CHIN_us,zebra_result_CHIN_us,zebra_requests_CHIN,zebra_first_CHIN_us,zebra_other_table_CHIN,zebra_other_CHIN_us,install_minus_result_CHIN_us,reprogrammed_CHIN,repair_CHIN_us
+LOSA-SNVA,000,ATLA,router,,,,,,,,,,,0,0,,,,,0,,,,,0,,,,,0,,,,,0,,,,,0,,,,,0,
+LOSA-SNVA,000,CHIN,router,,,,,,,,,,,0,0,,,,,0,,,,,0,,,,,0,,,,,0,,,,,0,,,,,0,
+LOSA-SNVA,000,DNVR,router,,,,,,,,,,,0,0,,,,,0,,,,,0,,,,,0,,,,,0,,,,,0,,,,,0,
+LOSA-SNVA,000,HSTN,router,,,,,,,,,127753,0,1,1,,127753,127642,129972,1,127642,,,-2219,0,,,,,0,,,,,0,,,,,0,,,,,0,
+LOSA-SNVA,000,IPLS,router,,,,,,,,,,,0,0,,,,,0,,,,,0,,,,,0,,,,,0,,,,,0,,,,,0,
+LOSA-SNVA,000,KSCY,router,,,,,,,,,,,0,0,,,,,0,,,,,0,,,,,0,,,,,0,,,,,0,,,,,0,
+LOSA-SNVA,000,LOSA,failing endpoint,0,,,,,,,,128314,238,3,3,,128552,128057,129202,1,128057,100,10622,-650,0,435,128484,128056,129194,1,128056,100,10620,-710,0,450,128314,128050,129154,1,128050,100,10616,-840,0,495
+LOSA-SNVA,000,NYCM,router,,,,,,,,,,,0,0,,,,,0,,,,,0,,,,,0,,,,,0,,,,,0,,,,,0,
+LOSA-SNVA,000,SNVA,peer endpoint,1243,,,,,,,,,,0,0,,,,,0,,,,,0,,,,,0,,,,,0,,,,,0,,,,,0,
+LOSA-SNVA,000,STTL,router,,,,,,,,,,,0,0,,,,,0,,,,,0,,,,,0,,,,,0,,,,,0,,,,,0,
+LOSA-SNVA,000,WASH,router,,,,,,,,,,,0,0,,,,,0,,,,,0,,,,,0,,,,,0,,,,,0,,,,,0,
+LOSA-SNVA,001,ATLA,router,,,,,,,,,,,0,0,,,,,0,,,,,0,,,,,0,,,,,0,,,,,0,,,,,0,
+LOSA-SNVA,001,CHIN,router,,,,,,,,,,,0,0,,,,,0,,,,,0,,,,,0,,,,,0,,,,,0,,,,,0,
+LOSA-SNVA,001,DNVR,router,,,,,,,,,,,0,0,,,,,0,,,,,0,,,,,0,,,,,0,,,,,0,,,,,0,
+LOSA-SNVA,001,HSTN,router,,,,,,,,,129965,0,1,1,,129965,129615,129829,1,129615,,,136,0,,,,,0,,,,,0,,,,,0,,,,,0,
+LOSA-SNVA,001,IPLS,router,,,,,,,,,,,0,0,,,,,0,,,,,0,,,,,0,,,,,0,,,,,0,,,,,0,
+LOSA-SNVA,001,KSCY,router,,,,,,,,,,,0,0,,,,,0,,,,,0,,,,,0,,,,,0,,,,,0,,,,,0,
+LOSA-SNVA,001,LOSA,failing endpoint,0,,,,,,,,127531,312,3,3,,127843,127396,129056,1,127396,100,12594,-1213,0,520,127826,127394,129048,1,127394,100,12592,-1222,0,338,127531,127387,129007,1,127387,100,12489,-1476,0,483
+LOSA-SNVA,001,NYCM,router,,,,,,,,,,,0,0,,,,,0,,,,,0,,,,,0,,,,,0,,,,,0,,,,,0,
+LOSA-SNVA,001,SNVA,peer endpoint,678,,,,,,,,,,0,0,,,,,0,,,,,0,,,,,0,,,,,0,,,,,0,,,,,0,
+LOSA-SNVA,001,STTL,router,,,,,,,,,,,0,0,,,,,0,,,,,0,,,,,0,,,,,0,,,,,0,,,,,0,
+LOSA-SNVA,001,WASH,router,,,,,,,,,,,0,0,,,,,0,,,,,0,,,,,0,,,,,0,,,,,0,,,,,0,

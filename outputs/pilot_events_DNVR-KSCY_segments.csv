@@ -1,14 +1,14 @@
 #!spec_sha256=c9731ff146e1990eb2f1ee6486b11af9126eb852dd55e7ba665b123b818eebc7
-#!code_commit=71892f1
+#!code_commit=8e65a33
 #!code_dirty=True
 #!seed=20260819
 #!python=3.14.4
 #!networkx=3.6.1
-#!generated_utc=2026-10-11T08:56:11+00:00
-failure,segment,src,dst,loop_us,local_us,remote_us,repair_us,spans,error,trial
-DNVR-KSCY,FW->DPI,LOSA,SNVA,0,0,0,0,delivered 0.000..6000.000,,000
-DNVR-KSCY,DPI->NAT,SNVA,KSCY,2659,2659,0,122409,repair DNVR 0.000..122.409; loop SNVA-DNVR 122.409..125.068; delivered 125.068..6000.000,,000
-DNVR-KSCY,NAT->LB,KSCY,CHIN,0,0,0,0,delivered 0.000..6000.000,,000
-DNVR-KSCY,FW->DPI,LOSA,SNVA,0,0,0,0,delivered 0.000..6000.000,,001
-DNVR-KSCY,DPI->NAT,SNVA,KSCY,9167,3856,5311,126969,repair DNVR 0.000..126.969; loop SNVA-DNVR 126.969..130.825; loop SNVA-LOSA 130.825..136.136; delivered 136.136..6000.000,,001
-DNVR-KSCY,NAT->LB,KSCY,CHIN,0,0,0,0,delivered 0.000..6000.000,,001
+#!generated_utc=2026-10-11T16:00:55+00:00
+failure,segment,src,dst,locator,loop_us,local_us,remote_us,repair_us,spans,error,trial,loop_zebra_us,local_zebra_us,remote_zebra_us,repair_zebra_us,spans_zebra,error_zebra
+DNVR-KSCY,FW->DPI,LOSA,SNVA,fc00:0:9::/48,0,0,0,0,delivered 0.000..6000.000,,000,0,0,0,0,delivered 0.000..6000.000,
+DNVR-KSCY,DPI->NAT,SNVA,KSCY,fc00:0:6::/48,4878,0,4878,142562,repair DNVR 0.000..142.562; loop SNVA-LOSA 142.562..147.440; delivered 147.440..6000.000,,000,4936,0,4936,142152,repair DNVR 0.000..142.152; loop SNVA-LOSA 142.152..147.088; delivered 147.088..6000.000,
+DNVR-KSCY,NAT->LB,KSCY,CHIN,fc00:0:2::/48,0,0,0,0,delivered 0.000..6000.000,,000,0,0,0,0,delivered 0.000..6000.000,
+DNVR-KSCY,FW->DPI,LOSA,SNVA,fc00:0:9::/48,0,0,0,0,delivered 0.000..6000.000,,001,0,0,0,0,delivered 0.000..6000.000,
+DNVR-KSCY,DPI->NAT,SNVA,KSCY,fc00:0:6::/48,38794,20563,18231,133725,repair DNVR 0.000..133.725; loop SNVA-DNVR 133.725..154.288; loop SNVA-LOSA 154.288..172.519; delivered 172.519..6000.000,,001,41127,20662,20465,130516,repair DNVR 0.000..130.516; loop SNVA-DNVR 130.516..151.178; loop SNVA-LOSA 151.178..171.643; delivered 171.643..6000.000,
+DNVR-KSCY,NAT->LB,KSCY,CHIN,fc00:0:2::/48,0,0,0,0,delivered 0.000..6000.000,,001,0,0,0,0,delivered 0.000..6000.000,
