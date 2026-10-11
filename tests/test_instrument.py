@@ -140,8 +140,11 @@ def test_inclusion_rule_rejects_unparsed(G):
 # --- Steps 20-21 -----------------------------------------------------------
 
 def test_probe_plan_covers_every_segment(G):
+    """Objective 1's seven failures: Selection B and DNVR-SNVA."""
     plan = I.probe_plan(G)
-    assert len(plan) == len(I.SIX) * 2 * len(CH.segments("A"))
+    assert len(plan) == len(I.O1) * 2 * len(CH.segments("A")) == 42
+    assert set(I.O1) == set(I.SIX) | {"DNVR-SNVA"}
+    assert {r["failure"] for r in plan} == set(I.O1)
 
 
 def test_hop_limit_is_the_max_of_both_paths(G):
@@ -172,7 +175,7 @@ def test_the_need_is_never_below_the_post_failure_path(G):
     states walked, so the need is never below that path. The upper bound
     is a sanity check: no path here that does not loop comes near eleven
     hops."""
-    for f in I.SIX:
+    for f in I.O1:
         s, t = f.split("-")
         for a, b, _ in CH.segments("A") + CH.segments("B"):
             if a == b:
@@ -232,7 +235,7 @@ def test_probes_are_sent_from_the_source_loopback(G):
 def test_two_runs_from_one_router_have_different_identifiers(G):
     """SNVA probes for tenants A and B at once; each prober keeps only the
     replies carrying its own identifier."""
-    for f in I.SIX:
+    for f in I.O1:
         rows = [r for r in I.probe_plan(G) if r["failure"] == f]
         by_src = {}
         for r in rows:

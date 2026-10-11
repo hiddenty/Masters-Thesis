@@ -46,6 +46,15 @@ LAB = TB.LAB_NAME
 SIX = ["DNVR-KSCY", "IPLS-KSCY", "CHIN-IPLS", "ATLA-WASH", "LOSA-SNVA",
        "NYCM-WASH"]
 
+# Objective 1's campaign (trial protocol, agreed 11 October 2026): the four
+# failures at which the chain can loop, DNVR-SNVA, which puts the chain on a
+# repair without a cycle, and the two Selection B failures whose changed
+# chain routes chain traffic never meets. Selection B stays as SIX, and
+# o3_freeze.py keeps its own copy of it.
+O1 = ["LOSA-SNVA", "DNVR-KSCY", "IPLS-KSCY", "CHIN-IPLS", "DNVR-SNVA",
+      "ATLA-WASH", "NYCM-WASH"]
+O1_CONTROLS = ("ATLA-WASH", "NYCM-WASH")
+
 
 # --- Step 15 ---------------------------------------------------------------
 
@@ -301,7 +310,8 @@ def _transient_hops(spec_hash: str, failure: str, a: str, b: str) -> int:
 
 
 def probe_plan(G) -> list[dict]:
-    """Per failure, per tenant, per segment: source, destination, hop limit.
+    """Per failure of Objective 1's campaign (O1), per tenant, per segment:
+    source, destination, hop limit.
 
     The hop limit is the largest of H_pre, H_post and the need in the worst
     non-looping state of convergence (transient_hops), so that a probe
@@ -312,7 +322,7 @@ def probe_plan(G) -> list[dict]:
     """
     rows = []
     idx = TB.node_index(G)
-    for f in SIX:
+    for f in O1:
         s, t = f.split("-")
         Gf = T.post_failure(G, s, t)
         for tenant in ("A", "B"):

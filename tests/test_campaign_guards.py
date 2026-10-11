@@ -71,8 +71,10 @@ def test_the_resume_command_keeps_the_arguments():
 
 # --- the loop, with the lab replaced ----------------------------------------
 
-def _episode(status):
-    def run(G, f, t):
+def _episode(status, roots=None):
+    def run(G, f, t, root=None):
+        if roots is not None:
+            roots.append(root)
         return {"failure": f, "trial": t, "node": "X", "iface": "eth0",
                 "status": status, "events": 0, "included": 0, "unparsed": 0,
                 "duration_s": 0.0, "clock_step_ms": "",
@@ -124,3 +126,96 @@ def test_a_start_beyond_the_plan_is_refused(loop):
     with pytest.raises(SystemExit) as e:
         loop("ok", "--start", "11")
     assert e.value.code == 2
+
+
+# --- Objective 1's phases (trial protocol, 11 October 2026) ----------------
+
+def test_the_calibration_plan_is_the_protocols():
+    plan = C.phase_plan("calibration", C.CAL_TRIALS)
+    counts = {}
+    for f, t in plan:
+        counts[f] = counts.get(f, 0) + 1
+    assert counts == {"LOSA-SNVA": 60, "DNVR-KSCY": 60, "IPLS-KSCY": 60, "CHIN-IPLS": 60,
+                      "DNVR-SNVA": 60, "ATLA-WASH": 30, "NYCM-WASH": 30}
+    assert len(plan) == 360 and len(set(plan)) == 360
+    assert plan == C.phase_plan("calibration", C.CAL_TRIALS)
+    runs = 1 + sum(a[0] != b[0] for a, b in zip(plan, plan[1:]))
+    assert runs > 200, "episodes appear grouped by failure"
+
+
+def test_the_two_phases_draw_different_orders():
+    counts = {f: 20 for f in C.I.O1}
+    assert C.phase_plan("calibration", counts) != C.phase_plan("evaluation", counts)
+
+
+@pytest.mark.parametrize("text, want", [
+    ("DNVR-KSCY=34,CHIN-IPLS=89", {"DNVR-KSCY": 34, "CHIN-IPLS": 89}),
+    (" DNVR-SNVA=20 ,", {"DNVR-SNVA": 20}),
+])
+def test_evaluation_counts_are_read(text, want):
+    assert C.parse_counts(text) == want
+
+
+@pytest.mark.parametrize("text", ["ATLA-HSTN=5", "DNVR-KSCY=0", "DNVR-KSCY=x", ""])
+def test_bad_evaluation_counts_are_refused(text):
+    with pytest.raises(ValueError):
+        C.parse_counts(text)
+
+
+def test_episode_flags():
+    rec = {"status": "ok", "monitor": "fifo50 x11", "cpu_busy_pct": 14.0, "cpu_steal_pct": 0.0,
+           "log_problems": "", "unparsed": 0}
+    assert C.episode_flags(rec, "", 11) == ""
+    rec.update(monitor="fifo50 x10, normal x1", cpu_busy_pct=61.0, cpu_steal_pct=7.5,
+               log_problems="KSCY: isisd.log does not exist", unparsed=2)
+    assert C.episode_flags(rec, "...\n#!probe-timeout\n", 11) == (
+        "monitor;cpu;steal;router-log;probe-timeout;unparsed")
+    assert C.episode_flags(dict(rec, status="aborted"), "", 11) == ""
+
+
+@pytest.fixture
+def phase(monkeypatch, tmp_path):
+    """Run main() for a phase with a stubbed episode."""
+    written, roots = {}, []
+    monkeypatch.setattr(C, "CAPTURE", tmp_path / "capture")
+    monkeypatch.setattr(C, "OUT", tmp_path / "outputs")
+    monkeypatch.setattr(C.P, "write_csv",
+                        lambda path, rows: written.update(path=path, rows=list(rows),
+                                                          calls=written.get("calls", 0) + 1))
+
+    def run(status, *args):
+        monkeypatch.setattr(C, "run_episode", _episode(status, roots))
+        monkeypatch.setattr(sys, "argv", ["campaign.py", *args])
+        return C.main(), written, roots
+    return run
+
+
+def test_a_calibration_session_writes_under_its_own_directory(phase, tmp_path, capsys):
+    code, written, roots = phase("ok", "--phase", "calibration", "--until", "12")
+    assert code == 0 and len(written["rows"]) == 12
+    assert written["path"].name == "episodes-calibration.csv"
+    assert written["calls"] == 13                 # after every episode, and at the end
+    assert set(roots) == {tmp_path / "capture" / "calibration"}
+    header = next((tmp_path / "outputs").glob("session-calibration-*.txt")).read_text()
+    assert "plan: 360 episodes; LOSA-SNVA 60" in header and "NYCM-WASH 30" in header
+    assert "seed stream: campaign:calibration:order" in header
+    assert "this session stops after position 12" in capsys.readouterr().out
+
+
+def test_an_evaluation_run_needs_its_counts(phase):
+    with pytest.raises(SystemExit) as e:
+        phase("ok", "--phase", "evaluation")
+    assert e.value.code == 2
+
+
+def test_an_evaluation_run_halts_with_a_command_that_keeps_its_counts(phase, capsys):
+    code, written, _ = phase("aborted", "--phase", "evaluation", "--counts", "DNVR-KSCY=5,DNVR-SNVA=3")
+    assert code == 3 and written["path"].name == "episodes-evaluation.csv"
+    assert ("python src/campaign.py --phase evaluation --counts DNVR-KSCY=5,DNVR-SNVA=3 "
+            "--start 4") in capsys.readouterr().out
+
+
+def test_calibration_counts_cannot_be_changed(phase):
+    with pytest.raises(SystemExit):
+        phase("ok", "--phase", "calibration", "--counts", "DNVR-KSCY=5")
+

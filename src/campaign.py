@@ -29,9 +29,25 @@ episode clock-step, because its timeline then contains a jump.
     python src/campaign.py --failure DNVR-KSCY --trials 2    rehearsal
     python src/campaign.py                           the full campaign
     python src/campaign.py --start N                 resume a halted run at position N
+    python src/campaign.py --phase calibration       Objective 1's calibration trials
+    python src/campaign.py --phase evaluation --counts DNVR-KSCY=34,...
+                                                     its held-out trials, sized in step 9
+    python src/campaign.py --phase calibration --start N --until M
+                                                     positions N to M only (a session)
 
 Writes capture/<failure>/<trial>.log, .probe, and outputs/episodes.csv
 (outputs/episodes-from-NNN.csv for a resumed run).
+
+OBJECTIVE 1'S PHASES (trial protocol, agreed 2026-10-11). --phase calibration
+runs 60 trials at each failure that affects the chain and 30 at each control
+(instrument.O1); --phase evaluation runs the counts step 9 sizes from the
+calibration and is run only after the predictions are recorded. Each phase
+has its own seed stream, writes under capture/<phase>/, keeps its episode log
+in outputs/episodes-<phase>.csv (rewritten after every episode) and starts by
+writing a session header to outputs/session-<phase>-<time>.txt. Each episode
+carries flags, recorded and not replaced: a monitor not at SCHED_FIFO 50, CPU
+busy above 50% or steal above 5%, router-log problems, a probe run that timed
+out, unparsed monitor lines.
 
 ROUTER LOGS ARE COPIED PER EPISODE (added 2026-10-11). Each router's FRR log
 is marked once the pre-check has passed and copied from the mark before the
@@ -62,6 +78,10 @@ OUT = ROOT / "outputs"
 LAB = TB.LAB_NAME
 
 TRIALS = 30
+PHASES = ("calibration", "evaluation")
+CAL_TRIALS = {f: (30 if f in I.O1_CONTROLS else 60) for f in I.O1}
+BUSY_MAX_PCT = 50.0     # per-episode flags (trial protocol)
+STEAL_MAX_PCT = 5.0
 SETTLE_S = 8.0          # after restore, before the next pre-check
 CONVERGE_S = 6.0        # capture window after the failure
 PROBE_COUNT = 1200      # at 5 ms, six seconds of probing
@@ -80,6 +100,78 @@ def episode_plan(trials: int = TRIALS) -> list[tuple[str, int]]:
     plan = [(f, t) for f in I.SIX for t in range(trials)]
     rng = rng_for("campaign:order")
     return [plan[i] for i in rng.permutation(len(plan))]
+
+
+def phase_plan(phase: str, counts: dict[str, int]) -> list[tuple[str, int]]:
+    """Objective 1's episodes for one phase, `counts` trials per failure, in
+    an order drawn from that phase's own seed stream."""
+    plan = [(f, t) for f in I.O1 if f in counts for t in range(counts[f])]
+    rng = rng_for(f"campaign:{phase}:order")
+    return [plan[i] for i in rng.permutation(len(plan))]
+
+
+def parse_counts(text: str) -> dict[str, int]:
+    """"DNVR-KSCY=34,CHIN-IPLS=89" -> {failure: trials}, failures from O1."""
+    out = {}
+    for part in filter(None, (x.strip() for x in text.split(","))):
+        f, _, n = part.partition("=")
+        if f not in I.O1:
+            raise ValueError(f"{f!r} is not one of Objective 1's failures: {', '.join(I.O1)}")
+        if not n.isdigit() or int(n) < 1:
+            raise ValueError(f"{part!r}: the count must be a positive whole number")
+        out[f] = int(n)
+    if not out:
+        raise ValueError("no counts given")
+    return out
+
+
+def episode_flags(rec: dict, probe_text: str, nodes: int) -> str:
+    """The trial protocol's per-episode flags, ';'-separated; none for an
+    aborted episode, whose status says why."""
+    if rec["status"] == "aborted":
+        return ""
+    out = []
+    if rec.get("monitor", "") != f"fifo50 x{nodes}":
+        out.append("monitor")
+    busy, steal = rec.get("cpu_busy_pct", ""), rec.get("cpu_steal_pct", "")
+    if busy != "" and busy > BUSY_MAX_PCT:
+        out.append("cpu")
+    if steal != "" and steal > STEAL_MAX_PCT:
+        out.append("steal")
+    if rec.get("log_problems"):
+        out.append("router-log")
+    if "#!probe-timeout" in probe_text:
+        out.append("probe-timeout")
+    if rec.get("unparsed"):
+        out.append("unparsed")
+    return ";".join(out)
+
+
+def session_header(phase: str, counts: dict[str, int], plan_len: int, argv: list[str]) -> Path:
+    """What the trial protocol asks each session to record, before its first
+    episode: the command, the plan, the build and the VM."""
+    import os
+    import platform
+    stamp = time.strftime("%Y%m%dT%H%M%SZ", time.gmtime())
+    meta = P.stamp()
+    mem = next((l.split(":", 1)[1].strip() for l in
+                Path("/proc/meminfo").read_text().splitlines() if l.startswith("MemTotal")),
+               "unknown") if Path("/proc/meminfo").exists() else "unknown"
+    lines = [f"# Objective 1 campaign session, {phase}, started {stamp}",
+             f"command: {' '.join(argv)}",
+             f"plan: {plan_len} episodes; " + ", ".join(f"{f} {n}" for f, n in counts.items()),
+             f"seed stream: campaign:{phase}:order",
+             f"spec_sha256: {T.spec_hash()}",
+             f"code_commit: {meta.get('code_commit')}  dirty: {meta.get('code_dirty')}",
+             f"kernel: {platform.release()}  cpus: {os.cpu_count()}  memory: {mem}",
+             f"load average at start: {load_average()}"]
+    versions = OUT / "testbed_versions.txt"
+    if versions.exists():
+        lines += ["", "testbed_versions.txt:", versions.read_text().rstrip()]
+    path = OUT / f"session-{phase}-{stamp}.txt"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text("\n".join(lines) + "\n")
+    return path
 
 
 # --- Step 25 ---------------------------------------------------------------
@@ -304,18 +396,24 @@ def should_halt(statuses: list[str], n: int = HALT_AFTER) -> bool:
     return len(tail) == n and all(s in ("aborted", "no-recovery") for s in tail)
 
 
-def episodes_csv(start: int) -> Path:
+def episodes_csv(start: int, phase: str | None = None) -> Path:
     """The episode log for a run that begins at plan position `start`. A
     resumed run writes beside the file of the run it continues."""
-    return OUT / ("episodes.csv" if start == 1 else f"episodes-from-{start:03d}.csv")
+    base = "episodes" if phase is None else f"episodes-{phase}"
+    return OUT / (f"{base}.csv" if start == 1 else f"{base}-from-{start:03d}.csv")
 
 
-def resume_command(only: str | None, trials: int, position: int) -> str:
+def resume_command(only: str | None, trials: int, position: int,
+                   phase: str | None = None, counts: str | None = None) -> str:
     """The command that continues a halted run at `position`."""
     parts = ["python src/campaign.py"]
+    if phase:
+        parts.append(f"--phase {phase}")
+    if counts:
+        parts.append(f"--counts {counts}")
     if only:
         parts.append(f"--failure {only}")
-    if trials != TRIALS:
+    if trials != TRIALS and not phase:
         parts.append(f"--trials {trials}")
     parts.append(f"--start {position}")
     return " ".join(parts)
@@ -323,14 +421,15 @@ def resume_command(only: str | None, trials: int, position: int) -> str:
 
 # --- Step 23 ---------------------------------------------------------------
 
-def run_episode(G, failure: str, trial: int) -> dict:
+def run_episode(G, failure: str, trial: int, root: Path | None = None) -> dict:
+    root = root or CAPTURE
     node, iface, peer = link_interface(G, failure)
-    log = CAPTURE / failure / f"{trial:03d}.log"
+    log = root / failure / f"{trial:03d}.log"
     rec = {"failure": failure, "trial": trial, "node": node, "iface": iface,
            "status": "", "events": 0, "included": 0, "unparsed": 0, "monitor": "",
            "log_lines": 0, "log_problems": "",
            "load1": "", "cpu_busy_pct": "", "cpu_steal_pct": "",
-           "duration_s": 0.0, "clock_step_ms": "", "reason": ""}
+           "duration_s": 0.0, "clock_step_ms": "", "reason": "", "flags": ""}
 
     problems = pre_check(G)
     if problems:
@@ -344,6 +443,7 @@ def run_episode(G, failure: str, trial: int) -> dict:
     cpu0 = cpu_times()
     marks = RL.marks(G)
     probes = start_probes(G, failure)
+    probe_text = ""
     try:
         with Monitors(G, log):
             time.sleep(0.5)
@@ -351,9 +451,9 @@ def run_episode(G, failure: str, trial: int) -> dict:
             time.sleep(CONVERGE_S)
     finally:
         try:
-            (CAPTURE / failure / f"{trial:03d}.probe").write_text(
-                collect_probes(probes))
-            got = RL.collect(G, marks, CAPTURE / failure / f"{trial:03d}.frr")
+            probe_text = collect_probes(probes)
+            (root / failure / f"{trial:03d}.probe").write_text(probe_text)
+            got = RL.collect(G, marks, root / failure / f"{trial:03d}.frr")
             rec["log_lines"] = got["lines"]
             rec["log_problems"] = "; ".join(got["problems"])[:200]
         finally:
@@ -376,6 +476,7 @@ def run_episode(G, failure: str, trial: int) -> dict:
         rec["reason"] = post[0][:120]
     rec["status"], rec["reason"], rec["clock_step_ms"] = classify_clock_step(
         rec["status"], rec["reason"], off0, off1)
+    rec["flags"] = episode_flags(rec, probe_text, G.number_of_nodes())
     return rec
 
 
@@ -390,11 +491,31 @@ def main() -> int:
                     help="print the plan and the estimated wall time, then stop")
     ap.add_argument("--start", type=int, default=1, metavar="N",
                     help="resume a halted run at position N of the same seeded plan")
+    ap.add_argument("--until", type=int, metavar="M",
+                    help="stop after plan position M (one session of a longer phase)")
+    ap.add_argument("--phase", choices=PHASES,
+                    help="Objective 1's calibration or evaluation trials (trial protocol)")
+    ap.add_argument("--counts", metavar="F=N,...",
+                    help="evaluation trials per failure, as step 9 sized them")
     args = ap.parse_args()
-    trials, only = args.trials, args.failure
+    trials, only, phase = args.trials, args.failure, args.phase
     G = T.load_graph()
 
-    plan = episode_plan(trials)
+    root = CAPTURE if phase is None else CAPTURE / phase
+    if phase == "evaluation":
+        if not args.counts:
+            ap.error("--phase evaluation needs --counts, from step 9's sizing")
+        try:
+            counts = parse_counts(args.counts)
+        except ValueError as exc:
+            ap.error(str(exc))
+    elif phase == "calibration":
+        if args.counts:
+            ap.error("the calibration counts are the trial protocol's; --counts is for evaluation")
+        counts = dict(CAL_TRIALS)
+    else:
+        counts = None
+    plan = episode_plan(trials) if phase is None else phase_plan(phase, counts)
     if only:
         plan = [(f, t) for f, t in plan if f == only]
         if not plan:
@@ -402,11 +523,20 @@ def main() -> int:
     start = args.start
     if not 1 <= start <= len(plan):
         ap.error(f"--start must be between 1 and {len(plan)}")
+    until = args.until or len(plan)
+    if not start <= until <= len(plan):
+        ap.error(f"--until must be between {start} and {len(plan)}")
 
     print(f"\n  Phase 3 — measurement campaign, spec {T.spec_hash()[:12]}\n")
     locs = sorted({f for f, _ in plan})
-    print(f"    {len(locs)} location{'' if len(locs) == 1 else 's'} x {trials} "
-          f"trials = {len(plan)} episodes")
+    if phase is None:
+        print(f"    {len(locs)} location{'' if len(locs) == 1 else 's'} x {trials} "
+              f"trials = {len(plan)} episodes")
+    else:
+        print(f"    Objective 1, {phase}: {len(plan)} episodes ("
+              + ", ".join(f"{f} {n}" for f, n in counts.items() if not only or f == only) + ")")
+    if until < len(plan):
+        print(f"    this session stops after position {until}")
     if start > 1:
         print(f"    resuming at position {start}: {len(plan) - start + 1} episodes left")
     print(f"    order randomised from the project seed")
@@ -414,22 +544,28 @@ def main() -> int:
 
     if args.dry_run:
         per: dict[str, int] = {}
-        for f, _ in plan[start - 1:]:
+        for f, _ in plan[start - 1:until]:
             per[f] = per.get(f, 0) + 1
         print(f"\n    episodes per location")
         for k, v in sorted(per.items()):
             node, iface, peer = link_interface(G, k)
             print(f"      {k:12}{v:>4}   fail {node}:{iface} (peer {peer})")
-        est = (len(plan) - start + 1) * (CONVERGE_S + SETTLE_S + 12) / 60
+        est = (until - start + 1) * (CONVERGE_S + SETTLE_S + 12) / 60
         print(f"\n    estimated wall time {est:.0f} min\n")
         return 0
 
-    CAPTURE.mkdir(exist_ok=True)
+    root.mkdir(parents=True, exist_ok=True)
+    if phase is not None:
+        header = session_header(phase, counts, len(plan), sys.argv)
+        print(f"    session header {header.relative_to(ROOT) if header.is_relative_to(ROOT) else header}")
+    csv_path = episodes_csv(start, phase)
     rows = []
     halted_at = None
-    for n, (f, t) in enumerate(plan[start - 1:], start=start):
-        rec = run_episode(G, f, t)
+    for n, (f, t) in enumerate(plan[start - 1:until], start=start):
+        rec = run_episode(G, f, t) if phase is None else run_episode(G, f, t, root)
         rows.append(rec)
+        if phase is not None:
+            P.write_csv(csv_path, rows)         # a crash keeps what was done
         flag = "" if rec["status"] == "ok" else f"  <- {rec['status']}"
         busy, steal = rec.get("cpu_busy_pct", ""), rec.get("cpu_steal_pct", "")
         load = f"  cpu {busy:.0f}%" if busy != "" else ""
@@ -444,11 +580,12 @@ def main() -> int:
             print(f"          monitors scheduled: {mon or 'not recorded'}")
         if rec.get("log_problems"):
             print(f"          router logs: {rec['log_problems']}")
+        if rec.get("flags"):
+            print(f"          flagged: {rec['flags']}")
         if should_halt([r["status"] for r in rows]):
             halted_at = n
             break
 
-    csv_path = episodes_csv(start)
     P.write_csv(csv_path, rows)
     ok = sum(1 for r in rows if r["status"] == "ok")
     print(f"\n    {ok} of {len(rows)} episodes completed")
@@ -456,14 +593,18 @@ def main() -> int:
         n = sum(1 for r in rows if r["status"] == status)
         if n:
             print(f"    {n} {status} — recorded, not replaced")
+    flagged = sum(1 for r in rows if r.get("flags"))
+    if flagged:
+        print(f"    {flagged} flagged — recorded, not replaced")
     shown = csv_path.relative_to(ROOT) if csv_path.is_relative_to(ROOT) else csv_path
-    print(f"\n  written  {shown}  capture/<failure>/<trial>.log, .probe, .frr\n")
+    where = "capture" if phase is None else f"capture/{phase}"
+    print(f"\n  written  {shown}  {where}/<failure>/<trial>.log, .probe, .frr\n")
     if halted_at is not None:
         print(f"  HALTED at position {halted_at} of {len(plan)}: {HALT_AFTER} consecutive "
               f"episodes ended aborted or no-recovery.")
         if halted_at < len(plan):
             print(f"  Repair the lab, confirm the pre-check passes, then resume with\n"
-                  f"    {resume_command(only, trials, halted_at + 1)}\n")
+                  f"    {resume_command(only, trials, halted_at + 1, phase, args.counts)}\n")
         else:
             print("  The halt came on the last planned episode, so nothing remains.\n")
         return 3
