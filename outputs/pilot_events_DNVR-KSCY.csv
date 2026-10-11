@@ -1,0 +1,30 @@
+#!spec_sha256=c9731ff146e1990eb2f1ee6486b11af9126eb852dd55e7ba665b123b818eebc7
+#!code_commit=8691949
+#!code_dirty=True
+#!seed=20260819
+#!python=3.14.4
+#!networkx=3.6.1
+#!generated_utc=2026-10-11T07:19:32+00:00
+failure,trial,router,role,detection_us,adj_down_us,regen_us,origination_us,receipt_us,receipt_from,receipt_iface,reflood_us,theta_us,spread_us,routes_installed,routes_expected,theta_after_info_us,install_SNVA_us,zebra_send_SNVA_us,zebra_result_SNVA_us,reprogrammed_SNVA,repair_SNVA_us,install_KSCY_us,zebra_send_KSCY_us,zebra_result_KSCY_us,reprogrammed_KSCY,repair_KSCY_us,install_CHIN_us,zebra_send_CHIN_us,zebra_result_CHIN_us,reprogrammed_CHIN,repair_CHIN_us
+DNVR-KSCY,000,ATLA,router,,,,,,,,,150364,0,1,1,,150364,148974,149415,0,,,,,0,,,,,0,
+DNVR-KSCY,000,CHIN,router,,,,,,,,,,,0,0,,,,,0,,,,,0,,,,,0,
+DNVR-KSCY,000,DNVR,failing endpoint,0,,,,,,,,127408,910,2,2,,,,,0,,128318,11542,131733,0,6898,127408,11536,131676,0,7010
+DNVR-KSCY,000,HSTN,router,,,,,,,,,,,0,0,,,,,0,,,,,0,,,,,0,
+DNVR-KSCY,000,IPLS,router,,,,,,,,,,,0,0,,,,,0,,,,,0,,,,,0,
+DNVR-KSCY,000,KSCY,peer endpoint,1693,,,,,,,,138034,0,1,1,,138034,18345,140479,0,2198,,,,0,,,,,0,
+DNVR-KSCY,000,LOSA,router,,,,,,,,,131783,242,2,2,,,,,0,,132025,129934,131495,0,,131783,129923,131438,0,
+DNVR-KSCY,000,NYCM,router,,,,,,,,,166275,0,1,1,,166275,165710,166335,0,,,,,0,,,,,0,
+DNVR-KSCY,000,SNVA,router,,,,,,,,,129575,309,2,2,,,,,0,,129884,126736,133729,0,,129575,126730,133693,0,
+DNVR-KSCY,000,STTL,router,,,,,,,,,129985,204,2,2,,,,,0,,130189,126293,131619,0,,129985,126286,131568,0,
+DNVR-KSCY,000,WASH,router,,,,,,,,,,,0,0,,,,,0,,,,,0,,,,,0,
+DNVR-KSCY,001,ATLA,router,,,,,,,,,156552,0,1,1,,156552,150431,151633,0,,,,,0,,,,,0,
+DNVR-KSCY,001,CHIN,router,,,,,,,,,,,0,0,,,,,0,,,,,0,,,,,0,
+DNVR-KSCY,001,DNVR,failing endpoint,0,,,,,,,,146204,360,2,2,,,,,0,,146564,13145,148074,0,871,146204,13140,148008,0,964
+DNVR-KSCY,001,HSTN,router,,,,,,,,,,,0,0,,,,,0,,,,,0,,,,,0,
+DNVR-KSCY,001,IPLS,router,,,,,,,,,,,0,0,,,,,0,,,,,0,,,,,0,
+DNVR-KSCY,001,KSCY,peer endpoint,1918,,,,,,,,140224,0,1,1,,140224,17246,141903,0,2296,,,,0,,,,,0,
+DNVR-KSCY,001,LOSA,router,,,,,,,,,140538,258,2,2,,,,,0,,140796,138761,141874,0,,140538,138748,141803,0,
+DNVR-KSCY,001,NYCM,router,,,,,,,,,140202,0,1,1,,140202,138881,141910,0,,,,,0,,,,,0,
+DNVR-KSCY,001,SNVA,router,,,,,,,,,148942,70,2,2,,,,,0,,149012,142799,146190,0,,148942,142794,146146,0,
+DNVR-KSCY,001,STTL,router,,,,,,,,,138668,1958,2,2,,,,,0,,140626,137977,142607,0,,138668,137658,138035,0,
+DNVR-KSCY,001,WASH,router,,,,,,,,,,,0,0,,,,,0,,,,,0,,,,,0,
