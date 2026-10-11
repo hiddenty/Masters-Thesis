@@ -229,8 +229,9 @@ def test_a_late_monitor_is_flagged_and_the_requests_give_the_loop(G, tmp_path, c
     """DNVR-KSCY 001 in the second pilot: STTL's route to KSCY was printed by
     the monitor 2.156 ms after zebra had processed the kernel's
     acknowledgement. Here HSTN's installation is printed 2.4 ms after its
-    result; the loop from the requests is the true 101.4 ms, the one from
-    the monitor 2.6 ms longer."""
+    result. The installation time is the earlier of the two (step 4), so
+    the loop is 0.2 ms longer than the true 101.4 ms instead of 2.6 ms;
+    the loop from the requests is the true one."""
     k, f, want = SE.build(G, "LOSA-SNVA")
     a = EE.analyse(G, write(tmp_path, "LOSA-SNVA", late_hstn(G, k, want, 2_600), f))
     rows = {r["router"]: r for r in a["rows"]}
@@ -238,11 +239,13 @@ def test_a_late_monitor_is_flagged_and_the_requests_give_the_loop(G, tmp_path, c
     assert rows["LOSA"]["install_minus_result_SNVA_us"] == -200
     fw = {g["segment"]: g for g in a["segments"]}["FW->DPI"]
     true_loop = want["install"][("HSTN", "SNVA")] - want["install"][("LOSA", "SNVA")]
-    assert (fw["loop_us"], fw["loop_zebra_us"]) == (true_loop + 2_600, true_loop)
+    assert (fw["loop_us"], fw["loop_zebra_us"]) == (true_loop + 200, true_loop)
+    assert rows["HSTN"]["install_SNVA_us"] == want["install"][("HSTN", "SNVA")] + 200
+    assert rows["HSTN"]["monitor_SNVA_us"] == want["install"][("HSTN", "SNVA")] + 2_600
     EE.report(a)
     out = capsys.readouterr().out
-    assert "MONITOR LATE: printed 2.400 ms after zebra's result" in out
-    assert f"from zebra's requests: loop {CP.fmt_ms(true_loop)} ms" in out
+    assert "(monitor 2.400 ms after zebra's result)" in out
+    assert f"from zebra's requests (lower bound): loop {CP.fmt_ms(true_loop)} ms" in out
 
 
 def test_a_repair_table_request_is_shown_apart(G, tmp_path, capsys):
@@ -260,7 +263,7 @@ def test_a_repair_table_request_is_shown_apart(G, tmp_path, capsys):
     assert r["zebra_send_SNVA_us"] == want["install"][("LOSA", "SNVA")] - 400
     EE.report(a)
     out = capsys.readouterr().out
-    assert "(table 100 request at +10.400)" in out and "earlier" not in out
+    assert "(table 100 request at +10.400)" in out and "earlier main-table request" not in out
 
 
 def test_the_monitors_scheduling_is_reported(G, tmp_path, capsys):
@@ -376,7 +379,7 @@ def test_the_brief_report_and_pooled_statistics(G, tmp_path, capsys):
     assert "min    0.900  median    0.900  max    0.900" in line("receipt at an endpoint's neighbour")
     assert "min    0.060  median    0.060  max    0.060" in line("reflood, after receipt")
     assert "min   20.000  median   20.000  max   20.000" in line("installation elsewhere, after receipt")
-    assert "min    0.400  median    0.400  max    0.400" in line("zebra request to the monitor's line")
+    assert "min    0.400  median    0.400  max    0.400" in line("zebra request to the installation")
     assert "monitor's line after zebra's result: 0 of" in out
     assert "2 of 2 episodes complete" in out
 

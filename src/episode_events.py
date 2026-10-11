@@ -13,15 +13,21 @@ Table 1), from the kernel capture and the router logs together.
   programming         zebra's request and result for each chain-locator route
                       that changes (router log, E5)
   installation        the kernel event establishing the post-failure next hop
-                      (capture rules R4a and R6)
+                      (capture rules R4a and R6), timed as the earlier of the
+                      monitor's line and zebra's result for it (step 4,
+                      agreed 11 October 2026)
+
+zebra logs the request just before the kernel acts and the result after the
+kernel's acknowledgement; the monitor stamps the kernel's notification when
+it prints it. The monitor and the result observe the same change, so the
+earlier of the two is the closer, and the request bounds the installation
+from below. Before the monitor ran at real-time priority its line came up
+to 6.2 ms after zebra's result; at real-time priority, 8-58 us after it in
+the few cases where it came after at all.
 
 Each chain segment's loop time (local or remote) and time on the repair
 follow from the installation times by capture_parse's walk, done twice: on
-the monitor's installation times and on zebra's request times for the same
-installations. zebra logs the request just before the kernel acts and the
-result after the kernel's acknowledgement; the monitor stamps an event when
-it prints it, which in the second pilot was up to 2.2 ms after zebra's
-result. A route whose monitor time falls after its result is flagged.
+the installation times and on zebra's request times, the lower bound.
 
 All times are integer microseconds after t0. The rows are the calibration's
 input: receipt gaps for lambda, installation minus receipt for mu, the
@@ -114,13 +120,32 @@ def analyse(G, stem: Path, failure: str | None = None) -> dict:
     expected = {k: r["post_dev"] for k, r in routes.items()}
     pre_dev = {k: r["pre_dev"] for k, r in routes.items()}
     found = CP.chain_installs(cap.events, t0.t_us, expected, pre_dev)
-    times = CP.installation_times(found)
 
     frr_path = stem.with_suffix(".frr")
     log = RL.parse_lines(frr_path.read_text().splitlines(keepends=True)) if frr_path.exists() else None
+    idx = TB.node_index(G)
     x = (RL.episode(G, log.entries, failure, t0.t_us,
-                    prefixes=[str(p) for _, p in routes])
+                    prefixes=[str(p) for _, p in routes] + [TB.loopback(i) for i in idx.values()])
          if log else {"endpoints": {}, "receipts": {}, "dplane": {}, "problems": []})
+
+    def theta(key, monitor_us):
+        """A route's installation time (step 4, agreed 11 October 2026): the
+        earlier of the monitor's line and zebra's result for the request at
+        or before that line. Both observe the kernel's change, the monitor
+        when it gets the CPU, zebra when it has read the acknowledgement."""
+        r = RL.programming(x["dplane"].get(key), monitor_us)["result_us"]
+        return monitor_us if r is None else min(monitor_us, r)
+
+    theta_of = {key: theta(key, rec["install"].t_us)
+                for key, rec in found.items() if rec["install"]}
+    per = {}
+    for key in found:
+        per.setdefault(key[0], []).append(theta_of.get(key))
+    times = {}
+    for v, ts in per.items():
+        got = [u for u in ts if u is not None]
+        times[v] = (min(got) if got else None, max(got) - min(got) if got else None,
+                    len(got), len(ts))
 
     problems = [f"{v}: next hop for {p} changes but no installation in the capture"
                 for (v, p), rec in found.items() if rec["install"] is None]
@@ -176,10 +201,12 @@ def analyse(G, stem: Path, failure: str | None = None) -> dict:
             key = next(((w, p) for (w, p), r in routes.items()
                         if w == v and r["dest"] == d), None)
             rec = found.get(key) if key else None
-            theta_d = rec["install"].t_us if rec and rec["install"] else None
+            mon_d = rec["install"].t_us if rec and rec["install"] else None
+            theta_d = theta_of.get(key) if key else None
             prog = progs.get(key) or RL.programming(None)
             other = prog["other"][0] if prog["other"] else (None, None)
             row[f"install_{d}_us"] = rel(theta_d)
+            row[f"monitor_{d}_us"] = rel(mon_d)
             row[f"zebra_send_{d}_us"] = rel(prog["send_us"])
             row[f"zebra_result_{d}_us"] = rel(prog["result_us"])
             row[f"zebra_requests_{d}"] = prog["requests"]
@@ -187,11 +214,13 @@ def analyse(G, stem: Path, failure: str | None = None) -> dict:
             row[f"zebra_other_table_{d}"] = other[0]
             row[f"zebra_other_{d}_us"] = rel(other[1])
             # Positive when the monitor printed the installation after zebra
-            # had processed the kernel's acknowledgement: a lower bound on
-            # the monitor's lag for this route.
+            # had processed the kernel's acknowledgement, so that theta is
+            # zebra's result; a lower bound on the monitor's lag.
             row[f"install_minus_result_{d}_us"] = (
-                theta_d - prog["result_us"]
-                if theta_d is not None and prog["result_us"] is not None else None)
+                mon_d - prog["result_us"]
+                if mon_d is not None and prog["result_us"] is not None else None)
+            if theta_d is not None and prog["send_us"] is not None and theta_d < prog["send_us"]:
+                problems.append(f"{v}: route to {d} installed before zebra's request for it")
             row[f"reprogrammed_{d}"] = len(rec["old"]) + len(rec["after"]) if rec else 0
             row[f"repair_{d}_us"] = repair.get((v, d))
         rows.append(row)
@@ -199,11 +228,9 @@ def analyse(G, stem: Path, failure: str | None = None) -> dict:
     probe_runs = PR.parse(probe_path.read_text()) if probe_path.exists() else []
     owner = TB.address_to_node(G)
 
-    # The same walk on zebra's request times. The request is logged just
-    # before the kernel acts and the monitor's stamp can lag the kernel, so
-    # where the two disagree the request is the closer of the two; the
-    # difference between them is shown per route.
-    kernel_t = {key: rec["install"].t_us for key, rec in found.items() if rec["install"]}
+    # The walk on the installation times, and again on zebra's request
+    # times, which bound them from below: the kernel acts after the request.
+    kernel_t = dict(theta_of)
     zebra_t = {key: progs[key]["send_us"] for key in kernel_t
                if progs[key]["send_us"] is not None}
     segments = segment_exposure(G, failure, kernel_t, t0.t_us)
@@ -237,8 +264,8 @@ def analyse(G, stem: Path, failure: str | None = None) -> dict:
                     and r.src == seg["src"] and r.dst == seg["dst"]), None)
         fwd = back = None
         if run is not None and run.prober == "icmp6":
-            fwd = loopback_spans(G, failure, cap.events, t0.t_us, seg["src"], seg["dst"])
-            back = loopback_spans(G, failure, cap.events, t0.t_us, seg["dst"], seg["src"])
+            fwd = loopback_spans(G, failure, cap.events, t0.t_us, seg["src"], seg["dst"], theta)
+            back = loopback_spans(G, failure, cap.events, t0.t_us, seg["dst"], seg["src"], theta)
         spans = fwd if fwd is not None else (seg.get("_spans") or [])
         detected = {e: t0.t_us + us for (e, d), us in repair.items()
                     if d == seg["dst"] and us is not None}
@@ -257,10 +284,11 @@ def analyse(G, stem: Path, failure: str | None = None) -> dict:
 SEGMENT_HORIZON_US = 6_000_000      # the campaign's capture window (CONVERGE_S)
 
 
-def loopback_spans(G, failure: str, events, t0_us: int, src: str, dst: str):
+def loopback_spans(G, failure: str, events, t0_us: int, src: str, dst: str, theta=None):
     """The capture walk for traffic from src to dst's loopback, on that
     route's installation times at every router whose next hop towards dst
-    changes (R4a: the first IS-IS add through the post-failure interface);
+    changes (R4a: the first IS-IS add through the post-failure interface,
+    then `theta`, (router, prefix), monitor time -> installation time);
     None when the capture lacks any of them."""
     s, t = failure.split("-")
     Gf = G.copy()
@@ -271,7 +299,8 @@ def loopback_spans(G, failure: str, events, t0_us: int, src: str, dst: str):
     found = CP.chain_installs(events, t0_us,
                               {(v, prefix): interface_to(G, v, post[v]) for v in movers},
                               {(v, prefix): interface_to(G, v, pre[v]) for v in movers})
-    times = {v: rec["install"].t_us for (v, _), rec in found.items() if rec["install"]}
+    times = {v: (theta((v, prefix), rec["install"].t_us) if theta else rec["install"].t_us)
+             for (v, _), rec in found.items() if rec["install"]}
     if len(times) != len(movers):
         return None
     return list(CP.segment_exposure(src, dst, pre, post, times, (s, t), t0_us,
@@ -477,7 +506,8 @@ def report(a: dict) -> None:
               f"{ms(r['theta_after_info_us']):>11}{dur(r['spread_us']):>8}  {inst}")
     print("  theta-info: installation after receipt; at an endpoint, after its own first transmission")
     dests = IR.chain_destinations()
-    print("  chain routes (kernel installation; zebra request, result):")
+    print("  chain routes (installation, the earlier of the monitor's line and zebra's result; "
+          "zebra request, result):")
     for r in a["rows"]:
         for d in dests:
             if r[f"install_{d}_us"] is None and r[f"zebra_send_{d}_us"] is None:
@@ -491,7 +521,7 @@ def report(a: dict) -> None:
                           f"{ms(r[f'zebra_other_{d}_us'])})")
             late = r[f"install_minus_result_{d}_us"]
             if late is not None and late > 0:
-                extra += f"  MONITOR LATE: printed {dur(late)} ms after zebra's result"
+                extra += f"  (monitor {dur(late)} ms after zebra's result)"
             print(f"    {r['router']:6} to {d:5} installed {ms(r[f'install_{d}_us']):>9}"
                   f"   zebra {ms(r[f'zebra_send_{d}_us'])}, {ms(r[f'zebra_result_{d}_us'])}"
                   f"{early}{extra}")
@@ -500,7 +530,7 @@ def report(a: dict) -> None:
             if r[f"repair_{d}_us"] is not None:
                 print(f"  repair at {r['router']} for {d}: route through {a['iface']} "
                       f"deleted at {ms(r[f'repair_{d}_us'])}")
-    print("  chain segments (from kernel installation times):")
+    print("  chain segments (from the installation times):")
     for g in a["segments"]:
         if g["error"]:
             print(f"    {g['segment']:9} {g['src']}->{g['dst']}: not computed ({g['error']})")
@@ -525,7 +555,7 @@ def report(a: dict) -> None:
         elif g.get("error_zebra"):
             print(f"      from zebra's requests: not computed ({g['error_zebra']})")
         elif g.get("loop_zebra_us") is not None and (g["loop_us"] or g["loop_zebra_us"]):
-            print(f"      from zebra's requests: loop {dur(g['loop_zebra_us'])} ms "
+            print(f"      from zebra's requests (lower bound): loop {dur(g['loop_zebra_us'])} ms "
                   f"(local {dur(g['local_zebra_us'])}, remote {dur(g['remote_zebra_us'])}), "
                   f"on repair {dur(g['repair_zebra_us'])} ms")
             if g["loop_zebra_us"]:
@@ -556,8 +586,8 @@ def brief(a: dict) -> list[str]:
     mon = ", ".join(f"{m} at {n}" for m, n in sorted(Counter(a["monitor"].values()).items()))
     out = [f"{a['failure']} {a['rows'][0]['trial']}  origination {s} {ms(rows[s]['origination_us'])} "
            f"{t} {ms(rows[t]['origination_us'])}  {informed}  {inst}",
-           f"    {'; '.join(loops) or 'no loop on the chain'}  monitor late {sum(x > 0 for x in late)}"
-           f"/{len(late)}  monitors {mon or 'not recorded'}"]
+           f"    {'; '.join(loops) or 'no loop on the chain'}  zebra's result first "
+           f"{sum(x > 0 for x in late)}/{len(late)}  monitors {mon or 'not recorded'}"]
     return out + [f"    PROBLEM {p}" for p in a["problems"]]
 
 
@@ -578,7 +608,7 @@ def pooled(G, analyses: list[dict]) -> list[str]:
             "last receipt, after the first origination",
             "receipt at an endpoint's neighbour, after that endpoint's transmission",
             "reflood, after receipt", "installation at an endpoint, after its own transmission",
-            "installation elsewhere, after receipt", "zebra request to the monitor's line",
+            "installation elsewhere, after receipt", "zebra request to the installation",
             "per-route spread, routers with two or more routes")
     v = {k: [] for k in keys}
     late = routes = before = with_both = 0
