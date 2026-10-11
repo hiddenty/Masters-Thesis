@@ -268,3 +268,21 @@ def test_zebra_programming_is_the_new_route_not_the_withdrawal(G):
     assert (d["withdrawn_us"], d["send_us"], d["result_us"]) == (
         SE.T0 + 500, SE.T0 + 20_000, SE.T0 + 20_300)
     assert (d["op"], d["result"]) == ("ROUTE_INSTALL", "SUCCESS")
+
+
+def test_ipv4_routes_in_zebra_lines_are_read_not_fatal(G):
+    """The pilot of 11 October stopped on zebra's line for the management
+    network's IPv4 default route; such lines are read and simply never match
+    a chain locator."""
+    lines = [SE.fline("LOSA", SE.T0, "ZEBRA",
+                      "0:0.0.0.0/0 Dplane route update ctx 0x55d5c6f0a0d0 op ROUTE_INSTALL"),
+             SE.fline("LOSA", SE.T0, "ZEBRA",
+                      "default(0:254):0.0.0.0/0 Processing dplane result ctx 0x55d5c6f0a0d0, "
+                      "op ROUTE_INSTALL result SUCCESS"),
+             SE.fline("LOSA", SE.T0, "ZEBRA",
+                      "0:fc00::/200 Dplane route update ctx 0x1 op ROUTE_INSTALL")]
+    p = parse(lines)
+    assert [e.kind for e in p.entries] == ["dp_send", "dp_result", "unreadable"]
+    assert str(p.entries[0].f["prefix"]) == "0.0.0.0/0"
+    x = RL.episode(G, p.entries, "LOSA-SNVA", SE.T0, prefixes=["fc00:0:9::/48"])
+    assert x["dplane"] == {}

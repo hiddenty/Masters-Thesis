@@ -161,3 +161,27 @@ def test_probe_command_carries_the_hop_limit(G):
     assert argv[argv.index("-m") + 1] == h
     assert argv[-1] == r["dst_addr"]
     assert f"#!probe={r['failure']},{r['tenant']},{r['segment']}" in stamp
+
+
+def test_probes_are_sent_from_the_source_loopback(G):
+    """BusyBox traceroute fixes its source address when it starts. Left to
+    the kernel, a probe whose first hop is the failed link keeps that link's
+    address, and no reply can reach it after the failure (LOSA-SNVA in the
+    pilot of 11 October 2026)."""
+    import shlex
+    idx = TB.node_index(G)
+    for r in I.probe_plan(G):
+        argv = shlex.split(I.probe_command(r, 10, I.PROBE_INTERVAL_MS)[-1].split("; exec ", 1)[1])
+        assert argv[argv.index("-s") + 1] == r["src_addr"] == TB.loopback(idx[r["src"]]).split("/")[0]
+
+
+def test_a_probe_crosses_the_failed_link_from_its_first_hop(G):
+    """The case the -s binding is for exists in the plan."""
+    crossing = []
+    for r in I.probe_plan(G):
+        a, b = r["failure"].split("-")
+        if r["src"] in (a, b) and r["dst"] != r["src"]:
+            first = nx.shortest_path(G, r["src"], r["dst"], weight="weight")[1]
+            if {r["src"], first} == {a, b}:
+                crossing.append((r["failure"], r["src"], r["dst"]))
+    assert ("LOSA-SNVA", "LOSA", "SNVA") in crossing

@@ -160,17 +160,27 @@ def stamp_us(date: str, clock: str, frac: str, offset: timedelta) -> int:
 
 
 def classify(entry: Entry) -> Entry:
+    """Read the message's fields. zebra logs IPv4 routes as well (the
+    management network's default route among them), so prefixes of either
+    family are read; a field that cannot be read marks the entry
+    'unreadable' instead of stopping the parse."""
     for kind, rx in KINDS:
         m = rx.match(entry.msg)
-        if m:
-            entry.kind, entry.f = kind, m.groupdict()
-            if "seq" in entry.f:
-                entry.f["seq"] = int(entry.f["seq"], 16)
-            if "prefix" in entry.f:
-                entry.f["prefix"] = ipaddress.IPv6Network(entry.f["prefix"], strict=False)
-            if "table" in entry.f:
-                entry.f["table"] = int(entry.f["table"])
+        if not m:
+            continue
+        f = m.groupdict()
+        try:
+            if "seq" in f:
+                f["seq"] = int(f["seq"], 16)
+            if "prefix" in f:
+                f["prefix"] = ipaddress.ip_network(f["prefix"], strict=False)
+            if "table" in f:
+                f["table"] = int(f["table"])
+        except ValueError:
+            entry.kind, entry.f = "unreadable", m.groupdict()
             return entry
+        entry.kind, entry.f = kind, f
+        return entry
     return entry
 
 

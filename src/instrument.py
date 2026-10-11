@@ -197,6 +197,7 @@ def probe_plan(G) -> list[dict]:
                 rows.append({
                     "failure": f, "tenant": tenant, "segment": label,
                     "src": a, "dst": b,
+                    "src_addr": TB.loopback(idx[a]).split("/")[0],
                     "dst_addr": TB.loopback(idx[b]).split("/")[0],
                     "hops_pre": h_pre, "hops_post": h_post,
                     "hop_limit": limit,
@@ -220,6 +221,14 @@ def probe_command(row: dict, count: int, interval_ms: int) -> list[str]:
     traceroute6 prints no send times, so each run opens with a #!probe
     line carrying the plan row and the kernel clock, read inside the node
     just before traceroute6 starts.
+
+    -s binds the probes to the source router's loopback (added
+    2026-10-11). Without it BusyBox traceroute connects its socket once, so
+    every probe carries the source address the kernel picked at the start:
+    the address of the outgoing interface. When that interface is on the
+    failed link (LOSA's eth12 at LOSA-SNVA), the replies are addressed to a
+    subnet no router reaches after the failure, every later probe waits out
+    -w, and the run hit the 60 s collection limit in the 11 October pilot.
     """
     h = str(row["hop_limit"])
     tag = ",".join([row["failure"], row["tenant"], row["segment"],
@@ -227,7 +236,7 @@ def probe_command(row: dict, count: int, interval_ms: int) -> list[str]:
     stamp = ("python3 -c 'import time; "
              f"print(\"#!probe={tag} t0_ns=\" + str(time.time_ns()), flush=True)'")
     trace = ["traceroute6", "-I", "-n", "-f", h, "-m", h, "-q", str(count),
-             "-z", str(interval_ms), "-w", "1", row["dst_addr"]]
+             "-z", str(interval_ms), "-w", "1", "-s", row["src_addr"], row["dst_addr"]]
     return ["docker", "exec", f"clab-{LAB}-{row['src'].lower()}",
             "sh", "-c", stamp + "; exec " + " ".join(trace)]
 
