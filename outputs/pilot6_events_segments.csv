@@ -1,0 +1,20 @@
+#!spec_sha256=c9731ff146e1990eb2f1ee6486b11af9126eb852dd55e7ba665b123b818eebc7
+#!code_commit=18d40f8
+#!code_dirty=True
+#!seed=20260819
+#!python=3.14.4
+#!networkx=3.6.1
+#!generated_utc=2026-10-11T19:44:00+00:00
+failure,segment,src,dst,locator,loop_us,local_us,remote_us,repair_us,spans,error,trial,loop_zebra_us,local_zebra_us,remote_zebra_us,repair_zebra_us,spans_zebra,error_zebra,probe_runs,probe_windows,probe_loop_us,probe_in_loop,probe_te_in_loop,probe_lost_in_loop,probe_te_elsewhere,probe_lost,probe_unreachable,probe_errors,probe_rtt_us,probe_events
+DNVR-KSCY,FW->DPI,LOSA,SNVA,fc00:0:9::/48,0,0,0,0,delivered 0.000..6000.000,,000,0,0,0,0,delivered 0.000..6000.000,,icmp6,loopback,0,0,0,0,0,0,0,0,159,
+DNVR-KSCY,DPI->NAT,SNVA,KSCY,fc00:0:6::/48,3192,2049,1143,117577,repair DNVR 0.000..117.577; loop SNVA-DNVR 117.577..119.626; loop SNVA-LOSA 119.626..120.769; delivered 120.769..6000.000,,000,3277,2190,1087,117392,repair DNVR 0.000..117.392; loop SNVA-DNVR 117.392..119.582; loop SNVA-LOSA 119.582..120.669; delivered 120.669..6000.000,,icmp6,loopback,3174,1,1,0,0,23,0,0,280,lost 3.391; lost 8.445; lost 13.391; lost 18.727; lost 23.598; lost 28.408; lost 33.522; lost 38.360; ... 15 more
+DNVR-KSCY,NAT->LB,KSCY,CHIN,fc00:0:2::/48,0,0,0,0,delivered 0.000..6000.000,,000,0,0,0,0,delivered 0.000..6000.000,,icmp6,loopback,0,0,0,0,0,0,0,0,191,
+DNVR-KSCY,FW->DPI,LOSA,SNVA,fc00:0:9::/48,0,0,0,0,delivered 0.000..6000.000,,001,0,0,0,0,delivered 0.000..6000.000,,icmp6,loopback,0,0,0,0,0,0,0,0,312,
+DNVR-KSCY,DPI->NAT,SNVA,KSCY,fc00:0:6::/48,3256,0,3256,123962,repair DNVR 0.000..123.962; loop SNVA-LOSA 123.962..127.218; delivered 127.218..6000.000,,001,3191,0,3191,123832,repair DNVR 0.000..123.832; loop SNVA-LOSA 123.832..127.023; delivered 127.023..6000.000,,icmp6,loopback,3229,1,1,0,0,25,0,0,382,lost 0.479; lost 5.419; lost 10.749; lost 15.661; lost 21.014; lost 26.051; lost 30.713; lost 35.686; ... 17 more
+DNVR-KSCY,NAT->LB,KSCY,CHIN,fc00:0:2::/48,0,0,0,0,delivered 0.000..6000.000,,001,0,0,0,0,delivered 0.000..6000.000,,icmp6,loopback,0,0,0,0,0,0,0,0,270,
+CHIN-IPLS,FW->DPI,LOSA,SNVA,fc00:0:9::/48,0,0,0,0,delivered 0.000..6000.000,,000,0,0,0,0,delivered 0.000..6000.000,,icmp6,loopback,0,0,0,0,0,0,0,0,165,
+CHIN-IPLS,DPI->NAT,SNVA,KSCY,fc00:0:6::/48,0,0,0,0,delivered 0.000..6000.000,,000,0,0,0,0,delivered 0.000..6000.000,,icmp6,loopback,0,0,0,0,0,0,0,0,183,
+CHIN-IPLS,NAT->LB,KSCY,CHIN,fc00:0:2::/48,0,0,0,123628,repair IPLS 0.000..123.628; delivered 123.628..6000.000,,000,0,0,0,123514,repair IPLS 0.000..123.514; delivered 123.514..6000.000,,icmp6,loopback,323,0,0,0,0,1,0,0,168,lost 0.340
+CHIN-IPLS,FW->DPI,LOSA,SNVA,fc00:0:9::/48,0,0,0,0,delivered 0.000..6000.000,,001,0,0,0,0,delivered 0.000..6000.000,,icmp6,loopback,0,0,0,0,0,0,0,0,367,
+CHIN-IPLS,DPI->NAT,SNVA,KSCY,fc00:0:6::/48,0,0,0,0,delivered 0.000..6000.000,,001,0,0,0,0,delivered 0.000..6000.000,,icmp6,loopback,0,0,0,0,0,0,0,0,358,
+CHIN-IPLS,NAT->LB,KSCY,CHIN,fc00:0:2::/48,0,0,0,118748,repair IPLS 0.000..118.748; delivered 118.748..6000.000,,001,0,0,0,118543,repair IPLS 0.000..118.543; delivered 118.543..6000.000,,icmp6,loopback,0,0,0,0,0,0,0,0,327,
