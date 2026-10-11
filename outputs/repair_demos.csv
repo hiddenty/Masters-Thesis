@@ -1,0 +1,18 @@
+#!spec_sha256=c9731ff146e1990eb2f1ee6486b11af9126eb852dd55e7ba665b123b818eebc7
+#!code_commit=8b5e8b3
+#!code_dirty=False
+#!seed=20260819
+#!python=3.14.4
+#!networkx=3.6.1
+#!generated_utc=2026-10-11T05:29:38+00:00
+failure,acting,iface,at,detection,destination,kind,first_hop,pq,route_during,lookup_on_repair,sent,received,decap_before,decap_after,seconds_to_plain,route_after,restored,passed,reason
+CHIN-IPLS,CHIN,eth4,CHIN,admin down,IPLS,pq_node,NYCM,WASH,fc00:aaaa::5 from ::  encap seg6 mode encap segs 1 [ fc00:0:11:fff0:: ] dev eth5 table 100 src fc00:bbbb:4::1 metric 1024 pref medium,True,5,5,0,5,10.3,fc00:aaaa::5 from :: via fe80::a8c1:abff:fe01:bd04 dev eth5 proto isis src fc00:bbbb:4::1 metric 20 pref medium,True,True,
+CHIN-IPLS,CHIN,eth4,IPLS,carrier loss,CHIN,pq_node,ATLA,WASH,fc00:aaaa::2 from ::  encap seg6 mode encap segs 1 [ fc00:0:11:fff0:: ] dev eth2 table 100 src fc00:bbbb:1::2 metric 1024 pref medium,True,5,5,0,5,10.3,fc00:aaaa::2 from :: via fe80::a8c1:abff:feea:f2de dev eth2 proto isis src fc00:bbbb:1::2 metric 20 pref medium,True,True,
+DNVR-KSCY,DNVR,eth6,DNVR,admin down,KSCY,pq_node,SNVA,HSTN,fc00:aaaa::6 from ::  encap seg6 mode encap segs 1 [ fc00:0:4:fff0:: ] dev eth7 table 100 src fc00:bbbb:6::1 metric 1024 pref medium,True,5,5,0,5,10.4,fc00:aaaa::6 from :: via fe80::a8c1:abff:fea5:85a7 dev eth7 proto isis src fc00:bbbb:6::1 metric 20 pref medium,True,True,
+DNVR-KSCY,DNVR,eth6,KSCY,carrier loss,DNVR,pq_node,HSTN,LOSA,fc00:aaaa::3 from ::  encap seg6 mode encap segs 1 [ fc00:0:7:fff0:: ] dev eth9 table 100 src fc00:bbbb:8::2 metric 1024 pref medium,True,5,5,0,5,10.5,fc00:aaaa::3 from :: via fe80::a8c1:abff:fee5:3020 dev eth9 proto isis src fc00:bbbb:8::2 metric 20 pref medium,True,True,
+DNVR-SNVA,DNVR,eth7,DNVR,admin down,SNVA,implicit,STTL,,fc00:aaaa::9 from :: via fc00:bbbb:7::2 dev eth8 table 100 src fc00:bbbb:7::1 metric 1024 pref medium,True,5,5,,,10.3,fc00:aaaa::9 from :: via fe80::a8c1:abff:fec2:8148 dev eth8 proto isis src fc00:bbbb:7::1 metric 20 pref medium,True,True,
+DNVR-SNVA,DNVR,eth7,SNVA,carrier loss,DNVR,implicit,STTL,,fc00:aaaa::3 from :: via fc00:bbbb:13::2 dev eth14 table 100 src fc00:bbbb:13::1 metric 1024 pref medium,True,5,5,,,10.5,fc00:aaaa::3 from :: via fe80::a8c1:abff:fe4c:9607 dev eth14 proto isis src fc00:bbbb:13::1 metric 20 pref medium,True,True,
+IPLS-KSCY,IPLS,eth11,IPLS,admin down,KSCY,pq_node,ATLA,HSTN,fc00:aaaa::6 from ::  encap seg6 mode encap segs 1 [ fc00:0:4:fff0:: ] dev eth2 table 100 src fc00:bbbb:1::2 metric 1024 pref medium,True,5,5,0,5,10.4,fc00:aaaa::6 from :: via fe80::a8c1:abff:feea:f2de dev eth2 proto isis src fc00:bbbb:1::2 metric 20 pref medium,True,True,
+IPLS-KSCY,IPLS,eth11,KSCY,carrier loss,IPLS,pq_node,HSTN,ATLA,fc00:aaaa::5 from ::  encap seg6 mode encap segs 1 [ fc00:0:1:fff0:: ] dev eth9 table 100 src fc00:bbbb:8::2 metric 1024 pref medium,True,5,5,0,5,10.3,fc00:aaaa::5 from :: via fe80::a8c1:abff:fee5:3020 dev eth9 proto isis src fc00:bbbb:8::2 metric 20 pref medium,True,True,
+LOSA-SNVA,LOSA,eth12,LOSA,admin down,SNVA,pq_node,HSTN,KSCY,fc00:aaaa::9 from ::  encap seg6 mode encap segs 1 [ fc00:0:6:fff0:: ] dev eth10 table 100 src fc00:bbbb:9::2 metric 1024 pref medium,True,5,5,0,5,10.4,fc00:aaaa::9 from :: via fe80::a8c1:abff:fe51:244b dev eth10 proto isis src fc00:bbbb:9::2 metric 20 pref medium,True,True,
+LOSA-SNVA,LOSA,eth12,SNVA,carrier loss,LOSA,pq_node,DNVR,HSTN,fc00:aaaa::7 from ::  encap seg6 mode encap segs 1 [ fc00:0:4:fff0:: ] dev eth7 table 100 src fc00:bbbb:6::2 metric 1024 pref medium,True,5,5,0,5,10.5,fc00:aaaa::7 from :: via fe80::a8c1:abff:fe5d:2c18 dev eth7 proto isis src fc00:bbbb:6::2 metric 20 pref medium,True,True,
