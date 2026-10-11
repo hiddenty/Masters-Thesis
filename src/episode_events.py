@@ -15,6 +15,9 @@ Table 1), from the kernel capture and the router logs together.
   installation        the kernel event establishing the post-failure next hop
                       (capture rules R4a and R6)
 
+Each chain segment's loop time (local or remote) and time on the repair
+follow from the installation times by capture_parse's walk.
+
 All times are integer microseconds after t0. The rows are the calibration's
 input: receipt gaps for lambda, installation minus receipt for mu, the
 endpoints' origination for gamma, and the per-route spread for A8.
@@ -161,21 +164,82 @@ def analyse(G, stem: Path, failure: str | None = None) -> dict:
             key = next(((w, p) for (w, p), r in routes.items()
                         if w == v and r["dest"] == d), None)
             rec = found.get(key) if key else None
-            dp = x["dplane"].get(key, {}) if key else {}
-            row[f"install_{d}_us"] = rel(rec["install"].t_us) if rec and rec["install"] else None
-            row[f"zebra_send_{d}_us"] = rel(dp.get("send_us"))
-            row[f"zebra_result_{d}_us"] = rel(dp.get("result_us"))
+            theta_d = rec["install"].t_us if rec and rec["install"] else None
+            prog = RL.programming(x["dplane"].get(key) if key else None, theta_d)
+            row[f"install_{d}_us"] = rel(theta_d)
+            row[f"zebra_send_{d}_us"] = rel(prog["send_us"])
+            row[f"zebra_result_{d}_us"] = rel(prog["result_us"])
+            row[f"zebra_requests_{d}"] = prog["requests"]
+            row[f"zebra_first_{d}_us"] = rel(prog["first_us"])
             row[f"reprogrammed_{d}"] = len(rec["old"]) + len(rec["after"]) if rec else 0
             row[f"repair_{d}_us"] = repair.get((v, d))
         rows.append(row)
+    segments = segment_exposure(G, failure, found, t0.t_us)
+    for seg in segments:
+        seg["trial"] = stem.name
+        if seg.get("error"):
+            problems.append(f"{seg['segment']}: {seg['error']}")
     return {"failure": failure, "t0": t0, "iface": iface, "rows": rows,
-            "problems": problems, "log": log, "capture": cap}
+            "segments": segments, "problems": problems, "log": log, "capture": cap}
+
+
+SEGMENT_HORIZON_US = 6_000_000      # the campaign's capture window (CONVERGE_S)
+
+
+def segment_exposure(G, failure: str, found: dict, t0_us: int,
+                     horizon_us: int = SEGMENT_HORIZON_US) -> list[dict]:
+    """Loop and repair time on each segment of the chain, from the R4a
+    installation times, by capture_parse's walk (which shares no code with
+    the model). Until a PLR installs, the walk ends at it and the traffic is
+    on the repair. A loop whose cycle contains a PLR of the segment's
+    destination is local, since a hold at that PLR breaks it; any other loop
+    is remote. These are times between kernel route events; the probes are
+    what confirm a loop in the data plane."""
+    s, t = failure.split("-")
+    Gf = G.copy()
+    Gf.remove_edge(s, t)
+    locs = IR.chain_locators(G)
+    plr_of: dict[str, set] = {}
+    for (e, _), d in plrs(G, failure).items():
+        plr_of.setdefault(d, set()).add(e)
+    out = []
+    for src, dst, label in IR.chain_segments():
+        loc = ipaddress.IPv6Network(locs[dst])
+        t_inst = {v: rec["install"].t_us for (v, p), rec in found.items()
+                  if p == loc and rec["install"] is not None}
+        row = {"failure": failure, "segment": label, "src": src, "dst": dst,
+               "loop_us": None, "local_us": None, "remote_us": None,
+               "repair_us": None, "spans": "", "error": ""}
+        try:
+            x = CP.segment_exposure(src, dst, CP.next_hops(G, dst, WEIGHT),
+                                    CP.next_hops(Gf, dst, WEIGHT), t_inst, (s, t),
+                                    t0_us, t0_us + horizon_us)
+        except ValueError as exc:
+            row["error"] = str(exc)
+            out.append(row)
+            continue
+        local = sum(tb - ta for kind, cyc, ta, tb in x["spans"]
+                    if kind == "loop" and plr_of.get(dst, set()) & set(cyc))
+        names = {"drop": "repair", "loop": "loop", "delivered": "delivered"}
+        row.update(loop_us=x["loop_us"], local_us=local, remote_us=x["loop_us"] - local,
+                   repair_us=x["drop_us"],
+                   spans="; ".join(
+                       f"{names[k]}{'' if d is None else ' ' + ('-'.join(d) if isinstance(d, tuple) else d)}"
+                       f" {CP.fmt_ms(ta - t0_us)}..{CP.fmt_ms(tb - t0_us)}"
+                       for k, d, ta, tb in x["spans"]))
+        out.append(row)
+    return out
 
 
 # --- report ---------------------------------------------------------------------
 
 def ms(us):
     return RL.fmt_ms(us) if us is not None else "-"
+
+
+def dur(us):
+    """A duration in ms, without the sign that marks times after t0."""
+    return RL.fmt_ms(us).lstrip("+") if us is not None else "-"
 
 
 def report(a: dict) -> None:
@@ -192,8 +256,8 @@ def report(a: dict) -> None:
         inst = f"{r['routes_installed']}/{r['routes_expected']}" if r["routes_expected"] else ""
         print(f"  {r['router']:7}{ms(r['detection_us']):>9}{ms(r['adj_down_us']):>10}"
               f"{ms(r['origination_us']):>10}{ms(r['receipt_us']):>10}"
-              f"{(r['receipt_from'] or '-'):>6}{ms(refl):>9}{ms(r['theta_us']):>10}"
-              f"{ms(r['theta_after_info_us']):>11}{ms(r['spread_us']):>8}  {inst}")
+              f"{(r['receipt_from'] or '-'):>6}{dur(refl):>9}{ms(r['theta_us']):>10}"
+              f"{ms(r['theta_after_info_us']):>11}{dur(r['spread_us']):>8}  {inst}")
     print("  theta-info: installation after receipt; at an endpoint, after its own first transmission")
     dests = IR.chain_destinations()
     print("  chain routes (kernel installation; zebra request, result):")
@@ -202,13 +266,27 @@ def report(a: dict) -> None:
             if r[f"install_{d}_us"] is None and r[f"zebra_send_{d}_us"] is None:
                 continue
             extra = f"  re-programmed {r[f'reprogrammed_{d}']}" if r[f"reprogrammed_{d}"] else ""
+            early = (f"  ({r[f'zebra_requests_{d}'] - 1} earlier request(s), first at "
+                     f"{ms(r[f'zebra_first_{d}_us'])})"
+                     if r[f"zebra_requests_{d}"] > 1 else "")
             print(f"    {r['router']:6} to {d:5} installed {ms(r[f'install_{d}_us']):>9}"
-                  f"   zebra {ms(r[f'zebra_send_{d}_us'])}, {ms(r[f'zebra_result_{d}_us'])}{extra}")
+                  f"   zebra {ms(r[f'zebra_send_{d}_us'])}, {ms(r[f'zebra_result_{d}_us'])}"
+                  f"{early}{extra}")
     for r in a["rows"]:
         for d in dests:
             if r[f"repair_{d}_us"] is not None:
                 print(f"  repair at {r['router']} for {d}: route through {a['iface']} "
                       f"deleted at {ms(r[f'repair_{d}_us'])}")
+    print("  chain segments (from kernel installation times):")
+    for g in a["segments"]:
+        if g["error"]:
+            print(f"    {g['segment']:9} {g['src']}->{g['dst']}: not computed ({g['error']})")
+            continue
+        print(f"    {g['segment']:9} {g['src']}->{g['dst']}: loop {dur(g['loop_us'])} ms "
+              f"(local {dur(g['local_us'])}, remote {dur(g['remote_us'])}), "
+              f"on repair {dur(g['repair_us'])} ms")
+        if g["loop_us"]:
+            print(f"      {g['spans']}")
     for p in a["problems"]:
         print(f"  PROBLEM {p}")
 
@@ -225,7 +303,7 @@ def main(argv=None) -> int:
              else [path.with_suffix("") if path.suffix in (".log", ".frr") else path])
     if not stems:
         ap.error(f"no captures under {path}")
-    rows, bad = [], 0
+    rows, segs, bad = [], [], 0
     for stem in stems:
         try:
             a = analyse(G, stem, args.failure)
@@ -238,10 +316,14 @@ def main(argv=None) -> int:
             continue
         report(a)
         rows += a["rows"]
+        segs += a["segments"]
         bad += bool(a["problems"])
-    if args.csv:
-        P.write_csv(Path(args.csv), rows)
-        print(f"\nwritten {args.csv}: {len(rows)} rows")
+    if args.csv and rows:
+        out = Path(args.csv)
+        P.write_csv(out, rows)
+        seg_path = out.with_name(out.stem + "_segments" + out.suffix)
+        P.write_csv(seg_path, segs)
+        print(f"\nwritten {out}: {len(rows)} rows, {seg_path}: {len(segs)} rows")
     print(f"\n{len(stems) - bad} of {len(stems)} episodes complete")
     return 1 if bad else 0
 

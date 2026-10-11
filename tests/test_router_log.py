@@ -137,7 +137,8 @@ def test_events_of_a_complete_episode(G):
         r = x["receipts"][v]
         assert r["t_us"] - SE.T0 == t
         assert r["reflood_us"] - r["t_us"] == want["reflood"]
-    assert x["dplane"][("LOSA", ipaddress.IPv6Network("fc00:0:9::/48"))]["result"] == "SUCCESS"
+    dp = x["dplane"][("LOSA", ipaddress.IPv6Network("fc00:0:9::/48"))]
+    assert RL.programming(dp)["result"] == "SUCCESS"
 
 
 def test_an_old_lsp_retransmitted_after_t0_is_not_a_receipt(G):
@@ -248,26 +249,27 @@ def test_the_container_mark_prints_size_and_zone(tmp_path):
     assert out == ["37", "+0000"]
 
 
-def test_zebra_programming_is_the_new_route_not_the_withdrawal(G):
-    """At an endpoint zebra may first withdraw the route whose interface went
-    down; the programming event is the request for the new route, and its
-    result is the one with the same context."""
+def test_zebra_programming_is_the_request_behind_the_installation(G):
+    """In the pilot zebra re-requested the endpoints' routes 10-18 ms after
+    the failure, long before SPF. The programming event is the last request
+    at or before the kernel's installation, and its result is the one with
+    the same context; the withdrawal and the early request are counted."""
     p = "fc00:0:9::/48"
-    lines = [SE.fline("LOSA", SE.T0 + 500, "ZEBRA",
-                      f"0:{p} Dplane route update ctx 0xaaaa op ROUTE_DELETE"),
-             SE.fline("LOSA", SE.T0 + 700, "ZEBRA",
-                      f"default(0:254):{p} Processing dplane result ctx 0xaaaa, op ROUTE_DELETE result SUCCESS"),
-             SE.fline("LOSA", SE.T0 + 20_000, "ZEBRA",
-                      f"0:{p} Dplane route update ctx 0xbbbb op ROUTE_INSTALL"),
-             SE.fline("LOSA", SE.T0 + 20_100, "ZEBRA",
-                      f"default(0:254):{p} Processing dplane result ctx 0xcccc, op ROUTE_UPDATE result SUCCESS"),
-             SE.fline("LOSA", SE.T0 + 20_300, "ZEBRA",
-                      f"default(0:254):{p} Processing dplane result ctx 0xbbbb, op ROUTE_INSTALL result SUCCESS")]
+    z = lambda t, msg: SE.fline("LOSA", SE.T0 + t, "ZEBRA", msg)
+    lines = [z(500, f"0:{p} Dplane route update ctx 0xaaaa op ROUTE_DELETE"),
+             z(700, f"default(0:254):{p} Processing dplane result ctx 0xaaaa, op ROUTE_DELETE result SUCCESS"),
+             z(15_000, f"0:{p} Dplane route update ctx 0xdddd op ROUTE_INSTALL"),
+             z(20_000, f"0:{p} Dplane route update ctx 0xbbbb op ROUTE_INSTALL"),
+             z(20_100, f"default(0:254):{p} Processing dplane result ctx 0xcccc, op ROUTE_UPDATE result SUCCESS"),
+             z(20_300, f"default(0:254):{p} Processing dplane result ctx 0xbbbb, op ROUTE_INSTALL result SUCCESS")]
     x = RL.episode(G, parse(lines).entries, "LOSA-SNVA", SE.T0, prefixes=[p])
-    d = x["dplane"][("LOSA", ipaddress.IPv6Network(p))]
-    assert (d["withdrawn_us"], d["send_us"], d["result_us"]) == (
-        SE.T0 + 500, SE.T0 + 20_000, SE.T0 + 20_300)
-    assert (d["op"], d["result"]) == ("ROUTE_INSTALL", "SUCCESS")
+    dp = x["dplane"][("LOSA", ipaddress.IPv6Network(p))]
+    d = RL.programming(dp, SE.T0 + 20_250)
+    assert (d["withdrawn_us"], d["first_us"], d["send_us"], d["result_us"]) == (
+        SE.T0 + 500, SE.T0 + 15_000, SE.T0 + 20_000, SE.T0 + 20_300)
+    assert (d["requests"], d["op"], d["result"]) == (2, "ROUTE_INSTALL", "SUCCESS")
+    first = RL.programming(dp)          # no installation time: the first request
+    assert (first["send_us"], first["result_us"]) == (SE.T0 + 15_000, SE.T0 + 20_100)
 
 
 def test_ipv4_routes_in_zebra_lines_are_read_not_fatal(G):
@@ -286,3 +288,16 @@ def test_ipv4_routes_in_zebra_lines_are_read_not_fatal(G):
     assert str(p.entries[0].f["prefix"]) == "0.0.0.0/0"
     x = RL.episode(G, p.entries, "LOSA-SNVA", SE.T0, prefixes=["fc00:0:9::/48"])
     assert x["dplane"] == {}
+
+
+def test_message_shapes_count_lines_of_one_kind_together():
+    lines = [SE.fline("LOSA", SE.T0 + i, "ZEBRA",
+                      f"ID ({i}) Dplane nexthop update ctx 0x55d5c6f0a{i:03d} op NH_INSTALL")
+             for i in range(3)]
+    lines += [SE.fline("LOSA", SE.T0, "ZEBRA", SE.dp_send("fc00:0:9::/48")),
+              SE.fline("LOSA", SE.T0, "ISIS", SE.rcvd("0000.0000.0009.00-00", 5, "eth12"))]
+    p = parse(lines)
+    got = RL.shapes(p.entries)
+    assert got[0] == (3, "ZEBRA", "other: ID (N) Dplane nexthop update ctx 0x_ op NH_INSTALL")
+    assert (1, "ZEBRA", "dp_send") in got and (1, "ISIS", "rcvd") in got
+    assert "by daemon ISIS 1  ZEBRA 4" in RL.summary(p)

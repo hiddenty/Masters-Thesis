@@ -185,10 +185,18 @@ def spf_delay_applied(G) -> list[str]:
             if want not in vtysh(v, "show running-config")]
 
 
-def logging_problems(v: str, running: str, tail: str, zone: str) -> list[str]:
+LOGGING_DAEMONS = ("ZEBRA", "ISIS")
+
+
+def logging_problems(v: str, running: str, tail: str, zone: str,
+                     counts: dict | None = None) -> list[str]:
     """One router's logging, from its running config, the last line of its
-    log and its UTC offset. Separate from the docker calls so it can be
-    tested offline."""
+    log, its UTC offset and the number of lines each daemon has written.
+    Separate from the docker calls so it can be tested offline.
+
+    The per-daemon count was added after the pilot of 11 October 2026: every
+    check here passed while isisd wrote nothing to the log, because the
+    running config and the last line came from zebra."""
     import router_log as RL
     lines = [l.rstrip() for l in running.splitlines()]
     out = [f"{v}: running config lacks '{want.strip()}'" for want in TB.LOG_RUNNING
@@ -201,6 +209,19 @@ def logging_problems(v: str, running: str, tail: str, zone: str) -> list[str]:
                    f"not {TB.LOG_PRECISION}")
     if zone.strip() != "+0000":
         out.append(f"{v}: container clock is UTC{zone.strip() or '?'}, not UTC")
+    for d in LOGGING_DAEMONS if counts is not None else ():
+        if not counts.get(d):
+            out.append(f"{v}: no {d} lines in {TB.LOG_FILE}")
+    return out
+
+
+def daemon_counts(text: str) -> dict:
+    """'ZEBRA 412\nISIS 0' -> {'ZEBRA': 412, 'ISIS': 0}."""
+    out = {}
+    for line in text.splitlines():
+        parts = line.split()
+        if len(parts) == 2 and parts[1].isdigit():
+            out[parts[0]] = int(parts[1])
     return out
 
 
@@ -209,10 +230,13 @@ def router_logging(G) -> list[str]:
     and a log written to the second rather than the microsecond would be
     useless for timing receipt and origination."""
     problems = []
+    count = "; ".join(f"printf '{d} %s\\n' $(grep -c ' {d}: ' {TB.LOG_FILE})"
+                      for d in LOGGING_DAEMONS)
     for v in sorted(G):
         problems += logging_problems(v, vtysh(v, "show running-config"),
                                      shell(v, f"tail -n 1 {TB.LOG_FILE}"),
-                                     shell(v, "date +%z"))
+                                     shell(v, "date +%z"),
+                                     daemon_counts(shell(v, count)))
     return problems
 
 

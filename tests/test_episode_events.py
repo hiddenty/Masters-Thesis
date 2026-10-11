@@ -8,6 +8,7 @@ import pytest
 import capture_parse as CP
 import episode_events as EE
 import install_race as IR
+import router_log as RL
 import synthetic_episode as SE
 import testbed as TB
 import topology as T
@@ -168,7 +169,8 @@ def test_a_missing_installation_is_a_problem(G, tmp_path):
     k = [l for l in k if not (l.startswith("HSTN") and "fc00:0:9::/48" in l)]
     a = EE.analyse(G, write(tmp_path, "LOSA-SNVA", k, f))
     assert a["problems"] == [
-        "HSTN: next hop for fc00:0:9::/48 changes but no installation in the capture"]
+        "HSTN: next hop for fc00:0:9::/48 changes but no installation in the capture",
+        "FW->DPI: next hop changes but no install in the trace: ['HSTN']"]
 
 
 def test_the_command_line_writes_one_row_per_router(G, tmp_path, capsys):
@@ -192,3 +194,57 @@ def test_an_unreadable_episode_is_reported_and_the_rest_written(G, tmp_path, cap
     assert "001: ERROR ValueError" in text and "1 of 2 episodes complete" in text
     rows = list(csv.DictReader(l for l in open(out) if not l.startswith("#")))
     assert {r["trial"] for r in rows} == {"000"}
+
+
+# --- loop and repair time on the chain's segments ---------------------------------
+
+def test_a_synthetic_local_loop(G, tmp_path):
+    """LOSA installs 20 ms after t0 and HSTN 101.4 ms later: chain traffic
+    loops LOSA-HSTN through the PLR (local) from 20.0 to 121.4 ms."""
+    k, f, want = SE.build(G, "LOSA-SNVA")
+    a = EE.analyse(G, write(tmp_path, "LOSA-SNVA", k, f))
+    seg = {g["segment"]: g for g in a["segments"]}
+    fw = seg["FW->DPI"]
+    t_losa, t_hstn = want["install"][("LOSA", "SNVA")], want["install"][("HSTN", "SNVA")]
+    assert (fw["loop_us"], fw["local_us"], fw["remote_us"], fw["repair_us"]) == (
+        t_hstn - t_losa, t_hstn - t_losa, 0, t_losa)
+    assert seg["DPI->NAT"]["loop_us"] == seg["NAT->LB"]["loop_us"] == 0
+
+
+# Installation times of the 11 October pilot (kernel capture, R4a), in us
+# after t0, as printed by episode_events on the VM.
+PILOT = {
+    ("LOSA-SNVA", "001"): {("LOSA", "SNVA"): 126_214, ("LOSA", "KSCY"): 126_195,
+                           ("LOSA", "CHIN"): 126_110, ("HSTN", "SNVA"): 145_014},
+    ("DNVR-KSCY", "000"): {("ATLA", "SNVA"): 150_364, ("DNVR", "KSCY"): 128_318,
+                           ("DNVR", "CHIN"): 127_408, ("KSCY", "SNVA"): 138_034,
+                           ("LOSA", "KSCY"): 132_025, ("LOSA", "CHIN"): 131_783,
+                           ("NYCM", "SNVA"): 166_275, ("SNVA", "KSCY"): 129_884,
+                           ("SNVA", "CHIN"): 129_575, ("STTL", "KSCY"): 130_189,
+                           ("STTL", "CHIN"): 129_985},
+}
+
+
+def pilot_capture(G, failure, installs):
+    s, _ = failure.split("-")
+    iface = RL.failed_interface(G, failure)
+    lines = [SE.kline(s, SE.T0, f"Deleted fc00:bbbb:99::/64 dev {iface} proto kernel metric 256 pref medium")]
+    for (v, p), r in EE.chain_routes(G, failure).items():
+        lines.append(SE.kline(v, SE.T0 + installs[(v, r["dest"])],
+                              f"{p} nhid 31 via fe80::2 dev {r['post_dev']} {SE.TAIL}"))
+    return lines
+
+
+@pytest.mark.parametrize("failure, trial, segment, loop, local, repair", [
+    ("LOSA-SNVA", "001", "FW->DPI", 18_800, 18_800, 126_214),
+    ("DNVR-KSCY", "000", "DPI->NAT", 3_707, 1_566, 128_318),
+])
+def test_the_pilot_loops(G, tmp_path, failure, trial, segment, loop, local, repair):
+    """LOSA-SNVA 001: LOSA installed 18.8 ms before HSTN, a local loop.
+    DNVR-KSCY 000: DNVR-SNVA through the PLR for 1.566 ms, then SNVA-LOSA,
+    which no hold at DNVR affects, for 2.141 ms."""
+    k = pilot_capture(G, failure, PILOT[(failure, trial)])
+    a = EE.analyse(G, write(tmp_path, failure, k, None, trial))
+    g = {x["segment"]: x for x in a["segments"]}[segment]
+    assert (g["loop_us"], g["local_us"], g["remote_us"], g["repair_us"]) == (
+        loop, local, loop - local, repair)

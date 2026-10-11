@@ -52,8 +52,9 @@ capture (capture rule R3):
       endpoint's fragment 0 at or above that endpoint's post-failure sequence
       number; acceptance is confirmed by the router's own retransmission of
       the same LSP (reflooding), whose delay is reported;
-  E5  zebra's request and result for a given route, the bracket around the
-      kernel's action that capture rule R4a times.
+  E5  zebra's requests and results for a given route; programming() picks
+      the request behind the kernel's installation (capture rule R4a), and
+      with its result it brackets the kernel's action (A9).
 
     python src/router_log.py capture/LOSA-SNVA/000.frr
 """
@@ -320,25 +321,45 @@ def episode(G, entries, failure: str, t0_us: int, prefixes=()) -> dict:
         for p in sorted(wanted):
             mine = [x for x in at.get(v, []) if x.t_us >= t0_us
                     and x.kind in ("dp_send", "dp_result") and x.f["prefix"] == p]
-            # The new route's request, not the withdrawal zebra may send first
-            # when the old next hop's interface goes down.
-            send = next((x for x in mine if x.kind == "dp_send"
-                         and x.f["op"] in PROGRAMMING_OPS), None)
-            after = [x for x in mine if x.kind == "dp_result" and x.f["table"] == MAIN_TABLE
-                     and x.f["op"] in PROGRAMMING_OPS
-                     and (send is None or x.t_us >= send.t_us)]
-            res = next((x for x in after if send is not None and x.f["ctx"] == send.f["ctx"]),
-                       after[0] if after else None)
-            if send or res:
-                dplane[(v, p)] = {"send_us": send.t_us if send else None,
-                                  "op": (send or res).f["op"],
-                                  "result_us": res.t_us if res else None,
-                                  "result": res.f["result"] if res else None,
-                                  "withdrawn_us": next((x.t_us for x in mine
-                                                        if x.kind == "dp_send"
-                                                        and x.f["op"] == "ROUTE_DELETE"), None)}
+            if mine:
+                dplane[(v, p)] = {"sends": [x for x in mine if x.kind == "dp_send"],
+                                  "results": [x for x in mine if x.kind == "dp_result"]}
     return {"endpoints": ends, "receipts": receipts, "dplane": dplane,
             "iface": iface, "problems": problems}
+
+
+def programming(dp: dict | None, theta_us: int | None = None) -> dict:
+    """zebra's request and result for one route (E5).
+
+    The request is the last route request at or before the kernel's
+    installation theta_us: the pilot showed zebra re-requesting a route
+    10-18 ms after the failure at the endpoints, long before SPF, and those
+    requests are counted, not used. Without theta_us the first request
+    after t0 is taken. The result is the one carrying the request's context,
+    else the first route result after the request."""
+    out = {"send_us": None, "op": None, "result_us": None, "result": None,
+           "requests": 0, "first_us": None, "withdrawn_us": None}
+    if not dp:
+        return out
+    sends = [x for x in dp["sends"] if x.f["op"] in PROGRAMMING_OPS]
+    out["requests"] = len(sends)
+    out["first_us"] = sends[0].t_us if sends else None
+    out["withdrawn_us"] = next((x.t_us for x in dp["sends"]
+                                if x.f["op"] == "ROUTE_DELETE"), None)
+    if theta_us is None:
+        send = sends[0] if sends else None
+    else:
+        send = next((x for x in reversed(sends) if x.t_us <= theta_us), None)
+    after = [x for x in dp["results"] if x.f["table"] == MAIN_TABLE
+             and x.f["op"] in PROGRAMMING_OPS
+             and (send is None or x.t_us >= send.t_us)]
+    res = next((x for x in after if send is not None and x.f["ctx"] == send.f["ctx"]),
+               after[0] if after else None)
+    out.update(send_us=send.t_us if send else None,
+               op=(send or res).f["op"] if (send or res) else None,
+               result_us=res.t_us if res else None,
+               result=res.f["result"] if res else None)
+    return out
 
 
 # --- collection, for the campaign ---------------------------------------------
@@ -437,12 +458,39 @@ def fmt_ms(us):
     return f"{sign}{us // 1000}.{us % 1000:03d}"
 
 
+_MASKS = ((re.compile(r"0x[0-9a-f]+"), "0x_"),
+          (re.compile(r"[0-9a-f]{4}\.[0-9a-f]{4}\.[0-9a-f]{4}(\.[0-9a-f]{2}-[0-9a-f]{2})?"), "SYSID"),
+          (re.compile(r"[0-9a-fA-F:.]*:[0-9a-fA-F:.]*(/\d+)?|\d+\.\d+\.\d+\.\d+(/\d+)?"), "ADDR"),
+          (re.compile(r"\b\d+\b"), "N"))
+
+
+def shape(msg: str) -> str:
+    """A message with its pointers, IDs, addresses and numbers masked, so
+    that lines of one kind count together."""
+    for rx, rep in _MASKS:
+        msg = rx.sub(rep, msg)
+    return msg
+
+
+def shapes(entries, top: int = 15) -> list[tuple[int, str, str]]:
+    """The most common (daemon, message shape) pairs: how a log's lines are
+    spread over its daemons, and which messages the parser does not read."""
+    counts: dict[tuple[str, str], int] = {}
+    for e in entries:
+        key = (e.daemon, e.kind if e.kind != "other" else "other: " + shape(e.msg)[:90])
+        counts[key] = counts.get(key, 0) + 1
+    ranked = sorted(counts.items(), key=lambda kv: -kv[1])[:top]
+    return [(n, d, k) for (d, k), n in ranked]
+
+
 def summary(p: Parse) -> str:
-    kinds = {}
+    kinds, daemons = {}, {}
     for e in p.entries:
         kinds[e.kind] = kinds.get(e.kind, 0) + 1
+        daemons[e.daemon] = daemons.get(e.daemon, 0) + 1
     shown = "  ".join(f"{k} {kinds[k]}" for k in sorted(kinds))
-    return (f"lines {p.n_lines}  entries {len(p.entries)} ({shown})  headers "
+    by_daemon = "  ".join(f"{d} {daemons[d]}" for d in sorted(daemons))
+    return (f"lines {p.n_lines}  entries {len(p.entries)} ({shown}; by daemon {by_daemon})  headers "
             f"{len(p.header_lines)}  imprecise {len(p.imprecise)}  continuations "
             f"{len(p.continuations)}  blank {len(p.blanks)}  unparsed {len(p.unparsed)}"
             f"  balanced {p.balanced()}")
@@ -454,6 +502,8 @@ def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("frr", help="capture/<failure>/<trial>.frr")
     ap.add_argument("--failure", help="default: the capture directory's name")
+    ap.add_argument("--shapes", type=int, default=0, metavar="N",
+                    help="also print the N most common message shapes")
     args = ap.parse_args(argv)
     path = Path(args.frr)
     failure = args.failure or path.parent.name
@@ -461,6 +511,8 @@ def main(argv=None) -> int:
 
     p = parse_lines(path.read_text().splitlines(keepends=True))
     print(summary(p))
+    for n, daemon, kind in shapes(p.entries, args.shapes) if args.shapes else ():
+        print(f"  {n:5}  {daemon:6} {kind}")
     for n, line in (p.imprecise + p.unparsed)[:5]:
         print(f"  line {n}: {line[:140]}")
     for v, h in sorted(p.headers.items()):

@@ -10,8 +10,23 @@ RUNNING = "\n".join(["frr version 10.2.1", "log file /tmp/frr.log",
 TAIL = SE.fline("LOSA", SE.T0, "ISIS", SE.rcvd_head("eth10")).split("\t", 1)[1]
 
 
+COUNTS = {"ZEBRA": 412, "ISIS": 96}
+
+
 def test_a_logging_router_passes():
-    assert TV.logging_problems("LOSA", RUNNING, TAIL + "\n", "+0000\n") == []
+    assert TV.logging_problems("LOSA", RUNNING, TAIL + "\n", "+0000\n", COUNTS) == []
+
+
+def test_a_daemon_that_writes_nothing_is_reported():
+    """The pilot of 11 October: every other check passed while isisd wrote
+    nothing, because the running config and the last line came from zebra."""
+    assert TV.logging_problems("LOSA", RUNNING, TAIL, "+0000", {"ZEBRA": 412, "ISIS": 0}) == [
+        "LOSA: no ISIS lines in /tmp/frr.log"]
+
+
+def test_daemon_counts_are_read_from_the_shell_output():
+    assert TV.daemon_counts("ZEBRA 412\nISIS 0\n") == {"ZEBRA": 412, "ISIS": 0}
+    assert TV.daemon_counts("grep: /tmp/frr.log: No such file\nZEBRA 3") == {"ZEBRA": 3}
 
 
 def test_a_level_after_the_file_name_still_counts():
