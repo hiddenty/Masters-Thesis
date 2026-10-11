@@ -1,13 +1,13 @@
 #!spec_sha256=c9731ff146e1990eb2f1ee6486b11af9126eb852dd55e7ba665b123b818eebc7
-#!code_commit=958bc08
+#!code_commit=07cbe5e
 #!code_dirty=True
 #!seed=20260819
 #!python=3.14.4
 #!networkx=3.6.1
-#!generated_utc=2026-10-11T20:21:09+00:00
+#!generated_utc=2026-10-11T20:39:34+00:00
 failure,segment,src,dst,locator,loop_us,local_us,remote_us,repair_us,spans,error,trial,loop_zebra_us,local_zebra_us,remote_zebra_us,repair_zebra_us,spans_zebra,error_zebra,probe_runs,probe_windows,probe_loop_us,probe_reply_loop_us,probe_in_loop,probe_te_in_loop,probe_lost_in_loop,probe_te_elsewhere,probe_lost_detection,probe_lost_reply,probe_lost_repair,probe_lost,probe_unreachable,probe_errors,probe_rtt_us,probe_events
 DNVR-KSCY,FW->DPI,LOSA,SNVA,fc00:0:9::/48,0,0,0,0,delivered 0.000..6000.000,,000,0,0,0,0,delivered 0.000..6000.000,,icmp6,loopback,0,0,0,0,0,0,0,0,0,0,0,0,365,
-DNVR-KSCY,DPI->NAT,SNVA,KSCY,fc00:0:6::/48,0,0,0,117896,repair DNVR 0.000..117.896; delivered 117.896..6000.000,,000,0,0,0,117593,repair DNVR 0.000..117.593; delivered 117.593..6000.000,,icmp6,loopback,0,0,0,0,0,0,0,0,0,0,0,0,405,
+DNVR-KSCY,DPI->NAT,SNVA,KSCY,fc00:0:6::/48,0,0,0,117882,repair DNVR 0.000..117.882; delivered 117.882..6000.000,,000,0,0,0,117593,repair DNVR 0.000..117.593; delivered 117.593..6000.000,,icmp6,loopback,0,0,0,0,0,0,0,0,0,0,0,0,405,
 DNVR-KSCY,NAT->LB,KSCY,CHIN,fc00:0:2::/48,0,0,0,0,delivered 0.000..6000.000,,000,0,0,0,0,delivered 0.000..6000.000,,icmp6,loopback,0,0,0,0,0,0,0,0,0,0,0,0,285,
 DNVR-KSCY,FW->DPI,LOSA,SNVA,fc00:0:9::/48,0,0,0,0,delivered 0.000..6000.000,,001,0,0,0,0,delivered 0.000..6000.000,,icmp6,loopback,0,0,0,0,0,0,0,0,0,0,0,0,278,
 DNVR-KSCY,DPI->NAT,SNVA,KSCY,fc00:0:6::/48,2984,2727,257,118160,repair DNVR 0.000..118.160; loop SNVA-DNVR 118.160..120.887; loop SNVA-LOSA 120.887..121.144; delivered 121.144..6000.000,,001,2799,2774,25,117947,repair DNVR 0.000..117.947; loop SNVA-DNVR 117.947..120.721; loop SNVA-LOSA 120.721..120.746; delivered 120.746..6000.000,,icmp6,loopback,3208,0,1,1,0,0,0,0,0,0,0,0,280,
@@ -17,4 +17,4 @@ IPLS-KSCY,DPI->NAT,SNVA,KSCY,fc00:0:6::/48,0,0,0,0,delivered 0.000..6000.000,,00
 IPLS-KSCY,NAT->LB,KSCY,CHIN,fc00:0:2::/48,0,0,0,120934,repair KSCY 0.000..120.934; delivered 120.934..6000.000,,000,0,0,0,120838,repair KSCY 0.000..120.838; delivered 120.838..6000.000,,icmp6,loopback,0,0,0,0,0,0,0,0,0,0,0,0,172,
 IPLS-KSCY,FW->DPI,LOSA,SNVA,fc00:0:9::/48,0,0,0,0,delivered 0.000..6000.000,,001,0,0,0,0,delivered 0.000..6000.000,,icmp6,loopback,0,0,0,0,0,0,0,0,0,0,0,0,378,
 IPLS-KSCY,DPI->NAT,SNVA,KSCY,fc00:0:6::/48,0,0,0,0,delivered 0.000..6000.000,,001,0,0,0,0,delivered 0.000..6000.000,,icmp6,loopback,0,0,0,0,0,0,0,0,0,0,0,0,407,
-IPLS-KSCY,NAT->LB,KSCY,CHIN,fc00:0:2::/48,4553,4553,0,122586,repair KSCY 0.000..122.586; loop KSCY-HSTN 122.586..127.139; delivered 127.139..6000.000,,001,4577,4577,0,122453,repair KSCY 0.000..122.453; loop KSCY-HSTN 122.453..127.030; delivered 127.030..6000.000,,icmp6,loopback,4010,1182,1,1,0,0,0,0,0,0,0,1,326,E105 0.420
+IPLS-KSCY,NAT->LB,KSCY,CHIN,fc00:0:2::/48,4553,4553,0,122586,repair KSCY 0.000..122.586; loop KSCY-HSTN 122.586..127.139; delivered 127.139..6000.000,,001,4577,4577,0,122453,repair KSCY 0.000..122.453; loop KSCY-HSTN 122.453..127.030; delivered 127.030..6000.000,,icmp6,loopback,4010,1182,1,1,0,0,0,0,0,0,0,1,326,ENOBUFS 0.420 before KSCY detected
