@@ -1,30 +1,30 @@
 #!spec_sha256=c9731ff146e1990eb2f1ee6486b11af9126eb852dd55e7ba665b123b818eebc7
-#!code_commit=8e65a33
+#!code_commit=3a642ce
 #!code_dirty=True
 #!seed=20260819
 #!python=3.14.4
 #!networkx=3.6.1
-#!generated_utc=2026-10-11T16:00:55+00:00
-failure,trial,router,role,detection_us,adj_down_us,regen_us,origination_us,receipt_us,receipt_from,receipt_iface,reflood_us,theta_us,spread_us,routes_installed,routes_expected,theta_after_info_us,install_SNVA_us,zebra_send_SNVA_us,zebra_result_SNVA_us,zebra_requests_SNVA,zebra_first_SNVA_us,zebra_other_table_SNVA,zebra_other_SNVA_us,install_minus_result_SNVA_us,reprogrammed_SNVA,repair_SNVA_us,install_KSCY_us,zebra_send_KSCY_us,zebra_result_KSCY_us,zebra_requests_KSCY,zebra_first_KSCY_us,zebra_other_table_KSCY,zebra_other_KSCY_us,install_minus_result_KSCY_us,reprogrammed_KSCY,repair_KSCY_us,install_CHIN_us,zebra_send_CHIN_us,zebra_result_CHIN_us,zebra_requests_CHIN,zebra_first_CHIN_us,zebra_other_table_CHIN,zebra_other_CHIN_us,install_minus_result_CHIN_us,reprogrammed_CHIN,repair_CHIN_us
-DNVR-KSCY,000,ATLA,router,,,,,,,,,158939,0,1,1,,158939,158792,159527,1,158792,,,-588,0,,,,,0,,,,,0,,,,,0,,,,,0,
-DNVR-KSCY,000,CHIN,router,,,,,,,,,,,0,0,,,,,0,,,,,0,,,,,0,,,,,0,,,,,0,,,,,0,
-DNVR-KSCY,000,DNVR,failing endpoint,0,,,,,,,,143942,52,2,2,,,,,0,,,,,0,,143994,142667,143054,1,142667,100,23165,940,0,1849,143942,142663,143029,1,142663,100,23162,913,0,1893
-DNVR-KSCY,000,HSTN,router,,,,,,,,,,,0,0,,,,,0,,,,,0,,,,,0,,,,,0,,,,,0,,,,,0,
-DNVR-KSCY,000,IPLS,router,,,,,,,,,,,0,0,,,,,0,,,,,0,,,,,0,,,,,0,,,,,0,,,,,0,
-DNVR-KSCY,000,KSCY,peer endpoint,1357,,,,,,,,141251,0,1,1,,141251,141004,141739,1,141004,100,24061,-488,0,1555,,,,0,,,,,0,,,,,0,,,,,0,
-DNVR-KSCY,000,LOSA,router,,,,,,,,,147358,82,2,2,,,,,0,,,,,0,,147440,147088,147638,1,147088,,,-198,0,,147358,147083,147605,1,147083,,,-247,0,
-DNVR-KSCY,000,NYCM,router,,,,,,,,,146704,0,1,1,,146704,146352,153738,1,146352,,,-7034,0,,,,,0,,,,,0,,,,,0,,,,,0,
-DNVR-KSCY,000,SNVA,router,,,,,,,,,142523,39,2,2,,,,,0,,,,,0,,142562,142152,143052,1,142152,,,-490,0,,142523,142150,143034,1,142150,,,-511,0,
-DNVR-KSCY,000,STTL,router,,,,,,,,,146201,122,2,2,,,,,0,,,,,0,,146323,145661,153142,1,145661,,,-6819,0,,146201,145659,153115,1,145659,,,-6914,0,
-DNVR-KSCY,000,WASH,router,,,,,,,,,,,0,0,,,,,0,,,,,0,,,,,0,,,,,0,,,,,0,,,,,0,
-DNVR-KSCY,001,ATLA,router,,,,,,,,,143305,0,1,1,,143305,136684,137119,1,136684,,,6186,0,,,,,0,,,,,0,,,,,0,,,,,0,
-DNVR-KSCY,001,CHIN,router,,,,,,,,,,,0,0,,,,,0,,,,,0,,,,,0,,,,,0,,,,,0,,,,,0,
-DNVR-KSCY,001,DNVR,failing endpoint,0,,,,,,,,132982,743,2,2,,,,,0,,,,,0,,133725,130516,131138,1,130516,100,11398,2587,0,413,132982,130510,131014,1,130510,100,11395,1968,0,464
-DNVR-KSCY,001,HSTN,router,,,,,,,,,,,0,0,,,,,0,,,,,0,,,,,0,,,,,0,,,,,0,,,,,0,
-DNVR-KSCY,001,IPLS,router,,,,,,,,,,,0,0,,,,,0,,,,,0,,,,,0,,,,,0,,,,,0,,,,,0,
-DNVR-KSCY,001,KSCY,peer endpoint,3641,,,,,,,,147906,0,1,1,,147906,145803,146719,1,145803,100,12587,1187,0,3943,,,,0,,,,,0,,,,,0,,,,,0,
-DNVR-KSCY,001,LOSA,router,,,,,,,,,172328,191,2,2,,,,,0,,,,,0,,172519,171643,172459,1,171643,,,60,0,,172328,171636,172406,1,171636,,,-78,0,
-DNVR-KSCY,001,NYCM,router,,,,,,,,,148085,0,1,1,,148085,144232,151983,1,144232,,,-3898,0,,,,,0,,,,,0,,,,,0,,,,,0,
-DNVR-KSCY,001,SNVA,router,,,,,,,,,154117,171,2,2,,,,,0,,,,,0,,154288,151178,154539,1,151178,,,-251,0,,154117,151175,154512,1,151175,,,-395,0,
-DNVR-KSCY,001,STTL,router,,,,,,,,,132002,1837,2,2,,,,,0,,,,,0,,133839,126144,134518,1,126144,,,-679,0,,132002,126139,134482,1,126139,,,-2480,0,
-DNVR-KSCY,001,WASH,router,,,,,,,,,,,0,0,,,,,0,,,,,0,,,,,0,,,,,0,,,,,0,,,,,0,
+#!generated_utc=2026-10-11T18:19:44+00:00
+failure,trial,router,role,monitor,detection_us,adj_down_us,regen_us,origination_us,receipt_us,receipt_from,receipt_iface,reflood_us,theta_us,spread_us,routes_installed,routes_expected,theta_after_info_us,install_SNVA_us,zebra_send_SNVA_us,zebra_result_SNVA_us,zebra_requests_SNVA,zebra_first_SNVA_us,zebra_other_table_SNVA,zebra_other_SNVA_us,install_minus_result_SNVA_us,reprogrammed_SNVA,repair_SNVA_us,install_KSCY_us,zebra_send_KSCY_us,zebra_result_KSCY_us,zebra_requests_KSCY,zebra_first_KSCY_us,zebra_other_table_KSCY,zebra_other_KSCY_us,install_minus_result_KSCY_us,reprogrammed_KSCY,repair_KSCY_us,install_CHIN_us,zebra_send_CHIN_us,zebra_result_CHIN_us,zebra_requests_CHIN,zebra_first_CHIN_us,zebra_other_table_CHIN,zebra_other_CHIN_us,install_minus_result_CHIN_us,reprogrammed_CHIN,repair_CHIN_us
+DNVR-KSCY,000,ATLA,router,fifo50,,,,,112519,KSCY,eth2,112945,131216,0,1,1,18697,131216,130940,131382,1,130940,,,-166,0,,,,,0,,,,,0,,,,,0,,,,,0,
+DNVR-KSCY,000,CHIN,router,fifo50,,,,,112538,KSCY,eth4,112943,,,0,0,,,,,0,,,,,0,,,,,0,,,,,0,,,,,0,,,,,0,
+DNVR-KSCY,000,DNVR,failing endpoint,fifo50,0,1290,108728,108767,,,,,122955,83,2,2,14188,,,,0,,,,,0,,123038,122647,123476,1,122647,100,11338,-438,0,635,122955,122641,123441,1,122641,100,11336,-486,0,210
+DNVR-KSCY,000,HSTN,router,fifo50,,,,,109442,KSCY,eth9,112563,,,0,0,,,,,0,,,,,0,,,,,0,,,,,0,,,,,0,,,,,0,
+DNVR-KSCY,000,IPLS,router,fifo50,,,,,109463,KSCY,eth11,109941,,,0,0,,,,,0,,,,,0,,,,,0,,,,,0,,,,,0,,,,,0,
+DNVR-KSCY,000,KSCY,peer endpoint,fifo50,1295,2356,108632,108678,,,,,125046,0,1,1,16368,125046,124746,125301,1,124746,100,12325,-255,0,1575,,,,0,,,,,0,,,,,0,,,,,0,
+DNVR-KSCY,000,LOSA,router,fifo50,,,,,112811,DNVR,eth12,113162,126315,249,2,2,13504,,,,0,,,,,0,,126564,126166,126856,1,126166,,,-292,0,,126315,126159,126815,1,126159,,,-500,0,
+DNVR-KSCY,000,NYCM,router,fifo50,,,,,115078,KSCY,eth5,116247,134286,0,1,1,19208,134286,134027,134429,1,134027,,,-143,0,,,,,0,,,,,0,,,,,0,,,,,0,
+DNVR-KSCY,000,SNVA,router,fifo50,,,,,109405,DNVR,eth7,109916,124147,65,2,2,14742,,,,0,,,,,0,,124212,123846,127922,1,123846,,,-3710,0,,124147,123843,127896,1,123843,,,-3749,0,
+DNVR-KSCY,000,STTL,router,fifo50,,,,,109858,DNVR,eth8,111690,127844,92,2,2,17986,,,,0,,,,,0,,127936,126224,129344,1,126224,,,-1408,0,,127844,126219,129302,1,126219,,,-1458,0,
+DNVR-KSCY,000,WASH,router,fifo50,,,,,114351,KSCY,eth3,114727,,,0,0,,,,,0,,,,,0,,,,,0,,,,,0,,,,,0,,,,,0,
+DNVR-KSCY,001,ATLA,router,fifo50,,,,,111365,KSCY,eth2,111724,132448,0,1,1,21083,132448,131992,133726,1,131992,,,-1278,0,,,,,0,,,,,0,,,,,0,,,,,0,
+DNVR-KSCY,001,CHIN,router,fifo50,,,,,116688,KSCY,eth4,117137,,,0,0,,,,,0,,,,,0,,,,,0,,,,,0,,,,,0,,,,,0,
+DNVR-KSCY,001,DNVR,failing endpoint,fifo50,0,1906,105531,105772,,,,,120196,125,2,2,14424,,,,0,,,,,0,,120321,119674,123053,1,119674,100,10729,-2732,0,392,120196,119670,123014,1,119670,100,10456,-2818,0,437
+DNVR-KSCY,001,HSTN,router,fifo50,,,,,110356,DNVR,eth10,111834,,,0,0,,,,,0,,,,,0,,,,,0,,,,,0,,,,,0,,,,,0,
+DNVR-KSCY,001,IPLS,router,fifo50,,,,,110332,KSCY,eth11,110766,,,0,0,,,,,0,,,,,0,,,,,0,,,,,0,,,,,0,,,,,0,
+DNVR-KSCY,001,KSCY,peer endpoint,fifo50,798,2564,109455,109510,,,,,123162,0,1,1,13652,123162,122830,123917,1,122830,100,11996,-755,0,980,,,,0,,,,,0,,,,,0,,,,,0,
+DNVR-KSCY,001,LOSA,router,fifo50,,,,,109020,DNVR,eth12,109477,128111,233,2,2,19091,,,,0,,,,,0,,128344,127934,128550,1,127934,,,-206,0,,128111,127926,128507,1,127926,,,-396,0,
+DNVR-KSCY,001,NYCM,router,fifo50,,,,,115608,KSCY,eth13,115947,135382,0,1,1,19774,135382,135140,135928,1,135140,,,-546,0,,,,,0,,,,,0,,,,,0,,,,,0,
+DNVR-KSCY,001,SNVA,router,fifo50,,,,,107455,DNVR,eth7,107936,130404,69,2,2,22949,,,,0,,,,,0,,130473,129991,133563,1,129991,,,-3090,0,,130404,129988,133395,1,129988,,,-2991,0,
+DNVR-KSCY,001,STTL,router,fifo50,,,,,106865,DNVR,eth8,107218,126478,96,2,2,19613,,,,0,,,,,0,,126574,126090,129190,1,126090,,,-2616,0,,126478,126084,129150,1,126084,,,-2672,0,
+DNVR-KSCY,001,WASH,router,fifo50,,,,,114166,KSCY,eth3,114536,,,0,0,,,,,0,,,,,0,,,,,0,,,,,0,,,,,0,,,,,0,

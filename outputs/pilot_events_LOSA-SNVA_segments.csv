@@ -1,14 +1,14 @@
 #!spec_sha256=c9731ff146e1990eb2f1ee6486b11af9126eb852dd55e7ba665b123b818eebc7
-#!code_commit=8e65a33
+#!code_commit=3a642ce
 #!code_dirty=True
 #!seed=20260819
 #!python=3.14.4
 #!networkx=3.6.1
-#!generated_utc=2026-10-11T16:00:54+00:00
+#!generated_utc=2026-10-11T18:19:43+00:00
 failure,segment,src,dst,locator,loop_us,local_us,remote_us,repair_us,spans,error,trial,loop_zebra_us,local_zebra_us,remote_zebra_us,repair_zebra_us,spans_zebra,error_zebra
-LOSA-SNVA,FW->DPI,LOSA,SNVA,fc00:0:9::/48,0,0,0,128552,repair LOSA 0.000..128.552; delivered 128.552..6000.000,,000,0,0,0,128057,repair LOSA 0.000..128.057; delivered 128.057..6000.000,
+LOSA-SNVA,FW->DPI,LOSA,SNVA,fc00:0:9::/48,0,0,0,126228,repair LOSA 0.000..126.228; delivered 126.228..6000.000,,000,0,0,0,125883,repair LOSA 0.000..125.883; delivered 125.883..6000.000,
 LOSA-SNVA,DPI->NAT,SNVA,KSCY,fc00:0:6::/48,0,0,0,0,delivered 0.000..6000.000,,000,0,0,0,0,delivered 0.000..6000.000,
 LOSA-SNVA,NAT->LB,KSCY,CHIN,fc00:0:2::/48,0,0,0,0,delivered 0.000..6000.000,,000,0,0,0,0,delivered 0.000..6000.000,
-LOSA-SNVA,FW->DPI,LOSA,SNVA,fc00:0:9::/48,2122,2122,0,127843,repair LOSA 0.000..127.843; loop LOSA-HSTN 127.843..129.965; delivered 129.965..6000.000,,001,2219,2219,0,127396,repair LOSA 0.000..127.396; loop LOSA-HSTN 127.396..129.615; delivered 129.615..6000.000,
+LOSA-SNVA,FW->DPI,LOSA,SNVA,fc00:0:9::/48,0,0,0,124564,repair LOSA 0.000..124.564; delivered 124.564..6000.000,,001,0,0,0,124172,repair LOSA 0.000..124.172; delivered 124.172..6000.000,
 LOSA-SNVA,DPI->NAT,SNVA,KSCY,fc00:0:6::/48,0,0,0,0,delivered 0.000..6000.000,,001,0,0,0,0,delivered 0.000..6000.000,
 LOSA-SNVA,NAT->LB,KSCY,CHIN,fc00:0:2::/48,0,0,0,0,delivered 0.000..6000.000,,001,0,0,0,0,delivered 0.000..6000.000,
