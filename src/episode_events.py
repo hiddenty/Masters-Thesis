@@ -227,7 +227,15 @@ def main(argv=None) -> int:
         ap.error(f"no captures under {path}")
     rows, bad = [], 0
     for stem in stems:
-        a = analyse(G, stem, args.failure)
+        try:
+            a = analyse(G, stem, args.failure)
+        except Exception as exc:          # one unreadable episode must not hide the rest
+            import traceback
+            where = traceback.extract_tb(exc.__traceback__)[-1]
+            print(f"\n{stem}: ERROR {type(exc).__name__}: {exc} "
+                  f"({Path(where.filename).name}:{where.lineno})")
+            bad += 1
+            continue
         report(a)
         rows += a["rows"]
         bad += bool(a["problems"])

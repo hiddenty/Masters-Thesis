@@ -180,3 +180,15 @@ def test_the_command_line_writes_one_row_per_router(G, tmp_path, capsys):
     rows = list(csv.DictReader(l for l in open(out) if not l.startswith("#")))
     assert len(rows) == 2 * G.number_of_nodes()
     assert "2 of 2 episodes complete" in capsys.readouterr().out
+
+
+def test_an_unreadable_episode_is_reported_and_the_rest_written(G, tmp_path, capsys):
+    k, f, _ = SE.build(G, "DNVR-KSCY")
+    write(tmp_path, "DNVR-KSCY", k, f, "000")
+    write(tmp_path, "DNVR-KSCY", ["not a capture line"], f, "001")
+    out = tmp_path / "events.csv"
+    assert EE.main([str(tmp_path / "DNVR-KSCY"), "--csv", str(out)]) == 1
+    text = capsys.readouterr().out
+    assert "001: ERROR ValueError" in text and "1 of 2 episodes complete" in text
+    rows = list(csv.DictReader(l for l in open(out) if not l.startswith("#")))
+    assert {r["trial"] for r in rows} == {"000"}
