@@ -261,10 +261,10 @@ def test_the_container_mark_prints_each_size_and_the_zone(tmp_path):
 
 
 def test_zebra_programming_is_the_request_behind_the_installation(G):
-    """In the pilot zebra re-requested the endpoints' routes 10-18 ms after
-    the failure, long before SPF. The programming event is the last request
-    at or before the kernel's installation, and its result is the one with
-    the same context; the withdrawal and the early request are counted."""
+    """The programming event is the last main-table request at or before the
+    kernel's installation, and its result is the one that carries the same
+    context; the withdrawal and an earlier request are counted. A request
+    whose result is missing has no result, rather than another's."""
     p = "fc00:0:9::/48"
     z = lambda t, msg: SE.fline("LOSA", SE.T0 + t, "ZEBRA", msg)
     lines = [z(500, f"0:{p} Dplane route update ctx 0xaaaa op ROUTE_DELETE"),
@@ -278,9 +278,48 @@ def test_zebra_programming_is_the_request_behind_the_installation(G):
     d = RL.programming(dp, SE.T0 + 20_250)
     assert (d["withdrawn_us"], d["first_us"], d["send_us"], d["result_us"]) == (
         SE.T0 + 500, SE.T0 + 15_000, SE.T0 + 20_000, SE.T0 + 20_300)
-    assert (d["requests"], d["op"], d["result"]) == (2, "ROUTE_INSTALL", "SUCCESS")
+    assert (d["requests"], d["op"], d["result"], d["other"]) == (2, "ROUTE_INSTALL", "SUCCESS", [])
     first = RL.programming(dp)          # no installation time: the first request
-    assert (first["send_us"], first["result_us"]) == (SE.T0 + 15_000, SE.T0 + 20_100)
+    assert (first["send_us"], first["result_us"]) == (SE.T0 + 15_000, None)
+
+
+def test_a_repair_table_request_is_not_a_programming_request(G):
+    """DNVR in the second pilot (DNVR-KSCY 000, KSCY's locator): zebra's
+    request at +11.035 ms was for table 100, which only its result line
+    names; the main-table request behind the installation came at
+    +122.231 ms."""
+    p = "fc00:0:6::/48"
+    z = lambda t, msg: SE.fline("DNVR", SE.T0 + t, "ZEBRA", msg)
+    lines = [z(10_754, f"0:254:{p}: Failed to enqueue dataplane install"),
+             z(11_035, f"0:{p} Dplane route update ctx 0x789102af6020 op ROUTE_UPDATE"),
+             z(11_244, f"default(0:100):{p} Processing dplane result ctx 0x789102af6020, "
+                       f"op ROUTE_UPDATE result SUCCESS"),
+             z(122_231, f"0:{p} Dplane route update ctx 0x789102af6490 op ROUTE_UPDATE"),
+             z(122_442, f"default(0:254):{p} Processing dplane result ctx 0x789102af6490, "
+                        f"op ROUTE_UPDATE result SUCCESS")]
+    x = RL.episode(G, parse(lines).entries, "DNVR-KSCY", SE.T0, prefixes=[p])
+    dp = x["dplane"][("DNVR", ipaddress.IPv6Network(p))]
+    for theta in (SE.T0 + 122_409, None):
+        d = RL.programming(dp, theta)
+        assert (d["send_us"], d["result_us"], d["requests"], d["first_us"]) == (
+            SE.T0 + 122_231, SE.T0 + 122_442, 1, SE.T0 + 122_231)
+        assert d["other"] == [(100, SE.T0 + 11_035)]
+
+
+def test_a_reused_context_pairs_each_request_with_its_own_result(G):
+    """zebra frees a context after its result and reuses the memory: the
+    same pointer appears for the table-100 request and the later main-table
+    one."""
+    p = "fc00:0:6::/48"
+    z = lambda t, msg: SE.fline("DNVR", SE.T0 + t, "ZEBRA", msg)
+    lines = [z(11_000, f"0:{p} Dplane route update ctx 0xfeed op ROUTE_UPDATE"),
+             z(11_200, f"default(0:100):{p} Processing dplane result ctx 0xfeed, op ROUTE_UPDATE result SUCCESS"),
+             z(122_000, f"0:{p} Dplane route update ctx 0xfeed op ROUTE_UPDATE"),
+             z(122_400, f"default(0:254):{p} Processing dplane result ctx 0xfeed, op ROUTE_UPDATE result SUCCESS")]
+    x = RL.episode(G, parse(lines).entries, "DNVR-KSCY", SE.T0, prefixes=[p])
+    qs = RL.requests(x["dplane"][("DNVR", ipaddress.IPv6Network(p))])
+    assert [(q["send_us"] - SE.T0, q["table"], q["result_us"] - SE.T0) for q in qs] == [
+        (11_000, 100, 11_200), (122_000, 254, 122_400)]
 
 
 def test_ipv4_routes_in_zebra_lines_are_read_not_fatal(G):

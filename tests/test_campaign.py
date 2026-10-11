@@ -111,6 +111,18 @@ def test_capture_surfaces_unparsed_lines(G):
     assert len(ev) == 1 and ev[0]["ok"] is False
 
 
+def test_multipath_next_hops_are_not_counted_as_unparsed(G, monkeypatch, tmp_path):
+    """The second pilot's LOSA-SNVA episodes each reported "2 unparsed
+    monitor lines": NYCM's two next hops for the failed link's subnet."""
+    text = ("NYCM\t[2026-10-11T08:58:01.100000] Deleted fc00:bbbb:b::/64 proto isis metric 20 pref medium\n"
+            "NYCM\t\tnexthop via fe80::a8c1:abff:fe27:cbc0 dev eth13 weight 1 \n"
+            "NYCM\t\tnexthop via fe80::a8c1:abff:fe18:aadb dev eth5 weight 1 \n"
+            "ATLA\tunexpected iproute2 output\n")
+    ev = C.parse_capture(G, text)
+    assert sum(1 for e in ev if not e["ok"] and not e.get("continuation")) == 1
+    assert sum(1 for e in ev if e.get("continuation")) == 2
+
+
 def test_capture_ignores_lines_without_a_node_tag(G):
     assert C.parse_capture(G, "no tab here\n") == []
 

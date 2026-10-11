@@ -67,19 +67,23 @@ LAB_NAME = "abilene-srv6"
 DATA_PLANE_BLOCK = "fc00::/16"
 REJECT_TABLE = 200
 
-# Router logging, one file per daemon. In the first pilot (11 October 2026)
-# all daemons shared /tmp/frr.log: zebra created it and mgmtd opened it, but
-# isisd and staticd could not ("can't open logfile" when vtysh -b applied
-# the line), on a VM with fs.protected_regular = 2, under which an O_CREAT
-# open of an existing file in a sticky world-writable directory fails unless
-# the opener or the directory's owner owns it. Each daemon now creates its own
-# file, so none opens a file another created. /tmp because the image has no
-# /var/log/frr and the daemons, running as frr, open the files themselves.
-# The debug set is the smallest that records receipt, origination and
-# programming: spf-events and route-events stay off, since they log every
-# vertex and every route of every SPF run, inside the computation whose
-# timing is being measured.
-LOG_FILES = {"zebra": "/tmp/frr-zebra.log", "isisd": "/tmp/frr-isisd.log"}
+# Router logging, one file per daemon, in /var/run/frr. Two arrangements in
+# /tmp failed for isisd on 11 October 2026. With one shared /tmp/frr.log,
+# zebra created the file and mgmtd opened it, but isisd and staticd answered
+# "can't open logfile" when vtysh -b applied the line. With one file per
+# daemon, zebra created /tmp/frr-zebra.log, while /tmp/frr-isisd.log never
+# appeared although isisd's running config named it (FRR records the file
+# name before it tries the open). zebra and isisd both run as uid 100 in all
+# four ids, so neither ownership nor fs.protected_regular (2 on the VM)
+# accounts for the difference; the cause is not established. /var/run/frr
+# belongs to frr, and every daemon creates its pid file and vty socket there
+# under the same identity it opens the log with, so isisd is known to create
+# files in it. The debug set is the smallest that records receipt,
+# origination and programming: spf-events and route-events stay off, since
+# they log every vertex and every route of every SPF run, inside the
+# computation whose timing is being measured.
+LOG_DIR = "/var/run/frr"
+LOG_FILES = {"zebra": f"{LOG_DIR}/zebra.log", "isisd": f"{LOG_DIR}/isisd.log"}
 LOG_TAGS = {"zebra": "ZEBRA", "isisd": "ISIS"}     # each daemon's line prefix
 LOG_PRECISION = 6
 LOG_CONFIG = (*(f"log daemon {d} file {f} debugging" for d, f in LOG_FILES.items()),

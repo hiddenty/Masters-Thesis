@@ -378,6 +378,15 @@ def test_the_running_settings_cover_every_emitted_line():
 
 def test_no_two_daemons_share_a_log_file():
     """isisd and staticd could not open the file zebra had created in the
-    first pilot (fs.protected_regular = 2 on the VM)."""
+    first pilot."""
     assert len(set(TB.LOG_FILES.values())) == len(TB.LOG_FILES)
     assert set(TB.LOG_TAGS) == set(TB.LOG_FILES)
+
+
+def test_the_logs_are_where_the_daemons_keep_their_pid_files():
+    """In /tmp isisd created no file at all in the second attempt (11 October
+    2026). /var/run/frr is the image's frr-owned run-state directory, where
+    every daemon creates its pid file and vty socket."""
+    for path in TB.LOG_FILES.values():
+        assert path.startswith(TB.LOG_DIR + "/") and TB.LOG_DIR == "/var/run/frr"
+        assert not path.startswith("/tmp/")

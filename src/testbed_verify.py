@@ -250,13 +250,34 @@ def log_summary(node: str) -> dict:
         return {"files": {}, "zone": "", "error": out.strip()[:120]}
 
 
+def log_complaints(text: str) -> list[str]:
+    """A daemon's refusal of a logging line, as the container's startup
+    output records it: the daemon's own "can't open logfile <path>", relayed
+    by vtysh -b, and vtysh's "line N: Failure to communicate[13] to <daemon>,
+    line: log ..." naming the daemon."""
+    return [l.strip() for l in text.splitlines()
+            if "can't open logfile" in l
+            or ("Failure to communicate" in l and ", line: log " in l)]
+
+
+def startup_output(node: str) -> str:
+    r = subprocess.run(["docker", "logs", f"clab-{LAB}-{node.lower()}"],
+                       capture_output=True, text=True, timeout=30)
+    return r.stdout + r.stderr
+
+
 def router_logging(G) -> list[str]:
     """The logging lines took effect: FRR skips a line it rejects at startup,
     and a log written to the second rather than the microsecond would be
-    useless for timing receipt and origination."""
+    useless for timing receipt and origination. A missing file comes with
+    the daemon's own complaint from the startup output, when it made one."""
     problems = []
     for v in sorted(G):
-        problems += logging_problems(v, vtysh(v, "show running-config"), log_summary(v))
+        found = logging_problems(v, vtysh(v, "show running-config"), log_summary(v))
+        if any(p.endswith("does not exist") for p in found):
+            found += [f"{v}: startup output: {c}"
+                      for c in log_complaints(startup_output(v))[:4]]
+        problems += found
     return problems
 
 

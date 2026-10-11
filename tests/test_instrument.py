@@ -55,6 +55,14 @@ def test_unparsed_lines_are_reported_not_dropped():
     assert len(ev) == 1 and ev[0]["ok"] is False and ev[0]["raw"]
 
 
+def test_a_multipath_next_hop_line_is_a_continuation_not_unparsed():
+    """In the second pilot (11 October 2026) NYCM printed its route to the
+    LOSA-SNVA link subnet, which it reaches at equal cost through CHIN and
+    WASH, as the route's line and one line per next hop."""
+    ev = I.parse_monitor("\tnexthop via fe80::a8c1:abff:fe27:cbc0 dev eth13 weight 1 \n")
+    assert len(ev) == 1 and ev[0]["ok"] is False and ev[0]["continuation"] is True
+
+
 def test_timestamps_are_ordered_and_monotone():
     text = "\n".join(
         f"[2026-09-03T10:15:3{i}.000000] fc00:aaaa::{i} via fe80::1 "

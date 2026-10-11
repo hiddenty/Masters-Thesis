@@ -209,6 +209,65 @@ def test_a_synthetic_local_loop(G, tmp_path):
     assert (fw["loop_us"], fw["local_us"], fw["remote_us"], fw["repair_us"]) == (
         t_hstn - t_losa, t_hstn - t_losa, 0, t_losa)
     assert seg["DPI->NAT"]["loop_us"] == seg["NAT->LB"]["loop_us"] == 0
+    # every zebra request is 400 us before its installation: the same loop,
+    # and the repair ends 400 us earlier
+    assert (fw["loop_zebra_us"], fw["local_zebra_us"], fw["repair_zebra_us"], fw["error_zebra"]) == (
+        t_hstn - t_losa, t_hstn - t_losa, t_losa - 400, "")
+
+
+def late_hstn(G, k, want, late_us):
+    """The synthetic LOSA-SNVA capture with HSTN's installation printed
+    `late_us` later, its zebra lines unchanged."""
+    key = next(key for key in EE.chain_routes(G, "LOSA-SNVA") if key[0] == "HSTN")
+    p, dev = key[1], EE.chain_routes(G, "LOSA-SNVA")[key]["post_dev"]
+    at = want["install"][("HSTN", "SNVA")]
+    return [l for l in k if not (l.startswith("HSTN") and f"{p} nhid" in l)] + [
+        SE.kline("HSTN", SE.T0 + at + late_us, f"{p} nhid 31 via fe80::2 dev {dev} {SE.TAIL}")]
+
+
+def test_a_late_monitor_is_flagged_and_the_requests_give_the_loop(G, tmp_path, capsys):
+    """DNVR-KSCY 001 in the second pilot: STTL's route to KSCY was printed by
+    the monitor 2.156 ms after zebra had processed the kernel's
+    acknowledgement. Here HSTN's installation is printed 2.4 ms after its
+    result; the loop from the requests is the true 101.4 ms, the one from
+    the monitor 2.6 ms longer."""
+    k, f, want = SE.build(G, "LOSA-SNVA")
+    a = EE.analyse(G, write(tmp_path, "LOSA-SNVA", late_hstn(G, k, want, 2_600), f))
+    rows = {r["router"]: r for r in a["rows"]}
+    assert rows["HSTN"]["install_minus_result_SNVA_us"] == 2_400
+    assert rows["LOSA"]["install_minus_result_SNVA_us"] == -200
+    fw = {g["segment"]: g for g in a["segments"]}["FW->DPI"]
+    true_loop = want["install"][("HSTN", "SNVA")] - want["install"][("LOSA", "SNVA")]
+    assert (fw["loop_us"], fw["loop_zebra_us"]) == (true_loop + 2_600, true_loop)
+    EE.report(a)
+    out = capsys.readouterr().out
+    assert "MONITOR LATE: printed 2.400 ms after zebra's result" in out
+    assert f"from zebra's requests: loop {CP.fmt_ms(true_loop)} ms" in out
+
+
+def test_a_repair_table_request_is_shown_apart(G, tmp_path, capsys):
+    """zebra's table-100 request at a PLR soon after the failure is neither
+    the programming request nor an earlier one of it."""
+    k, f, want = SE.build(G, "LOSA-SNVA")
+    p = "fc00:0:9::/48"
+    f = f + [SE.fline("LOSA", SE.T0 + 10_400, "ZEBRA", f"0:{p} Dplane route update ctx 0xabc op ROUTE_UPDATE"),
+             SE.fline("LOSA", SE.T0 + 10_600, "ZEBRA",
+                      f"default(0:100):{p} Processing dplane result ctx 0xabc, op ROUTE_UPDATE result SUCCESS")]
+    a = EE.analyse(G, write(tmp_path, "LOSA-SNVA", k, f))
+    r = {r["router"]: r for r in a["rows"]}["LOSA"]
+    assert (r["zebra_requests_SNVA"], r["zebra_other_table_SNVA"], r["zebra_other_SNVA_us"]) == (
+        1, 100, 10_400)
+    assert r["zebra_send_SNVA_us"] == want["install"][("LOSA", "SNVA")] - 400
+    EE.report(a)
+    out = capsys.readouterr().out
+    assert "(table 100 request at +10.400)" in out and "earlier" not in out
+
+
+def test_without_router_logs_there_is_no_zebra_loop(G, tmp_path):
+    k, _, _ = SE.build(G, "LOSA-SNVA", frr=False)
+    a = EE.analyse(G, write(tmp_path, "LOSA-SNVA", k, None))
+    for g in a["segments"]:
+        assert g["loop_zebra_us"] is None and g["error_zebra"] == "no router log"
 
 
 # Installation times of the 11 October pilot (kernel capture, R4a), in us
@@ -248,3 +307,43 @@ def test_the_pilot_loops(G, tmp_path, failure, trial, segment, loop, local, repa
     g = {x["segment"]: x for x in a["segments"]}[segment]
     assert (g["loop_us"], g["local_us"], g["remote_us"], g["repair_us"]) == (
         loop, local, loop - local, repair)
+
+
+# DNVR-KSCY 001 of the second pilot (11 October 2026, zebra logs only), in us
+# after t0: the kernel's installation, zebra's request and its result.
+PILOT2 = {("ATLA", "SNVA"): (126_613, 125_595, 126_107),
+          ("DNVR", "KSCY"): (126_969, 124_165, 137_071),
+          ("DNVR", "CHIN"): (125_019, 124_159, 137_042),
+          ("KSCY", "SNVA"): (133_970, 133_625, 134_083),
+          ("LOSA", "KSCY"): (136_136, 135_578, 136_482),
+          ("LOSA", "CHIN"): (135_778, 135_572, 136_449),
+          ("NYCM", "SNVA"): (136_962, 136_353, 137_795),
+          ("SNVA", "KSCY"): (130_825, 130_441, 131_823),
+          ("SNVA", "CHIN"): (130_771, 130_438, 131_800),
+          ("STTL", "KSCY"): (134_698, 130_570, 132_542),
+          ("STTL", "CHIN"): (131_451, 130_565, 132_516)}
+
+
+def test_the_second_pilots_loop_from_the_monitor_and_from_zebra(G, tmp_path):
+    """The monitor gives 9.167 ms on DPI->NAT (DNVR-SNVA 3.856 through the
+    PLR, then SNVA-LOSA 5.311), as printed on the VM. zebra's requests give
+    11.413 ms (6.276 and 5.137): DNVR's request for KSCY came 2.804 ms
+    before the monitor printed the route, and STTL's route to KSCY was
+    printed 2.156 ms after zebra's result."""
+    k = pilot_capture(G, "DNVR-KSCY", {key: t[0] for key, t in PILOT2.items()})
+    f = []
+    for i, ((v, p), r) in enumerate(EE.chain_routes(G, "DNVR-KSCY").items()):
+        _, req, res = PILOT2[(v, r["dest"])]
+        ctx = f"0x7f00{i:04x}"
+        f += [SE.fline(v, SE.T0 + req, "ZEBRA", f"0:{p} Dplane route update ctx {ctx} op ROUTE_UPDATE"),
+              SE.fline(v, SE.T0 + res, "ZEBRA", f"default(0:254):{p} Processing dplane result "
+                                                f"ctx {ctx}, op ROUTE_UPDATE result SUCCESS")]
+    a = EE.analyse(G, write(tmp_path, "DNVR-KSCY", k, f, "001"))
+    g = {x["segment"]: x for x in a["segments"]}["DPI->NAT"]
+    assert (g["loop_us"], g["local_us"], g["remote_us"], g["repair_us"]) == (
+        9_167, 3_856, 5_311, 126_969)
+    assert (g["loop_zebra_us"], g["local_zebra_us"], g["remote_zebra_us"], g["repair_zebra_us"]) == (
+        11_413, 6_276, 5_137, 124_165)
+    rows = {r["router"]: r for r in a["rows"]}
+    assert rows["STTL"]["install_minus_result_KSCY_us"] == 2_156
+

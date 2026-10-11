@@ -66,3 +66,35 @@ def test_the_container_summary_counts_each_daemons_lines(tmp_path):
     assert got["zone"] == "+0000"
     assert got["files"][str(z)] == {"exists": True, "lines": 3, "tagged": 2, "last": ZLINE}
     assert got["files"][str(tmp_path / "none")]["exists"] is False
+
+
+# What the containers printed at startup in the first pilot (11 October 2026),
+# when every daemon was given the shared /tmp/frr.log.
+STARTUP = """\
+2026/10/11 06:48:46 WATCHFRR: [ZCJ3S-SPH5S] isisd state -> down : initial connection attempt failed
+Configuration file[/etc/frr/frr.conf] processing failure: 11
+can't open logfile /tmp/frr.log
+line 12: Failure to communicate[13] to isisd, line: log file /tmp/frr.log debugging
+can't open logfile /tmp/frr.log
+line 12: Failure to communicate[13] to staticd, line: log file /tmp/frr.log debugging
+[42|isisd] Configuration file[/etc/frr/frr.conf] processing failure: 13
+"""
+
+
+def test_a_daemons_refusal_is_found_in_the_startup_output():
+    assert TV.log_complaints(STARTUP) == [
+        "can't open logfile /tmp/frr.log",
+        "line 12: Failure to communicate[13] to isisd, line: log file /tmp/frr.log debugging",
+        "can't open logfile /tmp/frr.log",
+        "line 12: Failure to communicate[13] to staticd, line: log file /tmp/frr.log debugging"]
+
+
+def test_a_missing_log_brings_the_daemons_complaint(monkeypatch):
+    G = ["LOSA"]
+    monkeypatch.setattr(TV, "vtysh", lambda v, cmd: RUNNING)
+    monkeypatch.setattr(TV, "log_summary", lambda v: summary(files={IF: {"exists": False}}))
+    monkeypatch.setattr(TV, "startup_output", lambda v: STARTUP.replace("/tmp/frr.log", IF))
+    got = TV.router_logging(G)
+    assert got[0] == f"LOSA: {IF} does not exist"
+    assert got[1] == f"LOSA: startup output: can't open logfile {IF}"
+    assert len(got) == 5

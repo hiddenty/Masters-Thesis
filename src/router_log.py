@@ -12,7 +12,7 @@ capture/<failure>/<trial>.frr.
 File format. One header per router and log file, then that file's lines,
 each tagged with the router's name and a tab as the monitor capture is:
 
-  #!frrlog node=DNVR file=/tmp/frr-isisd.log from=48211 size=51960 tz=+0000 status=ok
+  #!frrlog node=DNVR file=/var/run/frr/isisd.log from=48211 size=51960 tz=+0000 status=ok
   DNVR\t2026/10/11 07:10:00.123456 ISIS: [QZG7B-NWRZB] ISIS-Upd (1): Rcvd L2 LSP ...
 
 An FRR line is the legacy file format of FRR 10.2.1 (lib/zlog_targets.c,
@@ -53,9 +53,14 @@ capture (capture rule R3):
       endpoint's fragment 0 at or above that endpoint's post-failure sequence
       number; acceptance is confirmed by the router's own retransmission of
       the same LSP (reflooding), whose delay is reported;
-  E5  zebra's requests and results for a given route; programming() picks
-      the request behind the kernel's installation (capture rule R4a), and
-      with its result it brackets the kernel's action (A9).
+  E5  zebra's requests and results for a given route, paired by context
+      (requests()); programming() picks the main-table request behind the
+      kernel's installation (capture rule R4a). The request is logged by the
+      dataplane thread just before it sends the batch to the kernel, and the
+      result after the kernel's acknowledgement, so the two bracket the
+      kernel's action (A9). The monitor's stamp is taken when `ip monitor`
+      prints, and can fall after the result when the monitor waits for a
+      CPU.
 
     python src/router_log.py capture/LOSA-SNVA/000.frr
 """
@@ -329,37 +334,64 @@ def episode(G, entries, failure: str, t0_us: int, prefixes=()) -> dict:
             "iface": iface, "problems": problems}
 
 
-def programming(dp: dict | None, theta_us: int | None = None) -> dict:
-    """zebra's request and result for one route (E5).
+def requests(dp: dict | None) -> list[dict]:
+    """zebra's requests for one prefix, in time order, each with its result.
 
-    The request is the last route request at or before the kernel's
-    installation theta_us: the pilot showed zebra re-requesting a route
-    10-18 ms after the failure at the endpoints, long before SPF, and those
-    requests are counted, not used. Without theta_us the first request
-    after t0 is taken. The result is the one carrying the request's context,
-    else the first route result after the request."""
-    out = {"send_us": None, "op": None, "result_us": None, "result": None,
-           "requests": 0, "first_us": None, "withdrawn_us": None}
+    A result belongs to the latest earlier request carrying its context
+    pointer. zebra frees a context once it has processed the result and
+    reuses the memory, so a pointer names one request only until that
+    request's result arrives (the second pilot shows the same pointer for
+    requests minutes apart). The table comes from the result line, since the
+    request line names only the VRF; a request whose result is not in the
+    log has table None."""
     if not dp:
-        return out
-    sends = [x for x in dp["sends"] if x.f["op"] in PROGRAMMING_OPS]
-    out["requests"] = len(sends)
-    out["first_us"] = sends[0].t_us if sends else None
-    out["withdrawn_us"] = next((x.t_us for x in dp["sends"]
-                                if x.f["op"] == "ROUTE_DELETE"), None)
+        return []
+    out, pending = [], {}
+    for x in sorted(dp["sends"] + dp["results"],
+                    key=lambda e: (e.t_us, e.kind != "dp_send")):
+        if x.kind == "dp_send":
+            q = {"send_us": x.t_us, "op": x.f["op"], "ctx": x.f["ctx"],
+                 "table": None, "result_us": None, "result": None}
+            pending[x.f["ctx"]] = q
+            out.append(q)
+            continue
+        q = pending.pop(x.f["ctx"], None)
+        if q is not None:
+            q.update(table=x.f["table"], result_us=x.t_us, result=x.f["result"])
+    return out
+
+
+def programming(dp: dict | None, theta_us: int | None = None) -> dict:
+    """zebra's request and result for one route in the main table (E5).
+
+    Requests are paired with their results by context (requests()). In the
+    second pilot (11 October 2026) the request zebra made 10-11 ms after the
+    failure at each PLR was for table 100, where the repairs are: zebra holds
+    them as kernel routes and re-evaluates them when an interface goes down,
+    without writing anything back (no table-100 event appears in the
+    capture). Requests in another table are listed in `other` as
+    (table, time) and not counted. The programming request is the last
+    main-table request at or before the kernel's installation theta_us, or
+    without theta_us the first; a request whose result is missing from the
+    log is taken to be in the main table."""
+    out = {"send_us": None, "op": None, "result_us": None, "result": None,
+           "requests": 0, "first_us": None, "withdrawn_us": None, "other": []}
+    qs = requests(dp)
+    main = [q for q in qs if q["table"] in (MAIN_TABLE, None)]
+    out["other"] = [(q["table"], q["send_us"]) for q in qs
+                    if q["table"] not in (MAIN_TABLE, None)]
+    prog = [q for q in main if q["op"] in PROGRAMMING_OPS]
+    out["requests"] = len(prog)
+    out["first_us"] = prog[0]["send_us"] if prog else None
+    out["withdrawn_us"] = next((q["send_us"] for q in main if q["op"] == "ROUTE_DELETE"),
+                               None)
     if theta_us is None:
-        send = sends[0] if sends else None
+        q = prog[0] if prog else None
     else:
-        send = next((x for x in reversed(sends) if x.t_us <= theta_us), None)
-    after = [x for x in dp["results"] if x.f["table"] == MAIN_TABLE
-             and x.f["op"] in PROGRAMMING_OPS
-             and (send is None or x.t_us >= send.t_us)]
-    res = next((x for x in after if send is not None and x.f["ctx"] == send.f["ctx"]),
-               after[0] if after else None)
-    out.update(send_us=send.t_us if send else None,
-               op=(send or res).f["op"] if (send or res) else None,
-               result_us=res.t_us if res else None,
-               result=res.f["result"] if res else None)
+        q = next((q for q in reversed(prog) if q["send_us"] <= theta_us), None)
+    if q is not None:
+        out.update(send_us=q["send_us"], op=q["op"], result_us=q["result_us"],
+                   result=q["result"])
     return out
 
 

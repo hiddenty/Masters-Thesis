@@ -313,7 +313,7 @@ def run_episode(G, failure: str, trial: int) -> dict:
     events = parse_capture(G, log.read_text())
     rec["events"] = len(events)
     rec["included"] = sum(1 for e in events if e["included"])
-    rec["unparsed"] = sum(1 for e in events if not e["ok"])
+    rec["unparsed"] = sum(1 for e in events if not e["ok"] and not e.get("continuation"))
     rec["status"] = "ok"
 
     time.sleep(SETTLE_S)

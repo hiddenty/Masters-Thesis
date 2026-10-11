@@ -45,6 +45,9 @@ SIX = ["DNVR-KSCY", "IPLS-KSCY", "CHIN-IPLS", "ATLA-WASH", "LOSA-SNVA",
 
 # --- Step 15 ---------------------------------------------------------------
 
+MONITOR_RT = "chrt -f 50"
+
+
 def monitor_command(node: str) -> list[str]:
     """Capture FIB installs, stamped by iproute2 as it reads each message.
 
@@ -52,9 +55,19 @@ def monitor_command(node: str) -> list[str]:
     pins the zone and the host parses it without guessing. There is no
     unbuffering wrapper: stdbuf is coreutils, which this BusyBox image does
     not carry, and its absence left this command capturing nothing.
+
+    The stamp is taken when ip gets the CPU, not when the kernel acts. In
+    the second pilot (11 October 2026) the monitor printed some
+    installations up to 2.2 ms after zebra had processed the kernel's
+    acknowledgement of them, during convergence, when every router's isisd
+    and zebra want a CPU at once. So ip runs at real-time priority
+    (SCHED_FIFO 50) when a trial run of chrt succeeds in the container, and
+    as before when it does not.
     """
-    return ["docker", "exec", f"clab-{LAB}-{node.lower()}",
-            "sh", "-c", "TZ=UTC exec ip -6 -ts monitor route"]
+    mon = "ip -6 -ts monitor route"
+    return ["docker", "exec", f"clab-{LAB}-{node.lower()}", "sh", "-c",
+            f"export TZ=UTC; {MONITOR_RT} true 2>/dev/null && exec {MONITOR_RT} {mon}; "
+            f"exec {mon}"]
 
 
 EVENT = re.compile(
@@ -75,6 +88,11 @@ def parse_monitor(text: str) -> list[dict]:
     events = []
     for line in text.splitlines():
         if not line.strip():
+            continue
+        if line.strip().startswith("nexthop "):
+            # One next hop of a multipath route, printed under the route's
+            # own line (capture_parse rule R1 calls it a continuation).
+            events.append({"ok": False, "continuation": True, "raw": line})
             continue
         m = EVENT.match(line.strip())
         if not m:
@@ -271,7 +289,7 @@ def main() -> int:
         for line in out.splitlines()[:15]:
             print(f"    {line}")
         ev = parse_monitor(out)
-        bad = [e for e in ev if not e["ok"]]
+        bad = [e for e in ev if not e["ok"] and not e.get("continuation")]
         print(f"\n  parsed {len(ev) - len(bad)}/{len(ev)}; "
               f"{len(bad)} unrecognised")
         for e in bad[:3]:
