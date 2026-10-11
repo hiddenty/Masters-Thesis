@@ -12,6 +12,7 @@ import pytest
 import chains as CH
 import deterministic as DT
 import instrument as I
+import repairs as R
 import testbed as TB
 import topology as T
 
@@ -146,8 +147,39 @@ def test_probe_plan_covers_every_segment(G):
 def test_hop_limit_is_the_max_of_both_paths(G):
     for r in I.probe_plan(G):
         assert r["hop_limit"] >= r["hops_pre"]
+        assert r["hop_limit"] >= r["hops_transient"]
         if r["hops_post"] is not None:
             assert r["hop_limit"] >= r["hops_post"]
+
+
+def test_the_hop_limit_covers_the_repair_tunnel(G):
+    """Pilot of 11 October 2026 at DNVR-KSCY: SNVA->KSCY at hop limit 3
+    lost every probe while DNVR was on its repair, SNVA->IPLS at 4 lost
+    none. DNVR encapsulates towards HSTN's decapsulation SID and the
+    tunnel runs DNVR, SNVA, LOSA, HSTN; the outer header inherits the
+    probe's hop limit, so it needs 4 to reach HSTN. After the post-failure
+    routes are in, 3 is enough (SNVA, LOSA, HSTN, KSCY)."""
+    rows = {(r["failure"], r["src"], r["dst"]): r for r in I.probe_plan(G)}
+    r = rows[("DNVR-KSCY", "SNVA", "KSCY")]
+    assert (r["hops_pre"], r["hops_post"], r["hops_transient"], r["hop_limit"]) == (2, 3, 4, 4)
+    assert R.repairs(G)[("DNVR", "KSCY")]["segments"] == ["HSTN"]
+    assert rows[("DNVR-KSCY", "SNVA", "IPLS")]["hops_transient"] <= 4
+    assert rows[("CHIN-IPLS", "KSCY", "CHIN")]["hops_transient"] <= 5
+
+
+def test_the_need_is_never_below_the_post_failure_path(G):
+    """The state with every post-failure route installed is one of the
+    states walked, so the need is never below that path. The upper bound
+    is a sanity check: no path here that does not loop comes near eleven
+    hops."""
+    for f in I.SIX:
+        s, t = f.split("-")
+        for a, b, _ in CH.segments("A") + CH.segments("B"):
+            if a == b:
+                continue
+            need = I.transient_hops(G, f, a, b)
+            assert need >= I.metric_hops(T.post_failure(G, s, t), a, b)
+            assert need <= G.number_of_nodes()
 
 
 def test_some_segment_lengthens_after_failure(G):

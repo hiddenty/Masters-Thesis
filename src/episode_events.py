@@ -244,7 +244,9 @@ def analyse(G, stem: Path, failure: str | None = None) -> dict:
                     and r.src == seg["src"] and r.dst == seg["dst"]), None)
         w = by_loopback.get(seg["segment"])
         walk = w if w is not None and not w["error"] else seg
-        seg.update(probe_columns(run, walk.get("_spans") or [], owner, t0.t_us))
+        detected = {e: t0.t_us + us for (e, d), us in repair.items()
+                    if d == seg["dst"] and us is not None}
+        seg.update(probe_columns(run, walk.get("_spans") or [], owner, t0.t_us, detected))
         if seg["probe_runs"] == "icmp6":
             seg["probe_windows"] = "loopback" if walk is w else "locator"
             seg["probe_loop_us"] = walk["loop_us"]
@@ -314,17 +316,23 @@ time to cross the hops between its source and the cycle. The echo replies'
 round trips (probe_rtt_us) show how much of it is used."""
 
 
-def probe_columns(run, spans, owner: dict, t0_us: int) -> dict:
+def probe_columns(run, spans, owner: dict, t0_us: int, detected: dict | None = None) -> dict:
     """What the segment's probes (tenant A, src/prober.py) met, by send
     time, against the windows of a walk (`spans`): how many were sent during
     a predicted loop, or up to REACH_US before it opened, and how many of
     those ran out of hops at a router of its cycle or came back with
     nothing; and over the rest of the run, how many expired elsewhere, were
-    lost, were unreachable or could not be sent. Runs of BusyBox traceroute6
-    have no reliable send times and are not compared."""
+    unreachable or could not be sent, and how many were lost, split by when:
+    while the walk had the traffic on a PLR's repair but before that PLR
+    had detected the failure (`detected`, PLR -> the time its route through
+    the failed interface went), on the repair after that, or otherwise.
+    Runs of BusyBox traceroute6 have no reliable send times and are not
+    compared."""
+    detected = detected or {}
     cols = {"probe_runs": "", "probe_windows": "", "probe_loop_us": None,
             "probe_in_loop": None, "probe_te_in_loop": None, "probe_lost_in_loop": None,
-            "probe_te_elsewhere": None, "probe_lost": None, "probe_unreachable": None,
+            "probe_te_elsewhere": None, "probe_lost_detection": None, "probe_lost_repair": None,
+            "probe_lost": None, "probe_unreachable": None,
             "probe_errors": None, "probe_rtt_us": None, "probe_events": ""}
     if run is None:
         return cols
@@ -333,8 +341,8 @@ def probe_columns(run, spans, owner: dict, t0_us: int) -> dict:
         return cols
     import statistics
     names = {PR.norm(a): v for a, v in owner.items()}
-    n = dict(in_loop=0, te_in_loop=0, lost_in_loop=0, te_elsewhere=0, lost=0,
-             unreachable=0, errors=0)
+    n = dict(in_loop=0, te_in_loop=0, lost_in_loop=0, te_elsewhere=0, lost_detection=0,
+             lost_repair=0, lost=0, unreachable=0, errors=0)
     events, rtt = [], []
     for k, send_ns, o, addr, recv_ns in run.probes:
         t = send_ns // 1000
@@ -351,8 +359,20 @@ def probe_columns(run, spans, owner: dict, t0_us: int) -> dict:
             n["te_elsewhere"] += 1
             events.append(f"TE {who} {CP.fmt_ms(t - t0_us)}")
         elif o == "-":
-            n["lost_in_loop" if span is not None else "lost"] += 1
-            events.append(f"lost {CP.fmt_ms(t - t0_us)}")
+            when = CP.fmt_ms(t - t0_us)
+            on = next((x for x in spans if x[0] == "drop" and x[2] <= t < x[3]), None)
+            if span is not None:
+                n["lost_in_loop"] += 1
+                events.append(f"lost {when} in the loop")
+            elif on is not None and t < detected.get(on[1], t0_us):
+                n["lost_detection"] += 1
+                events.append(f"lost {when} before {on[1]} detected")
+            elif on is not None:
+                n["lost_repair"] += 1
+                events.append(f"lost {when} on {on[1]}'s repair")
+            else:
+                n["lost"] += 1
+                events.append(f"lost {when}")
         elif o.startswith("U"):
             n["unreachable"] += 1
             events.append(f"{o} {who} {CP.fmt_ms(t - t0_us)}")
@@ -377,7 +397,9 @@ def probe_text(g: dict) -> str:
     elif g.get("probe_loop_us"):
         parts.append("none sent in the loop")
     extra = [f"{g[f'probe_{k}']} {label}" for k, label in
-             (("te_elsewhere", "expired elsewhere"), ("lost", "lost"),
+             (("te_elsewhere", "expired elsewhere"),
+              ("lost_detection", "lost before the PLR detected the failure"),
+              ("lost_repair", "lost on the repair"), ("lost", "lost"),
               ("unreachable", "unreachable"), ("errors", "not sent")) if g[f"probe_{k}"]]
     if extra:
         parts.append(("other outcomes: " if parts else "") + ", ".join(extra))
@@ -577,8 +599,8 @@ def pooled(G, analyses: list[dict]) -> list[str]:
     pr = [g for a in analyses for g in a["segments"] if g.get("probe_runs") == "icmp6"]
     if pr:
         tot = {k: sum(g[f"probe_{k}"] for g in pr) for k in
-               ("in_loop", "te_in_loop", "lost_in_loop", "te_elsewhere", "lost",
-                "unreachable", "errors")}
+               ("in_loop", "te_in_loop", "lost_in_loop", "te_elsewhere", "lost_detection",
+                "lost_repair", "lost", "unreachable", "errors")}
         loops = [g for g in pr if g["probe_loop_us"]]
         sent = [g for g in loops if g["probe_in_loop"]]
         caught = [g for g in sent if g["probe_te_in_loop"]]
@@ -587,8 +609,9 @@ def pooled(G, analyses: list[dict]) -> list[str]:
         out.append(f"  predicted loops with a probe sent in them: {len(sent)} of {len(loops)}; "
                    f"with one expired in the cycle: {len(caught)} of {len(sent)}")
         out.append(f"  other chain probe outcomes: {tot['te_elsewhere']} expired elsewhere, "
-                   f"{tot['lost']} lost, {tot['unreachable']} unreachable, "
-                   f"{tot['errors']} not sent")
+                   f"{tot['lost_detection']} lost before the PLR detected the failure, "
+                   f"{tot['lost_repair']} lost on the repair, {tot['lost']} lost otherwise, "
+                   f"{tot['unreachable']} unreachable, {tot['errors']} not sent")
     return out
 
 

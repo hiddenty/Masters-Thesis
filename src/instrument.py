@@ -26,6 +26,7 @@ import re
 import subprocess
 import sys
 from datetime import datetime
+from functools import lru_cache
 from pathlib import Path
 
 import networkx as nx
@@ -34,6 +35,7 @@ import chains as CH
 import deterministic as DT
 import forwarding as F
 import provenance as P
+import repairs as R
 import testbed as TB
 import topology as T
 
@@ -213,13 +215,100 @@ def metric_hops(G, a, b) -> int:
                for path in nx.all_shortest_paths(G, a, b, weight="weight"))
 
 
+def transient_hops(G, failure: str, a: str, b: str) -> int:
+    """The hop limit a probe from a to b needs in the worst state of
+    convergence in which it does not loop; 0 when a is b.
+
+    Every router either still has its pre-failure routes or has installed
+    its post-failure ones, in every combination, and an endpoint of the
+    failed link that still points across it uses its TI-LFA repair
+    (src/repairs.py). A repair through a PQ node encapsulates the probe,
+    and Linux copies the probe's hop limit into the outer header
+    (net/ipv6/seg6_iptunnel.c, seg6_do_srh_encap: "inherit tc, flowlabel
+    and hlim"). A forwarded probe is encapsulated on input, before
+    ip6_forward() decrements it, and the outer header is decremented along
+    the tunnel; the PQ node's End.DT6 strips it without touching the inner
+    header (net/ipv6/seg6_local.c, decap_and_validate). So the hops before
+    the PLR count against both headers, the tunnel's only against the outer
+    one, and the hops after the PQ node only against the inner one. A
+    router passes a packet on only if its hop limit is at least 2, so the
+    need is one more than the largest number of decrements any header has
+    taken on arrival anywhere.
+
+    Sizing to the routed paths alone gave SNVA->KSCY at DNVR-KSCY hop
+    limit 3: DNVR's repair runs DNVR, SNVA, LOSA to HSTN, the tunnel
+    expired at LOSA, its time exceeded went to DNVR, and every probe of
+    the repair window was lost (pilot of 11 October 2026). SNVA->IPLS,
+    through the same tunnel at hop limit 4, got through."""
+    if a == b:
+        return 0
+    return _transient_hops(T.spec_hash(), failure, a, b)
+
+
+@lru_cache(maxsize=None)
+def _transient_hops(spec_hash: str, failure: str, a: str, b: str) -> int:
+    from itertools import combinations
+    G = T.load_graph()
+    s, t = failure.split("-")
+    pre, post = F.next_hops(G), F.next_hops(T.post_failure(G, s, t))
+    rep = R.repairs(G)
+
+    def repair(u, x):
+        r = rep.get((u, x))
+        return r if r is not None and r["protects"] == (t if u == s else s) else None
+
+    pqs = {r["segments"][0] for (u, x), r in rep.items()
+           if u in (s, t) and r["segments"] and repair(u, x) is r}
+    movers = sorted({u for x in {b} | pqs for u in G
+                     if u != x and pre[x].get(u) != post[x].get(u)})
+
+    def walk(done: frozenset):
+        stack, u, origin, worst, seen = [[b, 0]], a, True, 0, set()
+        while True:
+            key = (u, tuple(h[0] for h in stack), origin)
+            if key in seen:
+                return None                      # loops: expiring is what it should do
+            seen.add(key)
+            x = stack[-1][0]
+            if u == x:                           # delivered, or the PQ node strips the tunnel
+                stack.pop()
+                if not stack:
+                    return worst
+                continue
+            nh = (post if u in done else pre)[x].get(u)
+            if nh is None:
+                return None
+            if {u, nh} == {s, t}:
+                r = repair(u, x)
+                if r is None:
+                    return None
+                if r["kind"] == "pq_node":
+                    stack.append([r["segments"][0], stack[-1][1]])
+                    continue
+                nh = r["first_hop"]
+            if not origin:
+                stack[-1][1] += 1                # ip6_forward() at u
+            u, origin = nh, False
+            worst = max(worst, stack[-1][1])
+
+    need = 0
+    for k in range(len(movers) + 1):
+        for done in combinations(movers, k):
+            w = walk(frozenset(done))
+            if w is not None:
+                need = max(need, w + 1)
+    return need
+
+
 def probe_plan(G) -> list[dict]:
     """Per failure, per tenant, per segment: source, destination, hop limit.
 
-    The hop limit is max(H_pre, H_post) so that a probe traversing the longer
-    post-convergence path is not misreported as looped. Sizing it to the
-    pre-failure path alone would classify every legitimately lengthened path as
-    a loop.
+    The hop limit is the largest of H_pre, H_post and the need in the worst
+    non-looping state of convergence (transient_hops), so that a probe
+    expires only when it loops. Sizing it to the pre-failure path alone
+    would classify every legitimately lengthened path as a loop, and sizing
+    it to the two routed paths lost every probe that went through a repair
+    tunnel longer than its hop limit.
     """
     rows = []
     idx = TB.node_index(G)
@@ -233,13 +322,14 @@ def probe_plan(G) -> list[dict]:
                     h_post = metric_hops(Gf, a, b)
                 except nx.NetworkXNoPath:
                     h_post = None
-                limit = max(h_pre, h_post if h_post is not None else h_pre)
+                h_tr = transient_hops(G, f, a, b)
+                limit = max(h_pre, h_post if h_post is not None else h_pre, h_tr)
                 rows.append({
                     "failure": f, "tenant": tenant, "segment": label,
                     "src": a, "dst": b,
                     "src_addr": TB.loopback(idx[a]).split("/")[0],
                     "dst_addr": TB.loopback(idx[b]).split("/")[0],
-                    "hops_pre": h_pre, "hops_post": h_post,
+                    "hops_pre": h_pre, "hops_post": h_post, "hops_transient": h_tr,
                     "hop_limit": limit,
                 })
     return rows
@@ -400,11 +490,11 @@ def main() -> int:
     print(f"\n  Steps 20-21 — probe plan\n")
     plan = probe_plan(G)
     print(f"    {'failure':12}{'ten':>4}{'segment':>12}{'src':>6}{'dst':>6}"
-          f"{'pre':>5}{'post':>6}{'limit':>7}")
+          f"{'pre':>5}{'post':>6}{'worst':>7}{'limit':>7}")
     for r in plan[:6]:
         print(f"    {r['failure']:12}{r['tenant']:>4}{r['segment']:>12}"
               f"{r['src']:>6}{r['dst']:>6}{r['hops_pre']:>5}"
-              f"{str(r['hops_post']):>6}{r['hop_limit']:>7}")
+              f"{str(r['hops_post']):>6}{r['hops_transient']:>7}{r['hop_limit']:>7}")
     print(f"    ... {len(plan)} rows")
     lengthened = sum(1 for r in plan if r["hops_post"] and
                      r["hops_post"] > r["hops_pre"])

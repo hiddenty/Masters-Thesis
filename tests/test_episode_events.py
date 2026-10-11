@@ -386,7 +386,7 @@ def probe_file(G, failure, te=(), lost=(), owner_of_te="HSTN"):
     from 20 ms before t0 to 150 ms after it. In the FW->DPI run the probes
     sent at the times in `te` (us after t0) expire at `owner_of_te` and
     those in `lost` come back with nothing; besides, WASH answers one probe
-    with time exceeded 10 ms before t0, the send at t0 fails and LOSA
+    with time exceeded 10 ms before t0, the send at +10 ms fails and LOSA
     answers one probe at +130 ms as unreachable. Every other probe is
     answered by its destination 0.3 ms after it is sent."""
     idx = TB.node_index(G)
@@ -406,7 +406,7 @@ def probe_file(G, failure, te=(), lost=(), owner_of_te="HSTN"):
                     line = f"{k} {send} - - -"
                 elif t == -10_000:
                     line = f"{k} {send} TE {lb('WASH')} {send + 300_000}"
-                elif t == 0:
+                elif t == 10_000:
                     line = f"{k} {send} E101 - -"
                 elif t == 130_000:
                     line = f"{k} {send} U0 {lb('LOSA')} {send + 300_000}"
@@ -422,26 +422,34 @@ def in_window(a, b):
 
 def test_probes_are_compared_with_the_predicted_loop(G, tmp_path, capsys):
     """The synthetic LOSA-SNVA loop runs from LOSA's installation (20 ms)
-    to HSTN's (121.4 ms). With no loopback routes in the capture the probes
-    are compared with the locator walk: 21 go out inside the loop, one is
-    lost and the other twenty expire at HSTN, a router of the cycle."""
+    to HSTN's (121.4 ms), after LOSA's repair, which it activates at
+    +0.030 ms. With no loopback routes in the capture the probes are
+    compared with the locator walk: 21 go out inside the loop, one is lost
+    and the other twenty expire at HSTN, a router of the cycle; the probe
+    sent at t0 is lost before LOSA detects the failure and the one at 5 ms
+    on its repair."""
     k, f, want = SE.build(G, "LOSA-SNVA")
     a, b = want["install"][("LOSA", "SNVA")], want["install"][("HSTN", "SNVA")]
+    assert want["repair"][("LOSA", "SNVA")] == 30
     stem = write(tmp_path, "LOSA-SNVA", k, f)
     stem.with_suffix(".probe").write_text(
-        probe_file(G, "LOSA-SNVA", te=in_window(a + 5_000, b), lost=[a]))
+        probe_file(G, "LOSA-SNVA", te=in_window(a + 5_000, b), lost=[0, 5_000, a]))
     g = {x["segment"]: x for x in EE.analyse(G, stem)["segments"]}
     fw = g["FW->DPI"]
     assert (fw["probe_runs"], fw["probe_windows"], fw["probe_loop_us"]) == ("icmp6", "locator", 101_400)
     assert (fw["probe_in_loop"], fw["probe_te_in_loop"], fw["probe_lost_in_loop"],
-            fw["probe_te_elsewhere"], fw["probe_lost"], fw["probe_unreachable"],
-            fw["probe_errors"], fw["probe_rtt_us"]) == (21, 20, 1, 1, 0, 1, 1, 300)
-    assert fw["probe_events"] == "TE WASH -10.000; E101 0.000; lost 20.000; U0 LOSA 130.000"
+            fw["probe_te_elsewhere"], fw["probe_lost_detection"], fw["probe_lost_repair"],
+            fw["probe_lost"], fw["probe_unreachable"], fw["probe_errors"],
+            fw["probe_rtt_us"]) == (21, 20, 1, 1, 1, 1, 0, 1, 1, 300)
+    assert fw["probe_events"] == ("TE WASH -10.000; lost 0.000 before LOSA detected; "
+                                  "lost 5.000 on LOSA's repair; E101 10.000; "
+                                  "lost 20.000 in the loop; U0 LOSA 130.000")
     assert (g["DPI->NAT"]["probe_in_loop"], g["DPI->NAT"]["probe_lost"]) == (0, 0)
     EE.report(EE.analyse(G, stem))
     out = capsys.readouterr().out
     assert ("probes: 21 sent in the loop, 20 expired in its cycle, 1 lost; other outcomes: "
-            "1 expired elsewhere, 1 unreachable, 1 not sent") in out
+            "1 expired elsewhere, 1 lost before the PLR detected the failure, "
+            "1 lost on the repair, 1 unreachable, 1 not sent") in out
     assert "windows from the locator routes (loop 101.400 ms); median round trip 0.300 ms" in out
     assert "probes: all delivered" in out
 
@@ -469,7 +477,7 @@ def test_a_probe_sent_long_before_the_loop_is_not_counted_in_it(G, tmp_path):
     stem.with_suffix(".probe").write_text(probe_file(G, "LOSA-SNVA", te=in_window(a - 1_500, b)))
     fw = {x["segment"]: x for x in EE.analyse(G, stem)["segments"]}["FW->DPI"]
     assert (fw["probe_in_loop"], fw["probe_te_in_loop"], fw["probe_te_elsewhere"]) == (20, 20, 2)
-    assert fw["probe_events"].startswith("TE WASH -10.000; E101 0.000; TE HSTN 20.000")
+    assert fw["probe_events"].startswith("TE WASH -10.000; E101 10.000; TE HSTN 20.000")
 
 
 def test_without_every_loopback_route_the_locator_windows_are_used(G, tmp_path):
@@ -524,10 +532,11 @@ def test_pooled_probe_totals(G, tmp_path, capsys):
     a, b = want["install"][("LOSA", "SNVA")], want["install"][("HSTN", "SNVA")]
     stem = write(tmp_path, "LOSA-SNVA", k, f)
     stem.with_suffix(".probe").write_text(
-        probe_file(G, "LOSA-SNVA", te=in_window(a + 5_000, b), lost=[a]))
+        probe_file(G, "LOSA-SNVA", te=in_window(a + 5_000, b), lost=[0, 5_000, a]))
     assert EE.main([str(tmp_path / "LOSA-SNVA"), "--brief"]) == 0
     out = capsys.readouterr().out
     assert "FW->DPI loop 101.400" in out and "probes: 21 sent in the loop, 20 expired in its cycle" in out
     assert "chain probes in predicted loops: 21 sent, 20 expired in the loop's cycle, 1 lost" in out
     assert "predicted loops with a probe sent in them: 1 of 1; with one expired in the cycle: 1 of 1" in out
-    assert "other chain probe outcomes: 1 expired elsewhere, 0 lost, 1 unreachable, 1 not sent" in out
+    assert ("other chain probe outcomes: 1 expired elsewhere, 1 lost before the PLR detected "
+            "the failure, 1 lost on the repair, 0 lost otherwise, 1 unreachable, 1 not sent") in out
