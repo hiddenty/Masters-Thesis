@@ -284,7 +284,7 @@ def test_an_episode_with_its_instruments_up_fails_the_link_and_benchmarks(G, mon
     monkeypatch.setattr(C, "pre_check", lambda G: [])
     rec = C.run_episode(G, "DNVR-SNVA", 0, bench_base=5.0)
     assert calls["link"] == [False, True] and rec["bench_ms"] == 9.0
-    assert rec["stall_ms"] != "" and rec["stalls_over_2ms"] != ""
+    assert rec["stall_ms"] != "" and rec["stalls_over_2ms"] != "" and rec["stall_sleeps"] != ""
     assert "slow" in rec["flags"].split(";")
 
 
@@ -301,7 +301,7 @@ def test_the_stall_watch_measures_the_longest_wait():
             w._stop.set()
     w.sleep = sleep
     w._run()
-    assert round(w.max_late_ms, 1) == 12.0 and w.over_2ms == 1
+    assert round(w.max_late_ms, 1) == 12.0 and w.over_2ms == 1 and w.sleeps == 4
 
 
 def test_the_stall_watch_runs_beside_the_episode():
@@ -311,10 +311,30 @@ def test_the_stall_watch_runs_beside_the_episode():
     assert 0 <= w.max_late_ms < 1000 and not w._thread.is_alive()
 
 
-def test_a_stall_flags_the_episode():
-    rec = {"status": "ok", "monitor": "fifo50 x11", "stall_ms": 4.9}
+def test_a_long_stall_flags_the_episode():
+    """Since 12 October 2026 one wait flags an episode only past 20 ms; the
+    gate trials of that day reached 15.5-16.1 ms on the host's tick, which
+    the timer flag catches instead."""
+    rec = {"status": "ok", "monitor": "fifo50 x11", "stall_ms": 16.1}
     assert C.episode_flags(rec, "", 11) == ""
-    assert C.episode_flags(dict(rec, stall_ms=12.0), "", 11) == "stall"
+    assert C.episode_flags(dict(rec, stall_ms=25.0), "", 11) == "stall"
+
+
+def test_late_wake_ups_flag_the_timers():
+    """The gate of 12 October 2026 (17:15): 462 of some 800 sleeps late. A
+    VM whose timers fire on time has a few in some 6,500."""
+    rec = {"status": "ok", "monitor": "fifo50 x11", "stall_ms": 15.7,
+           "stall_sleeps": 800, "stalls_over_2ms": 462}
+    assert C.episode_flags(rec, "", 11) == "timer"
+    assert C.episode_flags(dict(rec, stall_sleeps=6500, stalls_over_2ms=20), "", 11) == ""
+    assert C.episode_flags(dict(rec, stall_sleeps="", stalls_over_2ms=""), "", 11) == ""
+
+
+def test_three_timer_flags_in_a_row_halt_the_session():
+    ok, timer = {"flags": ""}, {"flags": "slow;timer"}
+    assert not C.timer_halt([timer, timer])
+    assert not C.timer_halt([timer, ok, timer, timer])
+    assert C.timer_halt([ok, timer, timer, timer])
 
 
 def test_the_slow_flag_is_relative_to_the_session():

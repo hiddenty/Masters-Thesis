@@ -51,7 +51,11 @@ in outputs/episodes-<phase>.csv (rewritten after every episode) and starts by
 writing a session header to outputs/session-<phase>-<time>.txt. Each episode
 carries flags, recorded and not replaced: a monitor not at SCHED_FIFO 50, CPU
 busy above 50% or steal above 5%, router-log problems, a probe run that timed
-out, unparsed monitor lines.
+out, unparsed monitor lines; since 12 October 2026 also a CPU benchmark over
+1.5 times the session's (slow), more than 1% of the stall watch's 1 ms
+sleeps over 2 ms late (timer: the host was delivering the VM's timers on its
+15.6 ms tick) and one wait over 20 ms (stall). Three timer-flagged episodes
+in a row halt the session, as three aborted ones do.
 
 ROUTER LOGS ARE COPIED PER EPISODE (added 2026-10-11). Each router's FRR log
 is marked once the pre-check has passed and copied from the mark before the
@@ -76,6 +80,7 @@ import repairs as R
 import router_log as RL
 import testbed as TB
 import testbed_verify as TV
+import timer_check as TC
 import topology as T
 from config import rng_for
 
@@ -90,11 +95,12 @@ CAL_TRIALS = {f: (30 if f in I.O1_CONTROLS else 60) for f in I.O1}
 BUSY_MAX_PCT = 50.0     # per-episode flags (trial protocol)
 STEAL_MAX_PCT = 5.0
 SLOW_FACTOR = 1.5       # flag an episode whose CPU benchmark is this much slower than the session's
-STALL_MAX_MS = 5.0      # flag an episode in which an ordinary process waited longer than this for the CPU
+STALL_MAX_MS = 20.0     # flag an episode in which an ordinary process once waited longer than this
+                        # (5 ms until 12 October 2026, when every gate trial reached 15.5-16.1 ms)
 SETTLE_S = 8.0          # after restore, before the next pre-check
 CONVERGE_S = 6.0        # capture window after the failure
 PROBE_COUNT = 1200      # at 5 ms, six seconds of probing
-HALT_AFTER = 3          # consecutive aborted or no-recovery episodes stop the run
+HALT_AFTER = 3          # consecutive aborted, no-recovery or timer-flagged episodes stop the run
 CLOCK_STEP_TOL_MS = 1.0 # realtime-minus-monotonic change that marks a clock step
 
 
@@ -137,13 +143,18 @@ def parse_counts(text: str) -> dict[str, int]:
 def episode_flags(rec: dict, probe_text: str, nodes: int, bench_base: float | None = None) -> str:
     """The trial protocol's per-episode flags, ';'-separated; none for an
     aborted episode, whose status says why. "slow" when the episode's CPU
-    benchmark took more than SLOW_FACTOR times the session's."""
+    benchmark took more than SLOW_FACTOR times the session's; "timer" when
+    more than TC.LATE_SHARE of the stall watch's 1 ms sleeps woke over
+    TC.LATE_MS late; "stall" when one wait passed STALL_MAX_MS."""
     if rec["status"] == "aborted":
         return ""
     out = []
     bench = rec.get("bench_ms", "")
     if bench_base and bench != "" and bench > SLOW_FACTOR * bench_base:
         out.append("slow")
+    sleeps, late = rec.get("stall_sleeps", ""), rec.get("stalls_over_2ms", "")
+    if sleeps and late != "" and late > TC.LATE_SHARE * sleeps:
+        out.append("timer")
     stall = rec.get("stall_ms", "")
     if stall != "" and stall > STALL_MAX_MS:
         out.append("stall")
@@ -171,13 +182,20 @@ class StallWatch:
     the peer endpoint could not be sent 9 ms before the failing endpoint's
     monitor stamped the failure, so the monitor, at real-time priority,
     had waited at least that long; a CPU benchmark taken before the
-    failure had not shown it."""
+    failure had not shown it.
+
+    It also counts its sleeps and those that woke more than 2 ms late. In
+    the gate of 12 October 2026 (17:15) 462 to 469 per episode did, against
+    a few in a VM whose timers fire on time: the host was delivering the
+    VM's timers on its 15.6 ms tick (src/timer_check.py). That share, not
+    the longest wait, is what marks an episode whose timing cannot be used."""
 
     def __init__(self, period_s: float = 0.001, clock=time.perf_counter, sleep=time.sleep):
         self.period = period_s
         self.clock, self.sleep = clock, sleep
         self.max_late_ms = 0.0
         self.over_2ms = 0
+        self.sleeps = 0
         self._stop = threading.Event()
 
     def _run(self):
@@ -187,7 +205,8 @@ class StallWatch:
             now = self.clock()
             late = (now - last - self.period) * 1000
             self.max_late_ms = max(self.max_late_ms, late)
-            self.over_2ms += late > 2.0
+            self.over_2ms += late > TC.LATE_MS
+            self.sleeps += 1
             last = now
 
     def __enter__(self):
@@ -509,6 +528,15 @@ def should_halt(statuses: list[str], n: int = HALT_AFTER) -> bool:
     return len(tail) == n and all(s in ("aborted", "no-recovery") for s in tail)
 
 
+def timer_halt(rows: list[dict], n: int = HALT_AFTER) -> bool:
+    """True once the last n episodes were all flagged "timer". The VM's
+    timers then fire on the host's tick and every later episode would be
+    flagged too; halting keeps those plan positions for a session that
+    passes the timer check (src/timer_check.py --quick)."""
+    tail = rows[-n:]
+    return len(tail) == n and all("timer" in r.get("flags", "").split(";") for r in tail)
+
+
 def episodes_csv(start: int, phase: str | None = None) -> Path:
     """The episode log for a run that begins at plan position `start`. A
     resumed run writes beside the file of the run it continues."""
@@ -544,7 +572,7 @@ def run_episode(G, failure: str, trial: int, root: Path | None = None,
            "log_lines": 0, "log_problems": "",
            "load1": "", "cpu_busy_pct": "", "cpu_steal_pct": "",
            "duration_s": 0.0, "clock_step_ms": "", "reason": "", "bench_ms": "",
-           "stall_ms": "", "stalls_over_2ms": "", "flags": ""}
+           "stall_ms": "", "stalls_over_2ms": "", "stall_sleeps": "", "flags": ""}
 
     problems = pre_check(G)
     if problems:
@@ -580,6 +608,7 @@ def run_episode(G, failure: str, trial: int, root: Path | None = None,
                         time.sleep(CONVERGE_S)
                     rec["stall_ms"] = round(watch.max_late_ms, 2)
                     rec["stalls_over_2ms"] = watch.over_2ms
+                    rec["stall_sleeps"] = watch.sleeps
     finally:
         try:
             if probes:
@@ -701,7 +730,7 @@ def main() -> int:
         print(f"    session header {header.relative_to(ROOT) if header.is_relative_to(ROOT) else header}")
     csv_path = episodes_csv(start, phase)
     rows = []
-    halted_at = None
+    halted_at, why = None, ""
     for n, (f, t) in enumerate(plan[start - 1:until], start=start):
         rec = run_episode(G, f, t, root, bench_base)
         rows.append(rec)
@@ -714,6 +743,8 @@ def main() -> int:
             load += f" (steal {steal:.1f}%)"
         if rec.get("stall_ms", "") != "":
             load += f"  stall {rec['stall_ms']:.1f} ms"
+            if rec.get("stall_sleeps"):
+                load += f", {100 * rec['stalls_over_2ms'] / rec['stall_sleeps']:.1f}% late"
         print(f"    [{n:>3}/{len(plan)}] {f:12} #{t:<3} "
               f"{rec['included']:>3} installs  {rec['duration_s']:>5.1f}s{load}{flag}")
         if rec["unparsed"]:
@@ -726,7 +757,10 @@ def main() -> int:
         if rec.get("flags"):
             print(f"          flagged: {rec['flags']}")
         if should_halt([r["status"] for r in rows]):
-            halted_at = n
+            halted_at, why = n, "ended aborted or no-recovery"
+            break
+        if timer_halt(rows):
+            halted_at, why = n, "were flagged timer: the VM's timers fire late"
             break
 
     P.write_csv(csv_path, rows)
@@ -744,9 +778,10 @@ def main() -> int:
     print(f"\n  written  {shown}  {where}/<failure>/<trial>.log, .probe, .frr\n")
     if halted_at is not None:
         print(f"  HALTED at position {halted_at} of {len(plan)}: {HALT_AFTER} consecutive "
-              f"episodes ended aborted or no-recovery.")
+              f"episodes {why}.")
         if halted_at < len(plan):
-            print(f"  Repair the lab, confirm the pre-check passes, then resume with\n"
+            print(f"  Repair the lab or the VM's timers, confirm the pre-check and "
+                  f"src/timer_check.py --quick pass, then resume with\n"
                   f"    {resume_command(only, trials, halted_at + 1, phase, args.counts)}\n")
         else:
             print("  The halt came on the last planned episode, so nothing remains.\n")

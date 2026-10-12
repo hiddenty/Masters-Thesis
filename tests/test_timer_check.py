@@ -109,3 +109,46 @@ def test_live_runs_each_phase_after_its_prompt(monkeypatch, capsys):
     out = capsys.readouterr().out
     assert len(asked) == 2 and "minimize" in asked[1]
     assert out.count("in front") == 2 and "all phases:" in out
+
+
+def test_episodes_are_classed_by_what_fired_late():
+    on_time = [(5_000, 5_000, 0)] * 100
+    coarse = [(5_000, 5_000, 0)] * 90 + [(20_600, 5_000, 0)] * 10
+    assert TC.classify({"isis_us": [100, 900], "gaps": on_time}) == "."
+    assert TC.classify({"isis_us": [100, 7_300], "gaps": on_time}) == "i"
+    assert TC.classify({"isis_us": [100], "gaps": coarse}) == "p"
+    assert TC.classify({"isis_us": [8_600], "gaps": coarse}) == "x"
+    assert TC.classify({"isis_us": [], "gaps": []}) == "?"
+    row = TC.csv_row({"pos": 74, "failure": "DNVR-SNVA", "trial": "014",
+                      "isis_us": [3_300, 600], "gaps": coarse})
+    assert row["isis_late_max_ms"] == "3.300" and row["probe_gaps_late"] == 10
+    assert row["class"] == "x" and row["probe_excess_max_near_ms"] == "15.600"
+
+
+def test_the_classes_are_laid_out_by_position():
+    rows = [{"pos": k, "isis_us": [100 if k < 4 else 9_000], "gaps": []} for k in (1, 2, 3, 5)]
+    out = TC.by_position(rows, width=3)
+    assert out[1].endswith("...") and out[2].endswith(" i")
+
+
+def test_the_quick_check_gives_a_verdict(monkeypatch, capsys):
+    monkeypatch.setattr(TC, "sleep_lateness", lambda s: [(i / 1000, 0.1) for i in range(1000)])
+    assert TC.quick(1.0) == 0
+    assert "PRECISE: 0.0% of 1 ms sleeps" in capsys.readouterr().out
+    monkeypatch.setattr(TC, "sleep_lateness",
+                        lambda s: [(i / 1000, 15.0 if i % 2 else 0.1) for i in range(1000)])
+    assert TC.quick(1.0) == 1
+    assert "COARSE: 50.0%" in capsys.readouterr().out
+
+
+def test_conditions_measure_idle_and_with_a_busy_vcpu(monkeypatch, capsys):
+    seen = []
+
+    def fake(seconds):
+        seen.append(seconds)
+        return [(0.0, 15.0), (1.0, 0.1)] if len(seen) == 1 else [(0.0, 0.1), (1.0, 0.1)]
+    monkeypatch.setattr(TC, "sleep_lateness", fake)
+    monkeypatch.setattr(TC.time, "sleep", lambda s: None)
+    assert TC.conditions(0.1) == 0
+    out = capsys.readouterr().out
+    assert "idle: COARSE: 50.0%" in out and "one busy: PRECISE: 0.0%" in out

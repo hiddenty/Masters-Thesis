@@ -24,10 +24,26 @@ that can be changed on the host.
 3. Live: the main thread sleeps 1 ms at a time, as the campaign's stall
    watch does, outside any episode, in phases between which the conditions
    on the host can be changed. It reads its prompts from the terminal, so
-   it goes last in a pasted block.
+   it goes last in a pasted block. --quick runs one phase without prompts
+   and says whether the timers are precise: no more than LATE_SHARE of the
+   sleeps more than LATE_MS late. --conditions runs one phase idle and one
+   with a process keeping one vCPU busy, whose scheduler tick then runs:
+   VMware's hosted products raise the host's timer rate when a VM needs a
+   higher timer interrupt rate than the host's default (VMware,
+   "Timekeeping in VMware Virtual Machines"), and a tickless guest that is
+   idle asks for little.
 
-    python src/timer_check.py capture/calibration/* --log outputs/episodes-calibration.csv
+On 12 October 2026 (18:48) every live phase was coarse, in front,
+minimized, covered and with Firefox open: 1 ms sleeps woke a median 1.2 to
+14.3 ms late, with hundreds at 14-17.5 ms. In session 1, isisd's timer
+was over 2 ms late or a probe over 5 ms late near the failure in 15 of
+positions 1-18, 5 of positions 19-72, and every episode from position 74,
+after the four-minute pause at position 73, to 180.
+
+    python src/timer_check.py capture/calibration/* --log outputs/episodes-calibration.csv --csv outputs/calibration_timers.csv
     python src/timer_check.py capture/DNVR-SNVA --each
+    python src/timer_check.py --quick
+    python src/timer_check.py --conditions
     python src/timer_check.py --live
 """
 
@@ -43,6 +59,7 @@ from pathlib import Path
 
 import capture_parse as CP
 import probes as PR
+import provenance as P
 import router_log as RL
 import topology as T
 
@@ -50,6 +67,9 @@ SCHEDULE = re.compile(r"Scheduling (?:for execution )?in (\d+) ms")
 EXPIRY = re.compile(r"Still unstable|refresh timer expired")
 NEAR_T0_US = (-200_000, 500_000)    # the part of an episode that the calibration uses
 LATE_US = 2_000                     # a gap this much over the interval is a late wake-up
+LATE_MS = LATE_US / 1000            # the same for the 1 ms sleeps of the live check and the stall watch
+LATE_SHARE = 0.01                   # precise timers: no more than this share of sleeps late
+PROBE_LATE_SHARE = 0.02             # an episode whose probers woke late this often ran on coarse timers
 TICK_MS = (14.0, 17.5)              # around 1/64 s
 
 
@@ -126,6 +146,42 @@ def episode_line(e: dict, label: str) -> str:
             f" (near the failure {len(near)}), longest excess {fmt(max(lg) if lg else None)} ms")
 
 
+def classify(e: dict) -> str:
+    """One character per episode: "." timers on time, "i" isisd's timer
+    over 2 ms late, "p" more than PROBE_LATE_SHARE of probe gaps late,
+    "x" both, "?" neither measure available."""
+    isis = any(x > LATE_US for x in e["isis_us"])
+    probe = bool(e["gaps"]) and len(late_gaps(e["gaps"])) > PROBE_LATE_SHARE * len(e["gaps"])
+    if not e["isis_us"] and not e["gaps"]:
+        return "?"
+    return "x" if isis and probe else "i" if isis else "p" if probe else "."
+
+
+def csv_row(e: dict) -> dict:
+    lg, near = late_gaps(e["gaps"]), late_gaps(e["gaps"], near=True)
+    return {"position": e.get("pos") or "", "failure": e["failure"], "trial": e["trial"],
+            "isis_late_ms": " ".join(f"{x / 1000:.3f}" for x in e["isis_us"]),
+            "isis_late_max_ms": f"{max(e['isis_us']) / 1000:.3f}" if e["isis_us"] else "",
+            "probe_gaps": len(e["gaps"]), "probe_gaps_late": len(lg),
+            "probe_gaps_late_near": len(near),
+            "probe_excess_max_near_ms": f"{max(near) / 1000:.3f}" if near else "",
+            "class": classify(e)}
+
+
+def by_position(rows: list[dict], width: int = 60) -> list[str]:
+    """The classes in plan order, `width` positions to a line."""
+    pos = {e["pos"]: classify(e) for e in rows if e.get("pos")}
+    if not pos:
+        return []
+    top = max(pos)
+    out = ["  by position (. on time, i isisd late, p probers late, x both, ? no measure, "
+           "blank not captured):"]
+    for a in range(1, top + 1, width):
+        out.append(f"    {a:>3}-{min(a + width - 1, top):<3} "
+                   + "".join(pos.get(k, " ") for k in range(a, min(a + width, top + 1))))
+    return out
+
+
 def summary(done: list[dict]) -> list[str]:
     isis = [x for e in done for x in e["isis_us"]]
     gaps = [g for e in done for g in e["gaps"]]
@@ -166,7 +222,8 @@ def stems_of(paths: list[str]) -> list[Path]:
     return out
 
 
-def captures(paths: list[str], log: str | None = None, each: bool = False) -> int:
+def captures(paths: list[str], log: str | None = None, each: bool = False,
+             csv_out: str | None = None) -> int:
     G = T.load_graph()
     stems = stems_of(paths)
     if not stems:
@@ -187,6 +244,14 @@ def captures(paths: list[str], log: str | None = None, each: bool = False) -> in
     print(f"timer check, {len(rows)} episodes under {where}"
           + (" (positions from " + Path(log).name + ")" if log else ""))
     print("\n".join(summary(rows)))
+    from collections import Counter
+    n = Counter(classify(e) for e in rows)
+    print(f"  episodes: on time {n['.']}, isisd late {n['i']}, probers late {n['p']}, "
+          f"both {n['x']}, no measure {n['?']}")
+    print("\n".join(by_position(rows)))
+    if csv_out:
+        P.write_csv(Path(csv_out), [csv_row(e) for e in rows])
+        print(f"  written {csv_out}")
     odd = [e for e in rows if any(x > LATE_US for x in e["isis_us"])
            or any(x > 5_000 for x in late_gaps(e["gaps"], near=True))]
     label = lambda e: (f"{e['pos']:>3} " if e["pos"] else "") + f"{e['failure']} {e['trial']}"
@@ -231,6 +296,41 @@ def phase_line(name: str, xs: list[tuple[float, float]], bin_s: float = 5.0) -> 
             f"99th {pct(late, .99):6.2f}  max {max(late):6.2f} ms;  over 2 ms {sum(x > 2 for x in late):5}"
             f"  at {TICK_MS[0]:g}-{TICK_MS[1]:g} ms {tick:5};  max per {bin_s:g} s: "
             + " ".join(f"{bins[k]:.1f}" for k in sorted(bins)))
+
+
+def verdict(xs: list[tuple[float, float]]) -> str:
+    late = sum(1 for _, x in xs if x > LATE_MS)
+    share = late / len(xs) if xs else 1.0
+    word = "PRECISE" if share <= LATE_SHARE else "COARSE"
+    return (f"{word}: {100 * share:.1f}% of 1 ms sleeps woke more than {LATE_MS:g} ms late "
+            f"(precise means {100 * LATE_SHARE:g}% or fewer)")
+
+
+def quick(seconds: float = 20.0) -> int:
+    xs = sleep_lateness(seconds)
+    print(phase_line("now", xs))
+    v = verdict(xs)
+    print(f"  {v}")
+    return 0 if v.startswith("PRECISE") else 1
+
+
+def conditions(seconds: float = 20.0) -> int:
+    """Idle, then with one vCPU kept busy by a spinning process."""
+    import subprocess
+    print(f"timer check, {seconds:g} s idle, then {seconds:g} s with one vCPU busy")
+    idle = sleep_lateness(seconds)
+    print(phase_line("idle", idle))
+    spin = subprocess.Popen([sys.executable, "-c", "while True: pass"])
+    try:
+        time.sleep(1.0)
+        busy = sleep_lateness(seconds)
+    finally:
+        spin.kill()
+        spin.wait()
+    print(phase_line("one busy", busy))
+    print(f"  idle: {verdict(idle)}")
+    print(f"  one busy: {verdict(busy)}")
+    return 0
 
 
 PHASES = [
@@ -279,14 +379,22 @@ def main(argv=None) -> int:
     ap.add_argument("path", nargs="*", help="capture/<failure> or capture/<failure>/<trial>")
     ap.add_argument("--log", help="a campaign episode log, to number episodes by plan position")
     ap.add_argument("--each", action="store_true", help="one line per episode")
-    ap.add_argument("--live", action="store_true", help="the live test, in phases")
+    ap.add_argument("--csv", help="write one row per episode here")
+    ap.add_argument("--live", action="store_true", help="the live test, in phases with prompts")
+    ap.add_argument("--quick", action="store_true", help="one live phase, no prompts, and a verdict")
+    ap.add_argument("--conditions", action="store_true",
+                    help="one live phase idle and one with a vCPU kept busy")
     ap.add_argument("--seconds", type=float, default=20.0, help="length of each live phase")
     args = ap.parse_args(argv)
     if args.live:
         return live(args.seconds)
+    if args.quick:
+        return quick(args.seconds)
+    if args.conditions:
+        return conditions(args.seconds)
     if not args.path:
-        ap.error("give capture paths, or --live")
-    return captures(args.path, args.log, args.each)
+        ap.error("give capture paths, or --live, --quick or --conditions")
+    return captures(args.path, args.log, args.each, args.csv)
 
 
 if __name__ == "__main__":
