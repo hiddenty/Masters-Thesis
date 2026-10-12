@@ -1,0 +1,19 @@
+#!spec_sha256=c9731ff146e1990eb2f1ee6486b11af9126eb852dd55e7ba665b123b818eebc7
+#!code_commit=06bf49b
+#!code_dirty=True
+#!seed=20260819
+#!python=3.14.4
+#!networkx=3.6.1
+#!generated_utc=2026-10-12T09:47:51+00:00
+failure,trial,router,role,monitor,detection_us,adj_down_us,regen_us,origination_us,receipt_us,receipt_from,receipt_iface,reflood_us,theta_us,spread_us,routes_installed,routes_expected,theta_after_info_us,install_SNVA_us,monitor_SNVA_us,zebra_send_SNVA_us,zebra_result_SNVA_us,zebra_requests_SNVA,zebra_first_SNVA_us,zebra_other_table_SNVA,zebra_other_SNVA_us,install_minus_result_SNVA_us,reprogrammed_SNVA,repair_SNVA_us,install_KSCY_us,monitor_KSCY_us,zebra_send_KSCY_us,zebra_result_KSCY_us,zebra_requests_KSCY,zebra_first_KSCY_us,zebra_other_table_KSCY,zebra_other_KSCY_us,install_minus_result_KSCY_us,reprogrammed_KSCY,repair_KSCY_us,install_CHIN_us,monitor_CHIN_us,zebra_send_CHIN_us,zebra_result_CHIN_us,zebra_requests_CHIN,zebra_first_CHIN_us,zebra_other_table_CHIN,zebra_other_CHIN_us,install_minus_result_CHIN_us,reprogrammed_CHIN,repair_CHIN_us
+DNVR-SNVA,001,ATLA,router,fifo50,,,,,192724,DNVR,eth1,193272,210143,0,1,1,17419,210143,217756,209884,210143,1,209884,,,7613,0,,,,,,0,,,,,0,,,,,,0,,,,,0,
+DNVR-SNVA,001,CHIN,router,fifo50,,,,,194649,DNVR,eth4,194893,,,0,0,,,,,,0,,,,,0,,,,,,0,,,,,0,,,,,,0,,,,,0,
+DNVR-SNVA,001,DNVR,failing endpoint,fifo50,0,3981,118838,118922,,,,,169110,0,1,1,50188,169110,169689,168775,169110,1,168775,100,12919,579,0,184,,,,,0,,,,,0,,,,,,0,,,,,0,
+DNVR-SNVA,001,HSTN,router,fifo50,,,,,174362,DNVR,eth9,174639,,,0,0,,,,,,0,,,,,0,,,,,,0,,,,,0,,,,,,0,,,,,0,
+DNVR-SNVA,001,IPLS,router,fifo50,,,,,168533,DNVR,eth11,168825,,,0,0,,,,,,0,,,,,0,,,,,,0,,,,,0,,,,,,0,,,,,0,
+DNVR-SNVA,001,KSCY,router,fifo50,,,,,127756,DNVR,eth6,129269,,,0,0,,,,,,0,,,,,0,,,,,,0,,,,,0,,,,,,0,,,,,0,
+DNVR-SNVA,001,LOSA,router,fifo50,,,,,170324,DNVR,eth12,170546,186360,40,2,2,16036,,,,,0,,,,,0,,186400,188321,185883,186400,1,185883,,,1921,0,,186360,188197,185876,186360,1,185876,,,1837,0,
+DNVR-SNVA,001,NYCM,router,fifo50,,,,,195893,DNVR,eth5,196131,207878,0,1,1,11985,207878,207991,207547,207878,1,207547,,,113,0,,,,,,0,,,,,0,,,,,,0,,,,,0,
+DNVR-SNVA,001,SNVA,peer endpoint,fifo50,1494,12221,139672,139722,,,,,164124,26,2,2,24402,,,,,0,,,,,0,,164150,169202,163207,164150,1,163207,100,18802,5052,0,3420,164124,169112,162803,164124,1,162803,100,18798,4988,0,3476
+DNVR-SNVA,001,STTL,router,fifo50,,,,,124633,DNVR,eth8,124912,,,0,0,,,,,,0,,,,,0,,,,,,0,,,,,0,,,,,,0,,,,,0,
+DNVR-SNVA,001,WASH,router,fifo50,,,,,199880,DNVR,eth3,,,,0,0,,,,,,0,,,,,0,,,,,,0,,,,,0,,,,,,0,,,,,0,
