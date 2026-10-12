@@ -242,6 +242,8 @@ def test_a_late_monitor_is_flagged_and_the_requests_give_the_loop(G, tmp_path, c
     assert (fw["loop_us"], fw["loop_zebra_us"]) == (true_loop + 200, true_loop)
     assert rows["HSTN"]["install_SNVA_us"] == want["install"][("HSTN", "SNVA")] + 200
     assert rows["HSTN"]["monitor_SNVA_us"] == want["install"][("HSTN", "SNVA")] + 2_600
+    assert a["monitor_lag_us"] == 2_400
+    assert "monitor 2.400 ms behind zebra" in EE.brief(a)[0]
     EE.report(a)
     out = capsys.readouterr().out
     assert "(monitor 2.400 ms after zebra's result)" in out
@@ -381,6 +383,7 @@ def test_the_brief_report_and_pooled_statistics(G, tmp_path, capsys):
     assert "min   20.000  median   20.000  max   20.000" in line("installation elsewhere, after receipt")
     assert "min    0.400  median    0.400  max    0.400" in line("zebra request to the installation")
     assert "monitor's line after zebra's result: 0 of" in out
+    assert "episodes with the monitor over 1 ms behind zebra: 0; with t0 stamped late: 0" in out
     assert "2 of 2 episodes complete" in out
 
 
@@ -539,7 +542,7 @@ def test_pooled_probe_totals(G, tmp_path, capsys):
     assert EE.main([str(tmp_path / "LOSA-SNVA"), "--brief"]) == 0
     out = capsys.readouterr().out
     assert "FW->DPI loop 101.400" in out and "probes: 21 sent in the loop, 20 expired in its cycle" in out
-    assert "chain probes in predicted loops: 21 sent, 20 expired in the loop's cycle, 1 lost" in out
+    assert "chain probes in predicted loops: 21 sent, 20 expired in the loop's cycle, 1 lost, 0 delivered" in out
     assert "predicted loops with a probe sent in them: 1 of 1; with one expired in the cycle: 1 of 1" in out
     assert ("other chain probe outcomes: 1 expired elsewhere, 1 lost before the PLR detected "
             "the failure, 0 lost on the way back, 1 lost on the repair, 0 lost otherwise, "
@@ -604,4 +607,52 @@ def test_a_probe_that_fails_after_t0_says_nothing_about_it(G, tmp_path):
     stem.with_suffix(".probe").write_text(probe_file(G, "LOSA-SNVA"))     # E101 at +10 ms
     a = EE.analyse(G, stem)
     assert a["t0_late_us"] == 0 and not any("t0 stamped" in p for p in a["problems"])
+
+
+@pytest.mark.parametrize("failure", ["NYCM-WASH", "ATLA-WASH"])
+def test_the_controls_are_read_with_their_probes(G, tmp_path, failure):
+    """Calibration session 1 (12 October 2026): every ATLA-WASH and
+    NYCM-WASH episode stopped with "'int' object is not callable". WASH,
+    last in router order, installs at these failures, and its installation
+    time had replaced the function that computes installation times."""
+    k, f, _ = SE.build(G, failure, loopback_lag_us=300)
+    stem = write(tmp_path, failure, k, f)
+    stem.with_suffix(".probe").write_text(probe_file(G, failure))
+    a = EE.analyse(G, stem)
+    assert {r["router"]: r["theta_us"] for r in a["rows"]}["WASH"] is not None
+    assert {g["probe_runs"] for g in a["segments"]} == {"icmp6"}
+
+
+def test_probes_delivered_inside_a_predicted_loop_are_placed(G, tmp_path, capsys):
+    """Calibration session 1: of 115 probes sent in predicted loops, 90
+    expired in the cycle and 2 were lost; the report did not say whether
+    the other 23 came back from the destination or were never sent. A
+    probe that comes back is now counted and placed in its window, so that
+    edge effects (a probe crossing the cycle before the loop forms, or
+    after it breaks) can be told from windows that are wrong."""
+    k, f, want = SE.build(G, "LOSA-SNVA")
+    a, b = want["install"][("LOSA", "SNVA")], want["install"][("HSTN", "SNVA")]
+    stem = write(tmp_path, "LOSA-SNVA", k, f)
+    te = [t for t in in_window(a, b) if t not in (a, a + 40_000)]
+    stem.with_suffix(".probe").write_text(probe_file(G, "LOSA-SNVA", te=te))
+    fw = {x["segment"]: x for x in EE.analyse(G, stem)["segments"]}["FW->DPI"]
+    assert (fw["probe_in_loop"], fw["probe_te_in_loop"], fw["probe_delivered_in_loop"]) == (21, 19, 2)
+    assert fw["probe_delivered_in_loop_at"] == "+0.000/101.400 +40.000/101.400"
+    assert "2 delivered" in EE.probe_text(fw)
+    assert EE.main([str(tmp_path / "LOSA-SNVA"), "--brief"]) == 0
+    assert ("delivered in a predicted loop, sent: before the window opened 0, in its first ms 1, "
+            "in its last ms 0, further inside 1") in capsys.readouterr().out
+
+
+def test_pooled_probes_by_failure(G, tmp_path, capsys):
+    for failure in ("LOSA-SNVA", "DNVR-KSCY"):
+        k, f, _ = SE.build(G, failure)
+        stem = write(tmp_path, failure, k, f)
+        stem.with_suffix(".probe").write_text(probe_file(G, failure, lost=[100_000]))
+    EE.main([str(tmp_path / "LOSA-SNVA"), str(tmp_path / "DNVR-KSCY"), "--brief"])
+    out = capsys.readouterr().out
+    assert "  by failure: loops predicted, with a probe sent in them, confirmed;" in out
+    assert any(l.startswith("    DNVR-KSCY ") for l in out.splitlines())
+    assert any(l.startswith("    LOSA-SNVA ") for l in out.splitlines())
+    assert "lost on a repair or with no explanation" in out
 
