@@ -284,7 +284,37 @@ def test_an_episode_with_its_instruments_up_fails_the_link_and_benchmarks(G, mon
     monkeypatch.setattr(C, "pre_check", lambda G: [])
     rec = C.run_episode(G, "DNVR-SNVA", 0, bench_base=5.0)
     assert calls["link"] == [False, True] and rec["bench_ms"] == 9.0
+    assert rec["stall_ms"] != "" and rec["stalls_over_2ms"] != ""
     assert "slow" in rec["flags"].split(";")
+
+
+def test_the_stall_watch_measures_the_longest_wait():
+    """Waits of 1.1, 1.1, 13.0 and 1.1 ms for a 1 ms sleep: the longest
+    is 12 ms over."""
+    times = iter([0.0, 0.0011, 0.0022, 0.0152, 0.0163])
+    w = C.StallWatch(clock=lambda: next(times))
+    calls = []
+
+    def sleep(s):
+        calls.append(s)
+        if len(calls) == 4:
+            w._stop.set()
+    w.sleep = sleep
+    w._run()
+    assert round(w.max_late_ms, 1) == 12.0 and w.over_2ms == 1
+
+
+def test_the_stall_watch_runs_beside_the_episode():
+    import time
+    with C.StallWatch() as w:
+        time.sleep(0.05)
+    assert 0 <= w.max_late_ms < 1000 and not w._thread.is_alive()
+
+
+def test_a_stall_flags_the_episode():
+    rec = {"status": "ok", "monitor": "fifo50 x11", "stall_ms": 4.9}
+    assert C.episode_flags(rec, "", 11) == ""
+    assert C.episode_flags(dict(rec, stall_ms=12.0), "", 11) == "stall"
 
 
 def test_the_slow_flag_is_relative_to_the_session():

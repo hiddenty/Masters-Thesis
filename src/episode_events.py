@@ -56,6 +56,7 @@ import topology as T
 
 WEIGHT = "weight"
 DETECTION_WINDOW_US = 2_000_000   # the peer's carrier loss is looked for this long after t0
+T0_LATE_US = 1_000                # a probe send failing this long before t0 marks t0 as late
 
 
 def interface_to(G, v: str, peer: str) -> str:
@@ -228,6 +229,21 @@ def analyse(G, stem: Path, failure: str | None = None) -> dict:
     probe_runs = PR.parse(probe_path.read_text()) if probe_path.exists() else []
     owner = TB.address_to_node(G)
 
+    # A probe from an endpoint of the failed link that could not be sent
+    # before t0 shows the link was already down then: the failing endpoint's
+    # monitor stamped the failure late by at least that much (the DNVR-SNVA
+    # rehearsal of 12 October 2026: SNVA's sends failed 9 ms before t0).
+    early = [(send_ns // 1000, r.src) for r in probe_runs
+             if r.prober == "icmp6" and r.src in (s, t)
+             for _, send_ns, o, _, _ in r.probes
+             if o.startswith("E") and send_ns // 1000 < t0.t_us]
+    t0_late_us = t0.t_us - min(early)[0] if early else 0
+    if t0_late_us > T0_LATE_US:
+        problems.append(f"t0 stamped at least {t0_late_us / 1000:.1f} ms late: "
+                        f"{min(early)[1]}'s probe could not be sent then")
+    for row in rows:
+        row["t0_late_us"] = t0_late_us
+
     # The walk on the installation times, and again on zebra's request
     # times, which bound them from below: the kernel acts after the request.
     kernel_t = dict(theta_of)
@@ -276,7 +292,7 @@ def analyse(G, stem: Path, failure: str | None = None) -> dict:
             seg["probe_loop_us"] = sum(tb - ta for k, _, ta, tb in spans if k == "loop")
             seg["probe_reply_loop_us"] = (None if back is None else
                                           sum(tb - ta for k, _, ta, tb in back if k == "loop"))
-    return {"failure": failure, "t0": t0, "iface": iface, "rows": rows,
+    return {"failure": failure, "t0": t0, "t0_late_us": t0_late_us, "iface": iface, "rows": rows,
             "segments": segments, "problems": problems, "log": log, "capture": cap,
             "monitor": dict(cap.monitor)}
 

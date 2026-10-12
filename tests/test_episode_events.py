@@ -581,3 +581,27 @@ def test_a_send_that_fails_before_the_plr_detects(G, tmp_path):
     assert fw["probe_errors"] == 2
     assert "ENOBUFS 0.000 before LOSA detected" in fw["probe_events"]
 
+
+def test_a_probe_that_fails_before_t0_shows_t0_is_late(G, tmp_path):
+    """The DNVR-SNVA rehearsal of 12 October 2026: SNVA, the peer endpoint,
+    could not send 9 ms before DNVR's monitor stamped the failure. Here
+    LOSA's probe at -5 ms fails."""
+    k, f, _ = SE.build(G, "LOSA-SNVA")
+    stem = write(tmp_path, "LOSA-SNVA", k, f)
+    send = (SE.T0 - 5_000) * 1000
+    snva = TB.loopback(TB.node_index(G)["SNVA"]).split("/")[0]
+    text = probe_file(G, "LOSA-SNVA").replace(
+        f" {send} R {snva} {send + 300_000}", f" {send} E105 - -", 1)
+    stem.with_suffix(".probe").write_text(text)
+    a = EE.analyse(G, stem)
+    assert a["t0_late_us"] == 5_000 and a["rows"][0]["t0_late_us"] == 5_000
+    assert "t0 stamped at least 5.0 ms late: LOSA's probe could not be sent then" in a["problems"]
+
+
+def test_a_probe_that_fails_after_t0_says_nothing_about_it(G, tmp_path):
+    k, f, _ = SE.build(G, "LOSA-SNVA")
+    stem = write(tmp_path, "LOSA-SNVA", k, f)
+    stem.with_suffix(".probe").write_text(probe_file(G, "LOSA-SNVA"))     # E101 at +10 ms
+    a = EE.analyse(G, stem)
+    assert a["t0_late_us"] == 0 and not any("t0 stamped" in p for p in a["problems"])
+

@@ -66,6 +66,7 @@ import os
 import select
 import subprocess
 import sys
+import threading
 import time
 from pathlib import Path
 
@@ -89,6 +90,7 @@ CAL_TRIALS = {f: (30 if f in I.O1_CONTROLS else 60) for f in I.O1}
 BUSY_MAX_PCT = 50.0     # per-episode flags (trial protocol)
 STEAL_MAX_PCT = 5.0
 SLOW_FACTOR = 1.5       # flag an episode whose CPU benchmark is this much slower than the session's
+STALL_MAX_MS = 5.0      # flag an episode in which an ordinary process waited longer than this for the CPU
 SETTLE_S = 8.0          # after restore, before the next pre-check
 CONVERGE_S = 6.0        # capture window after the failure
 PROBE_COUNT = 1200      # at 5 ms, six seconds of probing
@@ -142,6 +144,9 @@ def episode_flags(rec: dict, probe_text: str, nodes: int, bench_base: float | No
     bench = rec.get("bench_ms", "")
     if bench_base and bench != "" and bench > SLOW_FACTOR * bench_base:
         out.append("slow")
+    stall = rec.get("stall_ms", "")
+    if stall != "" and stall > STALL_MAX_MS:
+        out.append("stall")
     if rec.get("monitor", "") != f"fifo50 x{nodes}":
         out.append("monitor")
     busy, steal = rec.get("cpu_busy_pct", ""), rec.get("cpu_steal_pct", "")
@@ -156,6 +161,44 @@ def episode_flags(rec: dict, probe_text: str, nodes: int, bench_base: float | No
     if rec.get("unparsed"):
         out.append("unparsed")
     return ";".join(out)
+
+
+class StallWatch:
+    """A thread that sleeps 1 ms at a time through the episode and records
+    the longest it waited beyond that: how long an ordinary process, such
+    as a routing daemon, can be kept off the CPU, whether by the VM's own
+    load or by its host. In the rehearsals of 12 October 2026 a probe at
+    the peer endpoint could not be sent 9 ms before the failing endpoint's
+    monitor stamped the failure, so the monitor, at real-time priority,
+    had waited at least that long; a CPU benchmark taken before the
+    failure had not shown it."""
+
+    def __init__(self, period_s: float = 0.001, clock=time.perf_counter, sleep=time.sleep):
+        self.period = period_s
+        self.clock, self.sleep = clock, sleep
+        self.max_late_ms = 0.0
+        self.over_2ms = 0
+        self._stop = threading.Event()
+
+    def _run(self):
+        last = self.clock()
+        while not self._stop.is_set():
+            self.sleep(self.period)
+            now = self.clock()
+            late = (now - last - self.period) * 1000
+            self.max_late_ms = max(self.max_late_ms, late)
+            self.over_2ms += late > 2.0
+            last = now
+
+    def __enter__(self):
+        self._thread = threading.Thread(target=self._run, daemon=True)
+        self._thread.start()
+        return self
+
+    def __exit__(self, *exc):
+        self._stop.set()
+        self._thread.join(timeout=1)
+        return False
 
 
 def cpu_bench_ms(reps: int = 5, n: int = 200_000) -> float:
@@ -500,7 +543,8 @@ def run_episode(G, failure: str, trial: int, root: Path | None = None,
            "status": "", "events": 0, "included": 0, "unparsed": 0, "monitor": "",
            "log_lines": 0, "log_problems": "",
            "load1": "", "cpu_busy_pct": "", "cpu_steal_pct": "",
-           "duration_s": 0.0, "clock_step_ms": "", "reason": "", "bench_ms": "", "flags": ""}
+           "duration_s": 0.0, "clock_step_ms": "", "reason": "", "bench_ms": "",
+           "stall_ms": "", "stalls_over_2ms": "", "flags": ""}
 
     problems = pre_check(G)
     if problems:
@@ -530,9 +574,12 @@ def run_episode(G, failure: str, trial: int, root: Path | None = None,
                     rec["reason"] = f"prober not up within {PROBE_READY_S:.0f} s: {', '.join(late)}"[:120]
                 else:
                     rec["bench_ms"] = cpu_bench_ms()
-                    time.sleep(PRE_FAILURE_S)
-                    set_link(node, iface, up=False)
-                    time.sleep(CONVERGE_S)
+                    with StallWatch() as watch:
+                        time.sleep(PRE_FAILURE_S)
+                        set_link(node, iface, up=False)
+                        time.sleep(CONVERGE_S)
+                    rec["stall_ms"] = round(watch.max_late_ms, 2)
+                    rec["stalls_over_2ms"] = watch.over_2ms
     finally:
         try:
             if probes:
@@ -665,6 +712,8 @@ def main() -> int:
         load = f"  cpu {busy:.0f}%" if busy != "" else ""
         if steal not in ("", 0.0):
             load += f" (steal {steal:.1f}%)"
+        if rec.get("stall_ms", "") != "":
+            load += f"  stall {rec['stall_ms']:.1f} ms"
         print(f"    [{n:>3}/{len(plan)}] {f:12} #{t:<3} "
               f"{rec['included']:>3} installs  {rec['duration_s']:>5.1f}s{load}{flag}")
         if rec["unparsed"]:
