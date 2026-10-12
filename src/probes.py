@@ -265,14 +265,17 @@ def main(argv=None) -> int:
     G = T.load_graph()
     for path in map(Path, args.probe):
         runs = parse(path.read_text())
-        t0_ns = None
+        t0_ns, why = None, " (no capture, so no t0)"
         log = path.with_suffix(".log")
         if log.exists():
             failure = args.failure or path.parent.name
             cap = CP.parse_lines(log.read_text().splitlines(keepends=True))
-            t0 = CP.find_t0(cap.events, failure.split("-")[0], RL.failed_interface(G, failure))
-            t0_ns = t0.t_us * 1000
-        print(f"{path}: {len(runs)} probe runs" + ("" if t0_ns else " (no capture, so no t0)"))
+            try:
+                t0 = CP.find_t0(cap.events, failure.split("-")[0], RL.failed_interface(G, failure))
+                t0_ns = t0.t_us * 1000
+            except ValueError as exc:           # one bad capture must not hide the rest
+                why = f" (no t0: {exc})"
+        print(f"{path}: {len(runs)} probe runs" + ("" if t0_ns else why))
         for line in summary(G, runs, t0_ns):
             print("  " + line)
     return 0

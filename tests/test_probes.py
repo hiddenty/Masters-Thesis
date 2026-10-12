@@ -127,3 +127,18 @@ def test_a_prober_that_could_not_open_its_socket():
             "#!probe-error [Errno 1] Operation not permitted\n")
     run = PR.parse(text)[0]
     assert (run.prober, len(run), run.error) == ("icmp6", 0, "[Errno 1] Operation not permitted")
+
+
+def test_a_capture_without_t0_does_not_stop_the_rest(G, tmp_path, capsys):
+    """The DNVR-SNVA rehearsal of 12 October 2026: one capture had no
+    deletion at the failing endpoint, and probes.py stopped there."""
+    d = tmp_path / "DNVR-SNVA"
+    d.mkdir()
+    for trial in ("000", "001"):
+        (d / f"{trial}.probe").write_text("\n".join(ICMP6) + "\n")
+    (d / "000.log").write_text("SNVA\t#!monitor sched=fifo50\n")
+    assert PR.main([str(d / "000.probe"), str(d / "001.probe")]) == 0
+    out = capsys.readouterr().out
+    assert "000.probe: 1 probe runs (no t0: no deletion on DNVR eth7)" in out
+    assert "001.probe: 1 probe runs (no capture, so no t0)" in out
+

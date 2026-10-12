@@ -205,3 +205,91 @@ def test_an_episode_records_its_router_log(G, monkeypatch, tmp_path):
     assert seen["path"] == tmp_path / "LOSA-SNVA" / "000.frr"
     assert seen["marks"]["LOSA"]["from"] == 5
     assert (rec["log_lines"], rec["log_problems"]) == (42, "HSTN: log not read")
+
+
+# --- instruments up before the failure (added 2026-10-12) ---------------------
+
+def child(code: str):
+    import subprocess
+    import sys
+    return subprocess.Popen([sys.executable, "-c", code], stdout=subprocess.PIPE,
+                            stderr=subprocess.STDOUT, text=True)
+
+
+def test_the_first_line_is_read_without_losing_the_rest():
+    import time
+    p = child("import sys; print('#!monitor sched=fifo50', flush=True); print('rest')")
+    assert C.first_line(p, time.monotonic() + 10) == "#!monitor sched=fifo50\n"
+    out, _ = p.communicate(timeout=10)
+    assert out == "rest\n"
+
+
+def test_a_child_that_prints_nothing_in_time_is_not_ready():
+    import time
+    p = child("import time; time.sleep(2); print('late')")
+    assert C.first_line(p, time.monotonic() + 0.2) == ""
+    p.kill()
+    p.communicate()
+
+
+class FakeMonitors:
+    def __init__(self, not_ready):
+        self.not_ready = not_ready
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        return False
+
+
+def stub_episode(monkeypatch, tmp_path, not_ready=(), late_probes=()):
+    calls = {"link": [], "probes": 0}
+    monkeypatch.setattr(C, "CAPTURE", tmp_path)
+    monkeypatch.setattr(C, "pre_check", lambda G: [])
+    monkeypatch.setattr(C.RL, "marks", lambda G: {})
+    monkeypatch.setattr(C.RL, "collect", lambda G, marks, path: {"lines": 0, "problems": []})
+    monkeypatch.setattr(C, "Monitors", lambda G, log: FakeMonitors(list(not_ready)))
+    monkeypatch.setattr(C, "start_probes",
+                        lambda G, f: calls.__setitem__("probes", calls["probes"] + 1) or ["p"])
+    monkeypatch.setattr(C, "probes_not_ready", lambda procs, deadline: list(late_probes))
+    monkeypatch.setattr(C, "collect_probes", lambda procs: "")
+    monkeypatch.setattr(C, "cpu_bench_ms", lambda: 9.0)
+    monkeypatch.setattr(C.time, "sleep", lambda s: None)
+    monkeypatch.setattr(C, "set_link", lambda node, iface, up: calls["link"].append(up))
+    (tmp_path / "DNVR-SNVA").mkdir()
+    (tmp_path / "DNVR-SNVA" / "000.log").write_text("")
+    return calls
+
+
+def test_an_episode_aborts_when_a_monitor_is_not_up(G, monkeypatch, tmp_path):
+    """DNVR-SNVA 000 of the rehearsal on 12 October 2026: DNVR's monitor
+    missed the failure. Now the link is not touched until every monitor
+    has printed its first line."""
+    calls = stub_episode(monkeypatch, tmp_path, not_ready=["DNVR"])
+    rec = C.run_episode(G, "DNVR-SNVA", 0)
+    assert rec["status"] == "aborted" and "monitor not up" in rec["reason"] and "DNVR" in rec["reason"]
+    assert calls == {"link": [True], "probes": 0}
+
+
+def test_an_episode_aborts_when_a_prober_is_not_up(G, monkeypatch, tmp_path):
+    calls = stub_episode(monkeypatch, tmp_path, late_probes=["clab-abilene-srv6-snva"])
+    rec = C.run_episode(G, "DNVR-SNVA", 0)
+    assert rec["status"] == "aborted" and "prober not up" in rec["reason"]
+    assert calls == {"link": [True], "probes": 1}
+
+
+def test_an_episode_with_its_instruments_up_fails_the_link_and_benchmarks(G, monkeypatch, tmp_path):
+    calls = stub_episode(monkeypatch, tmp_path)
+    monkeypatch.setattr(C, "pre_check", lambda G: [])
+    rec = C.run_episode(G, "DNVR-SNVA", 0, bench_base=5.0)
+    assert calls["link"] == [False, True] and rec["bench_ms"] == 9.0
+    assert "slow" in rec["flags"].split(";")
+
+
+def test_the_slow_flag_is_relative_to_the_session():
+    rec = {"status": "ok", "monitor": "fifo50 x11", "bench_ms": 14.0}
+    assert C.episode_flags(rec, "", 11, bench_base=10.0) == ""
+    assert C.episode_flags(dict(rec, bench_ms=15.1), "", 11, bench_base=10.0) == "slow"
+    assert C.episode_flags(dict(rec, bench_ms=99.0), "", 11) == ""
+

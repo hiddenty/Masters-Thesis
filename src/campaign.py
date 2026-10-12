@@ -7,7 +7,11 @@ from the project seed.
 WHAT AN EPISODE IS (Step 23). Verify the pre-failure state, start the monitors
 and probes, fail one link at the link layer, capture until convergence, restore,
 verify recovery. Identical every time, and a failed pre-check ABORTS the episode
-rather than contaminating it.
+rather than contaminating it. Since 12 October 2026 every monitor, then every
+prober, must report that it is running before the link is touched (a monitor
+missed the failure on a loaded VM); one that does not within 20 s aborts the
+episode. The probers then run for PRE_FAILURE_S before the failure, and each
+episode records a CPU benchmark taken just before it (bench_ms).
 
 ABORTED EPISODES ARE RECORDED, NOT REPLACED (Step 26). Silently re-running an
 aborted episode until it succeeds would bias the campaign toward whatever
@@ -58,6 +62,8 @@ holds detection and installation. src/episode_events.py joins the two.
 
 from __future__ import annotations
 
+import os
+import select
 import subprocess
 import sys
 import time
@@ -82,6 +88,7 @@ PHASES = ("calibration", "evaluation")
 CAL_TRIALS = {f: (30 if f in I.O1_CONTROLS else 60) for f in I.O1}
 BUSY_MAX_PCT = 50.0     # per-episode flags (trial protocol)
 STEAL_MAX_PCT = 5.0
+SLOW_FACTOR = 1.5       # flag an episode whose CPU benchmark is this much slower than the session's
 SETTLE_S = 8.0          # after restore, before the next pre-check
 CONVERGE_S = 6.0        # capture window after the failure
 PROBE_COUNT = 1200      # at 5 ms, six seconds of probing
@@ -125,12 +132,16 @@ def parse_counts(text: str) -> dict[str, int]:
     return out
 
 
-def episode_flags(rec: dict, probe_text: str, nodes: int) -> str:
+def episode_flags(rec: dict, probe_text: str, nodes: int, bench_base: float | None = None) -> str:
     """The trial protocol's per-episode flags, ';'-separated; none for an
-    aborted episode, whose status says why."""
+    aborted episode, whose status says why. "slow" when the episode's CPU
+    benchmark took more than SLOW_FACTOR times the session's."""
     if rec["status"] == "aborted":
         return ""
     out = []
+    bench = rec.get("bench_ms", "")
+    if bench_base and bench != "" and bench > SLOW_FACTOR * bench_base:
+        out.append("slow")
     if rec.get("monitor", "") != f"fifo50 x{nodes}":
         out.append("monitor")
     busy, steal = rec.get("cpu_busy_pct", ""), rec.get("cpu_steal_pct", "")
@@ -147,7 +158,24 @@ def episode_flags(rec: dict, probe_text: str, nodes: int) -> str:
     return ";".join(out)
 
 
-def session_header(phase: str, counts: dict[str, int], plan_len: int, argv: list[str]) -> Path:
+def cpu_bench_ms(reps: int = 5, n: int = 200_000) -> float:
+    """Median time, in ms, of a fixed CPU-bound loop in this process: a
+    measure of the CPU the VM is getting from its host. Steal time has
+    read 0 in every episode so far, so the guest may not see contention
+    from the host at all."""
+    import statistics
+    out = []
+    for _ in range(reps):
+        t = time.perf_counter()
+        x = 0
+        for i in range(n):
+            x += i * i
+        out.append((time.perf_counter() - t) * 1000)
+    return round(statistics.median(out), 2)
+
+
+def session_header(phase: str, counts: dict[str, int], plan_len: int, argv: list[str],
+                   bench_ms: float | None = None) -> Path:
     """What the trial protocol asks each session to record, before its first
     episode: the command, the plan, the build and the VM."""
     import os
@@ -164,7 +192,8 @@ def session_header(phase: str, counts: dict[str, int], plan_len: int, argv: list
              f"spec_sha256: {T.spec_hash()}",
              f"code_commit: {meta.get('code_commit')}  dirty: {meta.get('code_dirty')}",
              f"kernel: {platform.release()}  cpus: {os.cpu_count()}  memory: {mem}",
-             f"load average at start: {load_average()}"]
+             f"load average at start: {load_average()}",
+             f"cpu benchmark at start: {bench_ms} ms (episodes over {SLOW_FACTOR} times this are flagged slow)"]
     versions = OUT / "testbed_versions.txt"
     if versions.exists():
         lines += ["", "testbed_versions.txt:", versions.read_text().rstrip()]
@@ -210,7 +239,27 @@ def pre_check(G) -> list[str]:
 
 # --- Steps 15, 20, 28 ------------------------------------------------------
 
-MONITOR_SETTLE_S = 1.0
+MONITOR_SETTLE_S = 1.0      # after every monitor has printed its first line
+MONITOR_READY_S = 20.0      # an episode aborts if a monitor or prober is not up by then
+PROBE_READY_S = 20.0
+PRE_FAILURE_S = 1.0         # probing before the failure, once every prober is up
+
+
+def first_line(proc, deadline: float) -> str:
+    """The first line a child prints, read byte by byte from its pipe so
+    that communicate() later returns everything after it; "" if no whole
+    line arrives before `deadline` (time.monotonic())."""
+    fd = proc.stdout.fileno()
+    buf = b""
+    while not buf.endswith(b"\n"):
+        left = deadline - time.monotonic()
+        if left <= 0 or not select.select([fd], [], [], left)[0]:
+            break
+        b = os.read(fd, 1)
+        if not b:
+            break
+        buf += b
+    return buf.decode(errors="replace") if buf.endswith(b"\n") else ""
 
 
 class Monitors:
@@ -224,6 +273,8 @@ class Monitors:
         self.nodes = sorted(G)
         self.path = path
         self.procs: dict[str, subprocess.Popen] = {}
+        self.first: dict[str, str] = {}
+        self.not_ready: list[str] = []
 
     def __enter__(self):
         self.path.parent.mkdir(parents=True, exist_ok=True)
@@ -232,10 +283,16 @@ class Monitors:
             self.procs[v] = subprocess.Popen(
                 I.monitor_command(v), stdout=subprocess.PIPE,
                 stderr=subprocess.STDOUT, text=True, bufsize=1)
-        # docker exec takes about 50 ms to start its command, longer with
-        # eleven at once on two cores, and a monitor not yet subscribed misses
-        # the first installs of the episode. stderr goes to the log, so a
-        # monitor that fails to start leaves unparsed lines, not silence.
+        # Each monitor names its scheduling on its first line, just before it
+        # becomes `ip monitor`. A fixed one-second wait was not enough on a
+        # loaded VM: in the DNVR-SNVA rehearsal of 12 October 2026 DNVR's
+        # monitor missed the failure. So every monitor must print that line
+        # first; whoever has not by MONITOR_READY_S is named in not_ready,
+        # and the episode aborts before the link is touched.
+        deadline = time.monotonic() + MONITOR_READY_S
+        self.first = {v: first_line(p, deadline) for v, p in self.procs.items()}
+        self.not_ready = sorted(v for v, line in self.first.items()
+                                if not line.startswith(I.MONITOR_MARK))
         time.sleep(MONITOR_SETTLE_S)
         return self
 
@@ -252,7 +309,7 @@ class Monitors:
             except subprocess.TimeoutExpired:
                 p.kill()
                 out, _ = p.communicate()
-            for line in (out or "").splitlines():
+            for line in (self.first.get(v, "") + (out or "")).splitlines():
                 self.fh.write(f"{v}\t{line}\n")
         self.fh.close()
 
@@ -263,6 +320,19 @@ def start_probes(G, failure: str) -> list[subprocess.Popen]:
         I.probe_command(r, PROBE_COUNT, I.PROBE_INTERVAL_MS),
         stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
         for r in rows]
+
+
+def probes_not_ready(procs, deadline: float) -> list[str]:
+    """Wait for each prober's header line (src/prober.py prints it once its
+    socket is open, and an error line instead if it cannot open one); keep
+    it on the process for collect_probes, and return the containers whose
+    prober printed nothing by `deadline`."""
+    late = []
+    for p in procs:
+        p.first_line = first_line(p, deadline)
+        if not p.first_line:
+            late.append(p.args[2])
+    return late
 
 
 PROBE_WAIT_S = 60
@@ -287,7 +357,7 @@ def collect_probes(procs) -> str:
             subprocess.run(["docker", "exec", p.args[2], "killall", "python3"],
                            capture_output=True)
             s = (s or "") + "\n#!probe-timeout\n"
-        out.append(s or "")
+        out.append(getattr(p, "first_line", "") + (s or ""))
     return "\n".join(out)
 
 
@@ -421,7 +491,8 @@ def resume_command(only: str | None, trials: int, position: int,
 
 # --- Step 23 ---------------------------------------------------------------
 
-def run_episode(G, failure: str, trial: int, root: Path | None = None) -> dict:
+def run_episode(G, failure: str, trial: int, root: Path | None = None,
+                bench_base: float | None = None) -> dict:
     root = root or CAPTURE
     node, iface, peer = link_interface(G, failure)
     log = root / failure / f"{trial:03d}.log"
@@ -429,7 +500,7 @@ def run_episode(G, failure: str, trial: int, root: Path | None = None) -> dict:
            "status": "", "events": 0, "included": 0, "unparsed": 0, "monitor": "",
            "log_lines": 0, "log_problems": "",
            "load1": "", "cpu_busy_pct": "", "cpu_steal_pct": "",
-           "duration_s": 0.0, "clock_step_ms": "", "reason": "", "flags": ""}
+           "duration_s": 0.0, "clock_step_ms": "", "reason": "", "bench_ms": "", "flags": ""}
 
     problems = pre_check(G)
     if problems:
@@ -442,22 +513,38 @@ def run_episode(G, failure: str, trial: int, root: Path | None = None) -> dict:
     rec["load1"] = load_average()
     cpu0 = cpu_times()
     marks = RL.marks(G)
-    probes = start_probes(G, failure)
-    probe_text = ""
+    probes, probe_text = [], ""
     try:
-        with Monitors(G, log):
-            time.sleep(0.5)
-            set_link(node, iface, up=False)
-            time.sleep(CONVERGE_S)
+        # Monitors first, then probers, each confirmed running before the
+        # link fails; an instrument that is not up aborts the episode.
+        with Monitors(G, log) as mon:
+            late = getattr(mon, "not_ready", [])
+            if late:
+                rec["status"] = "aborted"
+                rec["reason"] = f"monitor not up within {MONITOR_READY_S:.0f} s: {', '.join(late)}"
+            else:
+                probes = start_probes(G, failure)
+                late = probes_not_ready(probes, time.monotonic() + PROBE_READY_S)
+                if late:
+                    rec["status"] = "aborted"
+                    rec["reason"] = f"prober not up within {PROBE_READY_S:.0f} s: {', '.join(late)}"[:120]
+                else:
+                    rec["bench_ms"] = cpu_bench_ms()
+                    time.sleep(PRE_FAILURE_S)
+                    set_link(node, iface, up=False)
+                    time.sleep(CONVERGE_S)
     finally:
         try:
-            probe_text = collect_probes(probes)
-            (root / failure / f"{trial:03d}.probe").write_text(probe_text)
+            if probes:
+                probe_text = collect_probes(probes)
+                (root / failure / f"{trial:03d}.probe").write_text(probe_text)
             got = RL.collect(G, marks, root / failure / f"{trial:03d}.frr")
             rec["log_lines"] = got["lines"]
             rec["log_problems"] = "; ".join(got["problems"])[:200]
         finally:
             set_link(node, iface, up=True)
+    if rec["status"] == "aborted":
+        return rec
 
     off1 = clock_offset()
     rec["duration_s"] = round(time.time() - t0, 3)
@@ -476,7 +563,7 @@ def run_episode(G, failure: str, trial: int, root: Path | None = None) -> dict:
         rec["reason"] = post[0][:120]
     rec["status"], rec["reason"], rec["clock_step_ms"] = classify_clock_step(
         rec["status"], rec["reason"], off0, off1)
-    rec["flags"] = episode_flags(rec, probe_text, G.number_of_nodes())
+    rec["flags"] = episode_flags(rec, probe_text, G.number_of_nodes(), bench_base)
     return rec
 
 
@@ -560,14 +647,16 @@ def main() -> int:
         return 0
 
     root.mkdir(parents=True, exist_ok=True)
+    bench_base = cpu_bench_ms()
+    print(f"    cpu benchmark {bench_base} ms; an episode over {SLOW_FACTOR} times that is flagged slow")
     if phase is not None:
-        header = session_header(phase, counts, len(plan), sys.argv)
+        header = session_header(phase, counts, len(plan), sys.argv, bench_base)
         print(f"    session header {header.relative_to(ROOT) if header.is_relative_to(ROOT) else header}")
     csv_path = episodes_csv(start, phase)
     rows = []
     halted_at = None
     for n, (f, t) in enumerate(plan[start - 1:until], start=start):
-        rec = run_episode(G, f, t) if phase is None else run_episode(G, f, t, root)
+        rec = run_episode(G, f, t, root, bench_base)
         rows.append(rec)
         if phase is not None:
             P.write_csv(csv_path, rows)         # a crash keeps what was done

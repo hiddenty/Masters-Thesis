@@ -72,7 +72,7 @@ def test_the_resume_command_keeps_the_arguments():
 # --- the loop, with the lab replaced ----------------------------------------
 
 def _episode(status, roots=None):
-    def run(G, f, t, root=None):
+    def run(G, f, t, root=None, bench_base=None):
         if roots is not None:
             roots.append(root)
         return {"failure": f, "trial": t, "node": "X", "iface": "eth0",
@@ -230,5 +230,5 @@ def test_a_rehearsal_at_a_failure_selection_b_lacks(monkeypatch, tmp_path):
     monkeypatch.setattr(sys, "argv", ["campaign.py", "--failure", "DNVR-SNVA", "--trials", "2"])
     assert C.main() == 0
     assert [(r["failure"], r["trial"]) for r in written["rows"]] == [("DNVR-SNVA", 0), ("DNVR-SNVA", 1)]
-    assert written["path"].name == "episodes.csv" and roots == [None, None]
+    assert written["path"].name == "episodes.csv" and roots == [tmp_path / "capture"] * 2
 
