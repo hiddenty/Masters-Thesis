@@ -515,7 +515,12 @@ def main() -> int:
         counts = dict(CAL_TRIALS)
     else:
         counts = None
-    plan = episode_plan(trials) if phase is None else phase_plan(phase, counts)
+    if phase is None and only in I.O1 and only not in I.SIX:
+        # a rehearsal at one of Objective 1's failures that Selection B lacks
+        # (DNVR-SNVA), outside both phases
+        plan = [(only, t) for t in range(trials)]
+    else:
+        plan = episode_plan(trials) if phase is None else phase_plan(phase, counts)
     if only:
         plan = [(f, t) for f, t in plan if f == only]
         if not plan:

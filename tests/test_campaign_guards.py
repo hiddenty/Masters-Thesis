@@ -219,3 +219,16 @@ def test_calibration_counts_cannot_be_changed(phase):
     with pytest.raises(SystemExit):
         phase("ok", "--phase", "calibration", "--counts", "DNVR-KSCY=5")
 
+
+def test_a_rehearsal_at_a_failure_selection_b_lacks(monkeypatch, tmp_path):
+    """DNVR-SNVA joined with Objective 1's campaign; two trials of it run
+    outside both phases, into capture/DNVR-SNVA and outputs/episodes.csv."""
+    written, roots = {}, []
+    monkeypatch.setattr(C, "CAPTURE", tmp_path / "capture")
+    monkeypatch.setattr(C.P, "write_csv", lambda path, rows: written.update(path=path, rows=rows))
+    monkeypatch.setattr(C, "run_episode", _episode("ok", roots))
+    monkeypatch.setattr(sys, "argv", ["campaign.py", "--failure", "DNVR-SNVA", "--trials", "2"])
+    assert C.main() == 0
+    assert [(r["failure"], r["trial"]) for r in written["rows"]] == [("DNVR-SNVA", 0), ("DNVR-SNVA", 1)]
+    assert written["path"].name == "episodes.csv" and roots == [None, None]
+
