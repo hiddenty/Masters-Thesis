@@ -24,8 +24,9 @@ the comparison allowing for each prediction's own interval; the cycle of
 every loop against the model's cycles; the probes against the predicted
 loops (A9); the receipt clock's winner test (item 4) with the calibration's
 hop and reflood; the evaluation's delays beside the calibration's, and each
-changed router's; and loop times before and after the change in the host's
-behaviour after the VMware NAT service's restart at 18:39:55.
+changed router's; loop times before and after the change in the host's
+behaviour after the VMware NAT service's restart at 18:39:55; and P1's error
+split into steps, one assumption changed at a time.
 
     python src/evaluate.py     report; outputs/evaluation_results.csv, evaluation_report.txt
 """
@@ -63,6 +64,8 @@ COMPARED = (("LOSA-SNVA", "any"), ("DNVR-KSCY", "any"), ("DNVR-KSCY", "local"),
 NO_LOOP = ("DNVR-SNVA", "ATLA-WASH", "NYCM-WASH")
 BOOT = 4000
 Z95 = 1.959964
+LADDER_DRAWS = 20000
+STEPS = ("information times", "delay law", "independence", "the rest")
 # Wi-Fi changes on the host during the evaluation session, UTC epoch seconds:
 # none. The host's log (WLAN-AutoConfig 8003 and 8001) has the Wi-Fi off from
 # 17:18:30 to 19:33:35 WAT on 14 Oct, before the gate to after the last
@@ -406,6 +409,32 @@ def by_part(parts: dict, benches: dict) -> list[dict]:
     return rows
 
 
+def ladder(cal, rows, draws: int = LADDER_DRAWS, seed: int = C.SEED) -> list[dict]:
+    """Beyond the record: P1's error split by changing one assumption at a
+    time, in the order the calibration defined its predictors, every one
+    fitted to the calibration's kept episodes only. P1 (the chain) -> P2e
+    (measured information times; exponential law) -> P2g (gamma law) -> P2t
+    (shared trial factor) -> observed. Each step is the drop from one to the
+    next; the last ("the rest") holds router- and role-specific delays, the
+    evaluation's sampling error and anything else. `rows`: compare()'s."""
+    c = C.constants(cal)
+    p = C.parameters(cal, c)
+    rng = np.random.default_rng(seed)
+    sim = {}
+    for law in ("exp", "gamma", "trial"):
+        sim.update(C.simulate(cal, p, c, law, draws, rng))
+    p1 = C.predict_chain(p)
+    out = []
+    for r in rows:
+        f, k = r["failure"], r["kind"]
+        v = [p1[(f, "P1 node")][k], sim[(f, "P2e")][k], sim[(f, "P2g")][k],
+             sim[(f, "P2t")][k], r["observed"]]
+        out.append({"failure": f, "kind": k, "P1": v[0], "P2e": v[1], "P2g": v[2], "P2t": v[3],
+                    "observed": v[4], "half_width": (r["observed_hi"] - r["observed_lo"]) / 2,
+                    **{name: v[i] - v[i + 1] for i, name in enumerate(STEPS)}})
+    return out
+
+
 # --- the report -----------------------------------------------------------------------
 
 def _f(x, d=3):
@@ -642,6 +671,21 @@ def report(eps, sets, cal, out) -> tuple[list[dict], list[dict]]:
           + "".join(f"{_f(r[f][0]):>11s} ({r[f][1]:2d})" for f in C.LOOPING))
     p("   bench: the per-episode CPU benchmark (ms); stall: the stall watch's longest wait (ms); "
       "medians")
+
+    p("")
+    p(f"H  P1's error step by step, one assumption changed at a time (kept episodes; every "
+      f"predictor fitted to the calibration only, {LADDER_DRAWS} simulated episodes each; ms; "
+      f"a step is how much that assumption raises P1)")
+    lad = ladder(cal, kept_rows)
+    p(f"   {'failure':10s} {'kind':6s} {'P1':>6s} {'P2e':>6s} {'P2g':>6s} {'P2t':>6s} {'obs.':>6s}"
+      f" {'(+-95%)':>8s} " + "".join(f"{n:>18s}" for n in STEPS))
+    for r in lad:
+        p(f"   {r['failure']:10s} {r['kind']:6s} {r['P1']:6.3f} {r['P2e']:6.3f} {r['P2g']:6.3f} "
+          f"{r['P2t']:6.3f} {r['observed']:6.3f} {r['half_width']:8.3f} "
+          + "".join(f"{r[n]:+18.3f}" for n in STEPS))
+    p(f"   {'mean':17s} {'':41s}" + "".join(f"{np.mean([r[n] for r in lad]):+18.3f}" for n in STEPS))
+    p("   P1 here is the recorded P1 node; P2g and P2t differ from the recorded ones by "
+      "simulation noise only (more episodes, another stream)")
     return results, rec
 
 

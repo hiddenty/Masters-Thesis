@@ -109,3 +109,15 @@ def test_the_benchmark_of_an_evaluation_episode_is_its_own():
           for r in C._rows(E.OUT / "episodes-evaluation.csv")}
     assert all(b[("evaluation", f, t)] == v for (f, t), v in ev.items())
     assert ("evaluation", "LOSA-SNVA", 53) in b and (1, "LOSA-SNVA", 53) in b
+
+
+def test_the_ladder_starts_at_the_recorded_p1_and_its_steps_add_up():
+    """The chain refitted to the calibration reproduces the recorded P1, and
+    the steps sum to P1 minus the observed mean."""
+    cal = C.subsets(C.load())["kept"]
+    rows = E.compare(C.subsets(E.load())["kept"], E.predictions())
+    lad = E.ladder(cal, rows, draws=200)
+    pred = E.predictions()
+    for r in lad:
+        assert r["P1"] == pytest.approx(pred[(r["failure"], r["kind"])]["P1 node"], rel=1e-12)
+        assert sum(r[n] for n in E.STEPS) == pytest.approx(r["P1"] - r["observed"])
