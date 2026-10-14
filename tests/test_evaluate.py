@@ -100,3 +100,12 @@ def test_an_evaluation_episode_is_near_wifi_only_by_the_evaluations_own_changes(
     assert not ep.near_wifi
     monkeypatch.setattr(E, "WIFI_CHANGES_S", (1_800_000_030,))
     assert ep.near_wifi and ep.disturbed
+
+
+def test_the_benchmark_of_an_evaluation_episode_is_its_own():
+    """Trial numbers repeat between calibration and evaluation."""
+    b = E.bench(E.OUT, E.SESSIONS + C.SESSIONS)
+    ev = {(r["failure"], int(r["trial"])): float(r["bench_ms"])
+          for r in C._rows(E.OUT / "episodes-evaluation.csv")}
+    assert all(b[("evaluation", f, t)] == v for (f, t), v in ev.items())
+    assert ("evaluation", "LOSA-SNVA", 53) in b and (1, "LOSA-SNVA", 53) in b

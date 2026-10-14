@@ -96,10 +96,11 @@ def load(outputs: Path = OUT) -> list[Episode]:
     return [Episode(**vars(e)) for e in C.load(outputs, SESSIONS)]
 
 
-def bench(outputs: Path, csvs) -> dict:
-    """(failure, trial) -> the episode's CPU benchmark, ms."""
-    return {(r["failure"], int(r["trial"])): float(r["bench_ms"])
-            for name in csvs for r in C._rows(outputs / name) if r.get("bench_ms")}
+def bench(outputs: Path, sessions) -> dict:
+    """(session, failure, trial) -> the episode's CPU benchmark, ms. Trial
+    numbers repeat between the phases, so the session is part of the key."""
+    return {(s[0], r["failure"], int(r["trial"])): float(r["bench_ms"])
+            for s in sessions for r in C._rows(outputs / s[2]) if r.get("bench_ms")}
 
 
 def disturbance(episodes) -> Counter:
@@ -388,7 +389,7 @@ def by_part(parts: dict, benches: dict) -> list[dict]:
     Kruskal-Wallis test across the parts for each looping failure."""
     rows = []
     for name, eps in parts.items():
-        b = [benches[(e.failure, e.trial)] for e in eps if (e.failure, e.trial) in benches]
+        b = [benches[k] for e in eps if (k := (e.session, e.failure, e.trial)) in benches]
         s = [e.stall_ms for e in eps if e.stall_ms is not None]
         row = {"part": name, "n": len(eps), "bench_median": float(np.median(b)),
                "stall_median": float(np.median(s))}
@@ -628,7 +629,7 @@ def report(eps, sets, cal, out) -> tuple[list[dict], list[dict]]:
     p(f"G  The host before and after the VMware NAT service's restart at {when} (host clock): "
       f"kept episodes of the evaluation by t0, and the calibration's sessions (mean loop time, "
       f"ms, and episodes)")
-    benches = bench(OUT, ["episodes-evaluation.csv"] + [s[2] for s in C.SESSIONS])
+    benches = bench(OUT, SESSIONS + C.SESSIONS)
     parts = {f"evaluation {span(first)}": first, f"evaluation {span(after)}": after,
              "calibration session 1": [e for e in cal if e.session == 1],
              "calibration session 2": [e for e in cal if e.session == 2]}
