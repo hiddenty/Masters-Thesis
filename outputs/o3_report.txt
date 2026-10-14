@@ -1,0 +1,46 @@
+##!spec_sha256=c9731ff146e1990eb2f1ee6486b11af9126eb852dd55e7ba665b123b818eebc7
+##!code_commit=903312d
+##!code_dirty=True
+##!seed=20260819
+##!python=3.13.16
+##!networkx=3.6.1
+##!generated_utc=2026-10-14T23:21:45+00:00
+Objective 3, the hold at the PLR: chain P1 at mu 0.4349/ms, kappa node 0.3761, link 0.4962; gamma = delta = 0
+
+  chain against the closed form for the local part, node form: largest difference 2.11e-15 ms over 31 holds and four failures
+
+  E[X(eta)], any, ms (node form; link form in brackets)
+  failure              eta 0           eta 2           eta 4           eta 6           eta 8          eta 10          eta 12          eta 15
+  LOSA-SNVA    1.700 (1.773)   0.758 (0.792)   0.322 (0.335)   0.135 (0.141)   0.057 (0.059)   0.024 (0.025)   0.010 (0.010)   0.003 (0.003)
+  DNVR-KSCY    3.184 (3.128)   2.242 (2.199)   1.806 (1.785)   1.619 (1.610)   1.541 (1.537)   1.508 (1.507)   1.494 (1.494)   1.487 (1.487)
+  IPLS-KSCY    1.700 (1.665)   0.758 (0.728)   0.322 (0.306)   0.135 (0.128)   0.057 (0.054)   0.024 (0.022)   0.010 (0.009)   0.003 (0.003)
+  CHIN-IPLS    1.700 (1.725)   0.758 (0.761)   0.322 (0.320)   0.135 (0.134)   0.057 (0.056)   0.024 (0.024)   0.010 (0.010)   0.003 (0.003)
+
+  the shortest hold removing 90 / 95 / 99% of what a hold can remove (ms), and what is left
+  LOSA-SNVA  node   5.48 /  7.07 / 10.77   floor 0.000 ms of 1.700; left at 95%: 0.085 ms (5% of the zero-hold total)
+  LOSA-SNVA  link   5.47 /  7.06 / 10.76   floor 0.000 ms of 1.773; left at 95%: 0.089 ms (5% of the zero-hold total)
+  DNVR-KSCY  node   5.48 /  7.07 / 10.77   floor 1.484 ms of 3.184; left at 95%: 1.569 ms (49% of the zero-hold total)
+  DNVR-KSCY  link   5.39 /  6.98 / 10.68   floor 1.485 ms of 3.128; left at 95%: 1.567 ms (50% of the zero-hold total)
+  IPLS-KSCY  node   5.48 /  7.07 / 10.77   floor 0.000 ms of 1.700; left at 95%: 0.085 ms (5% of the zero-hold total)
+  IPLS-KSCY  link   5.40 /  6.99 / 10.69   floor 0.000 ms of 1.665; left at 95%: 0.083 ms (5% of the zero-hold total)
+  CHIN-IPLS  node   5.48 /  7.07 / 10.77   floor 0.000 ms of 1.700; left at 95%: 0.085 ms (5% of the zero-hold total)
+  CHIN-IPLS  link   5.42 /  7.02 / 10.72   floor 0.000 ms of 1.725; left at 95%: 0.086 ms (5% of the zero-hold total)
+  closed form, local, node: 90% needs mu eta = 2.382, eta = 5.48 ms (slow-term rule ln(c/(1-target)): 5.48 ms)
+  closed form, local, node: 95% needs mu eta = 3.076, eta = 7.07 ms (slow-term rule ln(c/(1-target)): 7.07 ms)
+  closed form, local, node: 99% needs mu eta = 4.686, eta = 10.77 ms (slow-term rule ln(c/(1-target)): 10.77 ms)
+  over the bootstrap intervals of kappa (0.346-0.417) and mu (0.408-0.470/ms), the 95% hold runs 6.50-7.61 ms
+
+  the testbed replayed: kept episodes, the PLR's installation moved eta later (ms)
+  the chain's design holds 5.48, 7.07, 10.77 ms are in the grid
+  calibration
+    LOSA-SNVA  n= 60  0: 1.173 (100%; P1 1.700)  2: 0.298 (25%; P1 0.758)  4: 0.015 (1%; P1 0.322)  5.48: 0.000 (0%; P1 0.170)  6: 0.000 (0%; P1 0.135)  7.07: 0.000 (0%; P1 0.085)  8: 0.000 (0%; P1 0.057)  10: 0.000 (0%; P1 0.024)  10.77: 0.000 (0%; P1 0.017)  12: 0.000 (0%; P1 0.010)
+    DNVR-KSCY  n= 59  0: 1.918 (100%; P1 3.184)  2: 0.914 (48%; P1 2.242)  4: 0.729 (38%; P1 1.806)  5.48: 0.721 (38%; P1 1.654)  6: 0.721 (38%; P1 1.619)  7.07: 0.721 (38%; P1 1.569)  8: 0.721 (38%; P1 1.541)  10: 0.721 (38%; P1 1.508)  10.77: 0.721 (38%; P1 1.501)  12: 0.721 (38%; P1 1.494)
+    IPLS-KSCY  n= 58  0: 1.891 (100%; P1 1.700)  2: 0.695 (37%; P1 0.758)  4: 0.317 (17%; P1 0.322)  5.48: 0.237 (13%; P1 0.170)  6: 0.210 (11%; P1 0.135)  7.07: 0.154 (8%; P1 0.085)  8: 0.106 (6%; P1 0.057)  10: 0.033 (2%; P1 0.024)  10.77: 0.020 (1%; P1 0.017)  12: 0.000 (0%; P1 0.010)
+    CHIN-IPLS  n= 59  0: 1.312 (100%; P1 1.700)  2: 0.375 (29%; P1 0.758)  4: 0.075 (6%; P1 0.322)  5.48: 0.004 (0%; P1 0.170)  6: 0.000 (0%; P1 0.135)  7.07: 0.000 (0%; P1 0.085)  8: 0.000 (0%; P1 0.057)  10: 0.000 (0%; P1 0.024)  10.77: 0.000 (0%; P1 0.017)  12: 0.000 (0%; P1 0.010)
+  evaluation
+    LOSA-SNVA  n= 85  0: 1.057 (100%; P1 1.700)  2: 0.196 (19%; P1 0.758)  4: 0.018 (2%; P1 0.322)  5.48: 0.000 (0%; P1 0.170)  6: 0.000 (0%; P1 0.135)  7.07: 0.000 (0%; P1 0.085)  8: 0.000 (0%; P1 0.057)  10: 0.000 (0%; P1 0.024)  10.77: 0.000 (0%; P1 0.017)  12: 0.000 (0%; P1 0.010)
+    DNVR-KSCY  n= 29  0: 1.637 (100%; P1 3.184)  2: 0.679 (41%; P1 2.242)  4: 0.613 (37%; P1 1.806)  5.48: 0.613 (37%; P1 1.654)  6: 0.613 (37%; P1 1.619)  7.07: 0.613 (37%; P1 1.569)  8: 0.613 (37%; P1 1.541)  10: 0.613 (37%; P1 1.508)  10.77: 0.613 (37%; P1 1.501)  12: 0.613 (37%; P1 1.494)
+    IPLS-KSCY  n= 89  0: 1.492 (100%; P1 1.700)  2: 0.369 (25%; P1 0.758)  4: 0.042 (3%; P1 0.322)  5.48: 0.000 (0%; P1 0.170)  6: 0.000 (0%; P1 0.135)  7.07: 0.000 (0%; P1 0.085)  8: 0.000 (0%; P1 0.057)  10: 0.000 (0%; P1 0.024)  10.77: 0.000 (0%; P1 0.017)  12: 0.000 (0%; P1 0.010)
+    CHIN-IPLS  n= 78  0: 1.742 (100%; P1 1.700)  2: 0.624 (36%; P1 0.758)  4: 0.132 (8%; P1 0.322)  5.48: 0.009 (1%; P1 0.170)  6: 0.003 (0%; P1 0.135)  7.07: 0.000 (0%; P1 0.085)  8: 0.000 (0%; P1 0.057)  10: 0.000 (0%; P1 0.024)  10.77: 0.000 (0%; P1 0.017)  12: 0.000 (0%; P1 0.010)
+
+  written  outputs/o3_hold_curve.csv  outputs/o3_hold_design.csv  outputs/o3_hold_replay.csv
