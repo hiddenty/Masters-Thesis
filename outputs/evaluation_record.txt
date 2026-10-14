@@ -1,0 +1,40 @@
+##!spec_sha256=c9731ff146e1990eb2f1ee6486b11af9126eb852dd55e7ba665b123b818eebc7
+##!code_commit=c4c5c7f
+##!code_dirty=False
+##!seed=20260819
+##!python=3.13.16
+##!networkx=3.6.1
+##!generated_utc=2026-10-14T06:16:10+00:00
+Objective 1, evaluation: what was recorded before the first evaluation episode
+
+Recorded 14 Oct 2026 (WAT), before any evaluation episode was run (trial
+protocol, "Order and separation").
+
+Decision (Femi, 14 Oct 2026): the calibration stands as run. The protocol's
+check (rule of 13 Oct 2026) was material for four values when the 79
+disturbed episodes are left out: lambda (node 1.156 -> 1.298/ms, link
+0.877 -> 0.976/ms), kappa under the link form (0.496 -> 0.455) and the
+shared trial factor's scale (0.910 -> 0.775 ms); no predicted exposure
+moved materially. Session 2 is not rerun; the undisturbed estimates are
+reported beside the kept ones as a sensitivity result.
+
+Predictions: outputs/calibration_predictions.csv
+  sha256 f2d56e4566dea3f0d1765e43e1d1295798e583ef50b74dfc90edb6be12141f1e
+  produced by src/calibrate.py at f2a1689 on the 353 kept episodes of
+  calibration attempt 2 (results commit c4c5c7f); predictors P1 node,
+  P1 link, P2g and P2t, with 95% bootstrap intervals.
+Parameters: outputs/calibration_parameters.csv
+  sha256 4545ef4cd9c65800fa6d7f1ca7a12cd4f57e13fbc49270bde90f4adda320cdf3
+Evaluation size: outputs/evaluation_plan.csv
+  sha256 17c0ce91064754cdf926107738a44208fef11967583cd07d848aedf419219a59
+  --counts LOSA-SNVA=86,DNVR-KSCY=29,IPLS-KSCY=90,CHIN-IPLS=81,DNVR-SNVA=20,ATLA-WASH=20,NYCM-WASH=20
+  (346 episodes; +-25% at 95% from the calibration's coefficient of
+  variation, capped at 100; 20 each at DNVR-SNVA and the controls)
+
+Comparison planned for the evaluation (step 9b): for each looping failure
+and kind (any; at DNVR-KSCY also local and remote), the evaluation's mean
+loop time with a 95% bootstrap interval, and whether each recorded
+prediction lies inside it; at DNVR-SNVA and the controls, the number of
+episodes with a chain loop (none predicted). Kept evaluation episodes:
+status ok and no flag, as in calibration; the disturbed ones are reported
+apart, with the comparison repeated without them.
