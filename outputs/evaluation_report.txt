@@ -1,10 +1,10 @@
 ##!spec_sha256=c9731ff146e1990eb2f1ee6486b11af9126eb852dd55e7ba665b123b818eebc7
-##!code_commit=f08ffe0
+##!code_commit=6c901ff
 ##!code_dirty=True
 ##!seed=20260819
 ##!python=3.13.16
 ##!networkx=3.6.1
-##!generated_utc=2026-10-14T22:29:31+00:00
+##!generated_utc=2026-10-14T22:50:24+00:00
 Objective 1, step 9b: the evaluation against the predictions recorded before it
 
 Record: outputs/evaluation_record.txt, added in c457cae, written 2026-10-14T06:16:10+00:00
@@ -117,6 +117,9 @@ D  The receipt clock's winner test on the kept evaluation episodes (item 4), wit
      chi-square against the node form 4.1, p 0.13
      chi-square against the link form 38.8, p 3.8e-09
    deliverer: the first sending neighbour 484, a later one 397
+   with the per-hop delays as measured (a floor near 0.15 ms and a long tail), each form simulated (400 episodes per failure) and scored the same way: wins over the memoryless node-form expectation by sending neighbours (1 / 2 / 3), and the share of informing copies from the first neighbour to send
+     calibration testbed 0.98 / 1.07 / 0.79, first 59%; node 1.01 / 0.99 / 0.80, first 100%; link 0.92 / 1.34 / 1.38, first 51%
+     evaluation  testbed 0.99 / 1.03 / 1.35, first 55%; node 0.99 / 1.05 / 1.09, first 100%; link 0.92 / 1.33 / 1.56, first 55%
 
 E  The evaluation's delays beside the calibration's (kept episodes; descriptive, with the calibration's constants and delta 10.76 ms; not used in any prediction)
                                                                      calibration               evaluation
