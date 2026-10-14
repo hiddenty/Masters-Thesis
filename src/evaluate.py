@@ -25,7 +25,7 @@ every loop against the model's cycles; the probes against the predicted
 loops (A9); the receipt clock's winner test (item 4) with the calibration's
 hop and reflood; the evaluation's delays beside the calibration's, and each
 changed router's; and loop times before and after the change in the host's
-behaviour at position 209.
+behaviour after the VMware NAT service's restart at 18:39:55.
 
     python src/evaluate.py     report; outputs/evaluation_results.csv, evaluation_report.txt
 """
@@ -63,17 +63,19 @@ COMPARED = (("LOSA-SNVA", "any"), ("DNVR-KSCY", "any"), ("DNVR-KSCY", "local"),
 NO_LOOP = ("DNVR-SNVA", "ATLA-WASH", "NYCM-WASH")
 BOOT = 4000
 Z95 = 1.959964
-# Wi-Fi changes on the host during the evaluation session, UTC epoch seconds.
-# The laptop was to be in airplane mode from before the gate to the end of
-# the session (Block B's instructions, 14 Oct); none is listed until the
-# host's event log for the session shows one.
+# Wi-Fi changes on the host during the evaluation session, UTC epoch seconds:
+# none. The host's log (WLAN-AutoConfig 8003 and 8001) has the Wi-Fi off from
+# 17:18:30 to 19:33:35 WAT on 14 Oct, before the gate to after the last
+# episode (t0 19:30:23).
 WIFI_CHANGES_S: tuple = ()
-# From position 209 (t0 at 18:40:36 WAT) the per-episode CPU benchmark rose
-# from a median 10.1 to 12.8 ms and the stall watch's longest wait fell from
-# a median 2.8 to 1.3 ms. Found in the evaluation's episode log after the
-# session; calibration session 1 ran like the first part, session 2 like the
-# second.
-HOST_CHANGE = 209
+# The VMware NAT Service terminated unexpectedly at 18:39:55 WAT (host clock;
+# System log, Service Control Manager 7031) and was restarted a second later,
+# during episode 207 (t0 18:39:54). From episode 208 the stall watch's sleeps
+# ran finer (longest wait median 2.8 -> 1.3 ms) and the VM's CPU busy fell
+# (11.6 -> 9.2%); from 209 the per-episode CPU benchmark slowed (10.1 -> 12.8
+# ms). Calibration session 1 ran like the first part, session 2 like the
+# second. Episodes are split by t0 against this time.
+NAT_RESTART_S = 1791999595
 WAT = ZoneInfo("Africa/Lagos")
 
 
@@ -618,12 +620,16 @@ def report(eps, sets, cal, out) -> tuple[list[dict], list[dict]]:
           f"installation {gc['install']:.3f} / {ge['install']:.3f} ms; {a} installs first in "
           f"{gc['first_first']:.0%} / {ge['first_first']:.0%} (calibration / evaluation)")
 
+    first = [e for e in kept if e.t0_epoch_s is not None and e.t0_epoch_s < NAT_RESTART_S]
+    after = [e for e in kept if e.t0_epoch_s is not None and e.t0_epoch_s >= NAT_RESTART_S]
+    span = lambda xs: f"{min(e.position for e in xs)}-{max(e.position for e in xs)}"
+    when = datetime.fromtimestamp(NAT_RESTART_S, WAT).strftime("%H:%M:%S")
     p("")
-    p(f"G  The host's two states: kept episodes before and after position {HOST_CHANGE} of the "
-      f"evaluation, and the calibration's sessions (mean loop time, ms, and episodes)")
+    p(f"G  The host before and after the VMware NAT service's restart at {when} (host clock): "
+      f"kept episodes of the evaluation by t0, and the calibration's sessions (mean loop time, "
+      f"ms, and episodes)")
     benches = bench(OUT, ["episodes-evaluation.csv"] + [s[2] for s in C.SESSIONS])
-    parts = {f"evaluation 1-{HOST_CHANGE - 1}": [e for e in kept if e.position < HOST_CHANGE],
-             f"evaluation {HOST_CHANGE}-{len(eps)}": [e for e in kept if e.position >= HOST_CHANGE],
+    parts = {f"evaluation {span(first)}": first, f"evaluation {span(after)}": after,
              "calibration session 1": [e for e in cal if e.session == 1],
              "calibration session 2": [e for e in cal if e.session == 2]}
     p(f"   {'part':24s} {'n':>4s} {'bench':>6s} {'stall':>6s}" + "".join(f"{f:>16s}" for f in C.LOOPING))
