@@ -23,7 +23,8 @@ seed, as the held-out check did. Beyond the record, and reported as such:
 the comparison allowing for each prediction's own interval; the cycle of
 every loop against the model's cycles; the probes against the predicted
 loops (A9); the receipt clock's winner test (item 4) with the calibration's
-hop and reflood; the evaluation's delays beside the calibration's, and each
+hop and reflood, and with both forms simulated from the measured per-hop
+delays; the evaluation's delays beside the calibration's, and each
 changed router's; loop times before and after the change in the host's
 behaviour after the VMware NAT service's restart at 18:39:55; and P1's error
 split into steps, one assumption changed at a time.
@@ -34,6 +35,7 @@ split into steps, one assumption changed at a time.
 from __future__ import annotations
 
 import hashlib
+import heapq
 import itertools
 import math
 import re
@@ -50,6 +52,7 @@ import numpy as np
 from scipy import stats
 
 import calibrate as C
+import episode_events as EE
 import install_race as IR
 import provenance as P
 import topology as T
@@ -65,6 +68,7 @@ NO_LOOP = ("DNVR-SNVA", "ATLA-WASH", "NYCM-WASH")
 BOOT = 4000
 Z95 = 1.959964
 LADDER_DRAWS = 20000
+CLOCK_SIM_EPISODES = 400
 STEPS = ("information times", "delay law", "independence", "the rest")
 # Wi-Fi changes on the host during the evaluation session, UTC epoch seconds:
 # none. The host's log (WLAN-AutoConfig 8003 and 8001) has the Wi-Fi off from
@@ -409,6 +413,93 @@ def by_part(parts: dict, benches: dict) -> list[dict]:
     return rows
 
 
+def measured_flooding(eps, c: C.Fit) -> dict:
+    """The measured pieces of flooding: router-to-router hop delays, first
+    hops from an endpoint, reflood delays, and each failure's pairs of
+    endpoint send times."""
+    first, sends = [], defaultdict(list)
+    for ep in eps:
+        s, t = ep.endpoints
+        src = C.sending_times(ep, c.hop, c.reflood)
+        if src is None:
+            continue
+        sends[ep.failure].append((src[s], src[t]))
+        for y, r in ep.rows.items():
+            z = C.delivered_by(r) if y not in (s, t) and r["receipt_us"] else None
+            if z in (s, t):
+                first.append(C._ms(r["receipt_us"]) - src[z])
+    return {"hop": np.array(C.hop_delays(eps)), "first": np.array(first),
+            "reflood": np.array(C.reflood_delays(eps)), "sends": dict(sends)}
+
+
+def simulate_flooding(failure: str, form: str, m: dict, rng, trial: int) -> C.Episode:
+    """One episode's flooding under a receipt form, with every per-hop delay
+    drawn from the measured ones (`m`, measured_flooding). Node form: a router
+    is informed one delay after its first neighbour starts sending, by that
+    neighbour's copy. Link form: every sending neighbour's copy has its own
+    delay, and the first to arrive informs."""
+    Gf, G = C.post_failure_graph(failure), C.graph()
+    s, t = failure.split("-")
+    pairs = m["sends"][failure]
+    a, b = pairs[rng.integers(len(pairs))]
+    send = {s: a, t: b}
+    rec, src, by, heap, entry = {}, dict(send), {}, [], {}
+
+    def draw(pool):
+        return float(pool[rng.integers(len(pool))])
+
+    def push(v, at):
+        for y in Gf[v]:
+            if y in send or y in rec:
+                continue
+            if form == "link" or y not in entry or at < entry[y]:
+                entry[y] = at
+                heapq.heappush(heap, (at + draw(m["first"] if v in send else m["hop"]), y, at, v))
+
+    for e in (s, t):
+        push(e, send[e])
+    while heap:
+        r, y, at, v = heapq.heappop(heap)
+        if y in rec or (form == "node" and entry.get(y) != at):
+            continue
+        rec[y], by[y] = r, v
+        src[y] = r + draw(m["reflood"])
+        push(y, src[y])
+    us = lambda x: "" if x is None else str(int(round(x * 1000)))
+    rows = {v: {"router": v, "role": "failing endpoint" if v == s else
+                "peer endpoint" if v == t else "router",
+                "origination_us": us(send.get(v)), "receipt_us": us(rec.get(v)),
+                "reflood_us": us(src[v]) if v in rec else "",
+                "receipt_iface": EE.interface_to(G, v, by[v]) if v in by else "",
+                "info_us": us(send.get(v)), "partner_relay_us": ""} for v in Gf}
+    return C.Episode(session="simulated", position=trial, failure=failure, trial=trial,
+                     status="ok", flags=(), stall_ms=None, probe_late_ms=None, t0_late_ms=0.0,
+                     rows=rows)
+
+
+def clock_by_simulation(eps, c: C.Fit, n: int = CLOCK_SIM_EPISODES, seed: int = C.SEED) -> dict:
+    """Beyond the record: item 4 when per-hop delays are not memoryless.
+    Each form is simulated with the measured delays and the endpoints'
+    measured send times, n episodes per failure, and scored as the testbed
+    is. For the testbed and each form: wins over the memoryless node-form
+    expectation, by number of sending neighbours, and the share of informing
+    copies that came from the first neighbour to send."""
+    rng = np.random.default_rng(seed)
+    m = measured_flooding(eps, c)
+
+    def score(r):
+        dv = r["deliverer"]
+        tot = dv.get("first", 0) + dv.get("later", 0)
+        return {"ratio": {k: v["won"] / v["node"] for k, v in r["by_degree"].items()},
+                "first_share": dv.get("first", 0) / tot if tot else None}
+
+    out = {"testbed": score(C.item4(eps, c))}
+    for form in C.FORMS:
+        sim = [simulate_flooding(f, form, m, rng, i) for f in sorted(m["sends"]) for i in range(n)]
+        out[form] = score(C.item4(sim, c))
+    return out
+
+
 def ladder(cal, rows, draws: int = LADDER_DRAWS, seed: int = C.SEED) -> list[dict]:
     """Beyond the record: P1's error split by changing one assumption at a
     time, in the order the calibration defined its predictors, every one
@@ -602,6 +693,15 @@ def report(eps, sets, cal, out) -> tuple[list[dict], list[dict]]:
     dv = r4["deliverer"]
     p(f"   deliverer: the first sending neighbour {dv.get('first', 0)}, a later one "
       f"{dv.get('later', 0)}")
+    p(f"   with the per-hop delays as measured (a floor near 0.15 ms and a long tail), each form "
+      f"simulated ({CLOCK_SIM_EPISODES} episodes per failure) and scored the same way: wins over "
+      f"the memoryless node-form expectation by sending neighbours (1 / 2 / 3), and the share of "
+      f"informing copies from the first neighbour to send")
+    for name, group in (("calibration", cal), ("evaluation", kept)):
+        cs = clock_by_simulation(group, c)
+        p(f"     {name:12s}" + "; ".join(
+            f"{who} " + " / ".join(f"{cs[who]['ratio'].get(k, float('nan')):.2f}" for k in (1, 2, 3))
+            + f", first {cs[who]['first_share']:.0%}" for who in ("testbed", "node", "link")))
 
     p("")
     p(f"E  The evaluation's delays beside the calibration's (kept episodes; descriptive, with "

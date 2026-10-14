@@ -121,3 +121,14 @@ def test_the_ladder_starts_at_the_recorded_p1_and_its_steps_add_up():
     for r in lad:
         assert r["P1"] == pytest.approx(pred[(r["failure"], r["kind"])]["P1 node"], rel=1e-12)
         assert sum(r[n] for n in E.STEPS) == pytest.approx(r["P1"] - r["observed"])
+
+
+def test_simulated_clocks_separate_on_the_two_sender_routers():
+    """The node form credits the first neighbour to send every time; the
+    link form lets routers with two sending neighbours win more often."""
+    cal = C.subsets(C.load())["kept"]
+    c, _ = E.calibration_constants()
+    cs = E.clock_by_simulation(cal[:120], c, n=40)
+    assert cs["node"]["first_share"] > 0.99
+    assert cs["link"]["first_share"] < 0.9
+    assert cs["link"]["ratio"][2] > cs["node"]["ratio"][2] + 0.1
