@@ -299,6 +299,23 @@ def episode(G, entries, failure: str, t0_us: int, prefixes=()) -> dict:
 
     first_seq = {own_lsp(G, e): ends[e]["seq"] for e in (s, t)}
     owner = {own_lsp(G, e): e for e in (s, t)}
+    # Each endpoint's first copy of the other endpoint's post-failure LSP, and
+    # its relay of it. isisd schedules SPF on any LSP change, so this copy can
+    # start an endpoint's route computation before its own transmission
+    # (calibration session 1, 13 Oct 2026: endpoints installing 6-10 ms after
+    # their own transmission, every one after the other endpoint had sent).
+    for e, q in ((s, t), (t, s)):
+        lq = own_lsp(G, q)
+        got = next((x for x in at.get(e, [])
+                    if x.kind == "rcvd" and x.t_us >= t0_us and x.f["lsp"] == lq
+                    and first_seq[lq] is not None and x.f["seq"] >= first_seq[lq]), None)
+        relay = (next((x for x in at.get(e, [])
+                       if x.kind == "send" and x.t_us >= got.t_us
+                       and x.f["lsp"] == lq and x.f["seq"] >= got.f["seq"]), None)
+                 if got else None)
+        ends[e]["partner_rcvd_us"] = got.t_us if got else None
+        ends[e]["partner_iface"] = got.f["iface"] if got else None
+        ends[e]["partner_relay_us"] = relay.t_us if relay else None
     receipts = {}
     for v in sorted(G):
         if v in (s, t):

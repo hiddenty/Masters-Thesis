@@ -90,7 +90,8 @@ SEQ = 0x2C          # each endpoint's first post-failure sequence number
 
 
 def build(G, failure: str, *, gamma_us=100_500, skew_us=40, hop_us=900,
-          install_us=20_000, spread_us=150, reflood_us=60, frr=True, loopback_lag_us=None):
+          install_us=20_000, spread_us=150, reflood_us=60, frr=True, loopback_lag_us=None,
+          partner_us=None):
     """A complete episode: kernel capture and router log, consistent with the
     frozen topology. Endpoints send at gamma (the peer `skew` later), each
     other router receives `hop` per hop of its distance from the nearer
@@ -100,6 +101,8 @@ def build(G, failure: str, *, gamma_us=100_500, skew_us=40, hop_us=900,
     chain destination's loopback that long after the route to its locator,
     and its route to every other router's loopback whose next hop changes
     that long after its first chain installation would be due.
+    With `partner_us` ({endpoint: time after t0}), each named endpoint also
+    receives the other endpoint's LSP then, and relays it `reflood` later.
     Returns (kernel lines, router-log lines, expected times after t0)."""
     import networkx as nx
     s, t = failure.split("-")
@@ -162,6 +165,12 @@ def build(G, failure: str, *, gamma_us=100_500, skew_us=40, hop_us=900,
         f.append(fline(e, T0 + send[e] - 50, "ISIS", refreshed(lsp, SEQ)))
         for nb in sorted(Gf.neighbors(e)):
             f.append(fline(e, T0 + send[e], "ISIS", sending(lsp, SEQ, EE.interface_to(G, e, nb))))
+        if partner_us and e in partner_us:
+            into = EE.interface_to(G, e, sorted(Gf.neighbors(e))[0])
+            other_lsp = RL.own_lsp(G, other)
+            f.append(fline(e, T0 + partner_us[e] - 2, "ISIS", rcvd_head(into)))
+            f.append(fline(e, T0 + partner_us[e], "ISIS", rcvd(other_lsp, SEQ, into)))
+            f.append(fline(e, T0 + partner_us[e] + reflood_us, "ISIS", sending(other_lsp, SEQ, into)))
     for v in sorted(receipt):
         lsp = RL.own_lsp(G, nearest[v])
         into = EE.interface_to(G, v, sorted(Gf.neighbors(v))[0])

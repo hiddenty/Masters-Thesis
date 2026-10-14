@@ -199,6 +199,18 @@ def analyse(G, stem: Path, failure: str | None = None) -> dict:
         info = row["origination_us"] if v in (s, t) else row["receipt_us"]
         row["theta_after_info_us"] = (row["theta_us"] - info
                                       if row["theta_us"] is not None and info is not None else None)
+        # At an endpoint the other endpoint's LSP can arrive first and start
+        # the route computation (router_log.episode); info_us is the earlier
+        # of the two, the information time the calibration uses.
+        row["partner_receipt_us"] = rel(end.get("partner_rcvd_us"))
+        row["partner_iface"] = end.get("partner_iface")
+        row["partner_relay_us"] = rel(end.get("partner_relay_us"))
+        first = [u for u in (info, row["partner_receipt_us"]) if u is not None] if v in (s, t) else [info]
+        row["info_us"] = min(first) if first and first[0] is not None else None
+        row["theta_after_first_info_us"] = (row["theta_us"] - row["info_us"]
+                                            if row["theta_us"] is not None and row["info_us"] is not None
+                                            else None)
+        row["t0_epoch_us"] = t0.t_us
         for d in IR.chain_destinations():
             key = next(((w, p) for (w, p), r in routes.items()
                         if w == v and r["dest"] == d), None)

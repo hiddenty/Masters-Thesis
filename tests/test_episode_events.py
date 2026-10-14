@@ -153,6 +153,32 @@ def test_a_complete_episode_has_all_six_events(G, tmp_path, failure):
         if r["theta_us"] is not None:
             info = want["send"][v] if v in (s, t) else want["receipt"][v]
             assert r["theta_after_info_us"] == r["theta_us"] - info
+            assert r["theta_after_first_info_us"] == r["theta_us"] - info
+        assert r["t0_epoch_us"] == SE.T0
+    for e in (s, t):
+        assert rows[e]["partner_receipt_us"] is None and rows[e]["info_us"] == want["send"][e]
+
+
+@pytest.mark.parametrize("failure", CHAIN_FAILURES)
+def test_an_endpoint_informed_by_the_other_endpoints_lsp(G, tmp_path, failure):
+    """The other endpoint's LSP reaching an endpoint before its own
+    transmission is its information time; arriving later, it changes
+    nothing."""
+    s, t = failure.split("-")
+    early, late = 100_000, 110_000          # gamma is 100_500, the peer 40 us later
+    k, f, want = SE.build(G, failure, partner_us={s: late, t: early})
+    a = EE.analyse(G, write(tmp_path, failure, k, f))
+    assert a["problems"] == []
+    rows = {r["router"]: r for r in a["rows"]}
+    assert rows[t]["partner_receipt_us"] == early
+    assert rows[t]["partner_relay_us"] == early + want["reflood"]
+    assert rows[t]["info_us"] == early
+    assert rows[s]["partner_receipt_us"] == late
+    assert rows[s]["info_us"] == want["send"][s]
+    for e in (s, t):
+        if rows[e]["theta_us"] is not None:
+            assert rows[e]["theta_after_first_info_us"] == rows[e]["theta_us"] - rows[e]["info_us"]
+            assert rows[e]["theta_after_info_us"] == rows[e]["theta_us"] - want["send"][e]
 
 
 def test_without_router_logs_the_kernel_events_remain(G, tmp_path):
