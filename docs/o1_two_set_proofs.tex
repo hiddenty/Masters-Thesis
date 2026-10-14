@@ -1,0 +1,508 @@
+\documentclass[12pt,a4paper]{article}
+
+\usepackage[T1]{fontenc}
+\IfFileExists{newtxtext.sty}{\usepackage{newtxtext,newtxmath}}{\usepackage{mathptmx}}
+\usepackage[margin=25mm]{geometry}
+\usepackage{amsmath,amssymb,mathtools}
+\usepackage{enumitem}
+\usepackage[font=small,labelfont=bf,labelsep=period]{caption}
+\usepackage{microtype}
+\usepackage[hidelinks,hypertexnames=false]{hyperref}
+
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{0.45\baselineskip}
+\linespread{1.06}
+\setlist{itemsep=2pt,topsep=2pt}
+
+\newcommand{\Rf}{R_f(C)}
+\newcommand{\Rs}{R^{\star}_f(C)}
+\newcommand{\Om}{\Omega(G',S)}
+\newcommand{\hm}{h^{-}}
+\newcommand{\hp}{h^{+}}
+\newcommand{\Exp}{\operatorname{Exp}}
+\newcommand{\Xloc}{X_{\mathrm{loc}}}
+\newcommand{\PLR}{\mathrm{PLR}}
+
+\newcounter{prop}
+\newenvironment{prop}[1]{\refstepcounter{prop}\par\medskip\noindent
+  \textbf{Proposition \theprop\ (#1).}\ \itshape}{\par}
+\newcounter{lem}
+\renewcommand{\thelem}{\Alph{lem}}
+\newenvironment{lemma}[1]{\refstepcounter{lem}\par\medskip\noindent
+  \textbf{Lemma \thelem\ (#1).}\ \itshape}{\par}
+\newenvironment{proof}{\par\noindent\textit{Proof.}\ }{\hfill$\square$\par}
+\newenvironment{remark}{\par\noindent\textit{Remark.}\ }{\par}
+
+\begin{document}
+
+\begin{center}
+{\Large\bfseries Objective One, revised: proofs}\\[5pt]
+{\large Propositions 1 to 8 of the two-set specification, and the hold formula}\\[4pt]
+Draft for review, 15 October 2026
+\end{center}
+
+\section{Setting}
+
+This document proves the propositions of the two-set specification (draft 3,
+10 October 2026), whose statements are repeated unchanged, and adds a ninth
+proposition: the closed form of the local exposure left after a hold, which
+the specification states without proof (Section 7.2) and on which the hold
+design of Objective 3 rests. Where a statement depends on the Abilene topology
+and the chain, the proof reduces it to a finite check and names the code that
+performs it.
+
+\paragraph{Graphs and routes.} $G=(V,E)$ is the Abilene graph with its IS-IS
+metrics, $e^{*}=\{s,t\}$ the failed link, $G'=G-e^{*}$ and $S=\{s,t\}$. For a
+destination $d$, $\hm(v,d)$ and $\hp(v,d)$ are $v$'s next hops before and after
+the failure. Shortest paths are unique before and after every single-link
+failure, and $G'$ is connected (A6, A7). For $I\supseteq S$, $F(I)$ is the set
+of routers outside $I$ with a neighbour in $I$ in $G'$, $\deg_I(y)$ the number
+of such neighbours of $y$, and $m(I)=\sum_{y\in F(I)}\deg_I(y)$.
+
+\paragraph{The forwarding walk.} For a segment $(a,d)$ of the chain and an
+installed set $A$, the walk starts at $a$ and moves from $v$ to $\hp(v,d)$ if
+$v\in A$ and to $\hm(v,d)$ otherwise, except at an uninstalled PLR of the
+segment, where it stops on the repair. It ends at $d$, at the repair, or by
+returning to a router already visited, which is a loop. $L(A)$ is $1$ when the
+walk of some segment loops.
+
+\paragraph{The process.} The specification defines the model by its rates
+(Section~4) and by its clocks (Section~4.5). The proofs use the clocks.
+Receipt is disabled on $[0,\gamma)$. From $\gamma$, under the node form, a
+router $y$ that enters the frontier starts an $\Exp(\lambda)$ clock and is
+informed when it rings. Under the link form each directed link $(z,y)$ with
+$z$ informed and $y$ not carries its own $\Exp(\lambda)$ clock, started when
+$z$ is informed, and $y$ is informed at the first ring. A router $v\in\Rf$
+outside $S$ starts an $\Exp(\mu)$ installation clock $\xi_v$ when it is
+informed. An endpoint in $\Rf$ starts its clock at $0$. Every clock is
+independent of every other (A4, A12). Then $\theta_v=\tau_v+\delta+\xi_v$
+outside $S$ and $\theta_s=\delta+\xi_s$ at an endpoint, as in the
+specification.
+
+Two facts about routes are used repeatedly.
+
+\begin{lemma}{Unchanged routes}\label{l:unchanged}
+If the pre-failure shortest path from $u$ to $w$ avoids $e^{*}$, every router
+on it keeps its next hop towards $w$: $\hp(v,w)=\hm(v,w)$.
+\end{lemma}
+\begin{proof}
+Let $v$ be on the path. The part of the path from $v$ to $w$ is a shortest path
+of $G$, and since shortest paths in $G$ are unique it is \emph{the} shortest
+path from $v$ to $w$; it avoids $e^{*}$, so it is a path of $G'$. Every path of
+$G'$ is a path of $G$, so $d_{G'}(v,w)\ge d_G(v,w)$, and this path attains
+$d_G(v,w)$. It is therefore a shortest path of $G'$, and by uniqueness in $G'$
+the only one. Its first hop is both $\hm(v,w)$ and $\hp(v,w)$.
+\end{proof}
+
+\begin{lemma}{No loop at the extremes}\label{l:extremes}
+$L(\emptyset)=0$, and $L(\Rf)=0$.
+\end{lemma}
+\begin{proof}
+With nothing installed every router uses $\hm$. Each step along $\hm(\cdot,d)$
+strictly lowers the pre-failure distance to $d$, so the walk cannot return to
+a router; it reaches $d$ or stops at an uninstalled PLR. With every router of
+$\Rf$ installed, every router uses its post-failure next hop (routers outside
+$\Rf$ have $\hp=\hm$, and every PLR is in $\Rf$, since its pre-failure next hop
+crosses $e^{*}$), each step lowers the distance to $d$ in $G'$, and the walk
+reaches $d$.
+\end{proof}
+
+\section{Propositions 1 to 8}
+
+\begin{prop}{Receipt layer}\label{p:receipt}
+With $\delta=0$ and exponential installation delays, $(I,A)$ is a homogeneous
+continuous-time Markov chain from $\gamma$ onwards, and on $[0,\gamma)$ the
+informed set is $S$ and only endpoint installations occur. From $\gamma$, under
+either form, $I(t)$ is itself a Markov chain on $\Om$ whose rates do not depend
+on $A$. Its jump chain is the earlier Objective~1 law of the same clock:
+$P(\sigma)=\prod_k 1/|F(I_k)|$ for the node form and
+$P(\sigma)=\prod_k \deg_{I_k}(v_{k+1})/m(I_k)$ for the link form. Under the
+baseline, the probability that the informed set passes through $I$ is the
+earlier $P(A)$ at $A=I$.
+\end{prop}
+\begin{proof}
+On $[0,\gamma)$ no receipt clock runs, so $I=S$, and only the endpoints'
+installation clocks can ring. From $\gamma$, at any time the running clocks are
+the receipt clocks of the frontier (node form: one of rate $\lambda$ per
+$y\in F(I)$; link form: one of rate $\lambda$ per edge from $I$ to $y$, so
+$\lambda\deg_I(y)$ in total) and the installation clocks of
+$(I\cap\Rf)\setminus A$, each of rate $\mu$. Which clocks run is a function of
+$(I,A)$ alone; a router enters the frontier once and stays in it until it is
+informed, because $I$ only grows. By the memoryless property the residual
+times of the running clocks are independent exponentials with these rates,
+whatever happened before, so $(I,A)$ is a Markov chain with the rates of
+Section~4 of the specification, homogeneous from $\gamma$.
+
+Partition the states by $I$. From $(I,A)$ the total rate into the block
+$I\cup\{y\}$ is $\lambda$ or $\lambda\deg_I(y)$, the same for every $A$, and
+installations stay inside the block. The partition is therefore strongly
+lumpable (Kemeny and Snell, 1976: Ch.~6), and $I(t)$ is a Markov chain on
+$\Om$ with these rates, which do not involve $A$ or $\mu$. Its jump chain moves
+from $I$ to $I\cup\{y\}$ with probability $1/|F(I)|$ under the node form and
+$\deg_I(y)/m(I)$ under the link form, so an ordering $\sigma$ of receipts has
+the stated product probability. The earlier document's $P(A)$ is, by its
+definition, the sum of these node-form products over the orderings whose
+prefix set reaches $A$; the probability that $I(t)$ passes through $I$ is the
+same sum.
+\end{proof}
+
+\begin{prop}{Fast installation}\label{p:fast}
+Fix $\lambda$ and $\gamma$, take $\delta=0$, and let $\mu\to\infty$. Members of
+$\Rf$ outside $S$ then install in the order they are informed, and endpoints in
+$\Rf$ install at time $0^{+}$, in uniform order between them. Projected onto
+$\Rf$, with time measured from detection, the baseline follows the earlier
+single-set ordering law with its rate $\mu$ read as $\lambda$, so A2 and the
+earlier A5 are recovered as limiting approximations. If $\gamma>0$, the
+endpoint-only interval $[0,\gamma)$ remains and its exposure has to be included
+in any comparison with the earlier model; if $\delta>0$ is held fixed, endpoints
+install at $\delta$ rather than at $0$.
+\end{prop}
+\begin{proof}
+By Proposition~\ref{p:receipt} the receipt times $(\tau_v)$ have a law that does
+not depend on $\mu$; they are almost surely distinct and, outside $S$,
+positive. Write $\xi_v=Z_v/\mu$ with $Z_v\sim\Exp(1)$, independent of the
+receipts.
+
+Order outside $S$. For $u,v\notin S$ in $\Rf$,
+$\Pr(\tau_u<\tau_v,\ \theta_u>\theta_v)\le\Pr(\tau_u<\tau_v,\
+Z_u/\mu>\tau_v-\tau_u)$, which tends to $0$ by dominated convergence, since
+$\tau_v-\tau_u>0$ on that event. So the installation order of these routers
+converges in probability to their receipt order.
+
+Endpoints. $\theta_s=Z_s/\mu\to0$, the two endpoints' order is that of $Z_s$ and
+$Z_t$, uniform, and for $v\notin S$,
+$\Pr(\theta_s>\theta_v)\le\Pr(Z_s/\mu>\tau_v)\to0$ because $\tau_v>0$.
+
+The installed set. $A(t)\subseteq I(t)\cap\Rf$ always, and for fixed $t>0$
+\[
+\Pr\bigl(A(t)\ne I(t)\cap\Rf\bigr)\le\sum_{v\in\Rf}\Pr(\tau_v\le
+t<\tau_v+Z_v/\mu)\to\sum_v\Pr(\tau_v=t)=0,
+\]
+with $\tau_s=0$ for endpoints. So the installed set at each time is, in the
+limit, the informed set restricted to $\Rf$ (with the endpoints in it from
+$0^{+}$), and its ordering law is that of the receipt process, which under the
+node form is the earlier single-set law with rate $\lambda$
+(Proposition~\ref{p:receipt}). That is A2 together with the earlier A5. The
+interval $[0,\gamma)$ is not removed by the limit, since receipts cannot start
+before $\gamma$; with a fixed $\delta$, every installation, the endpoints'
+included, is shifted by $\delta$ (Proposition~\ref{p:offset}).
+\end{proof}
+
+\begin{prop}{Slow installation}\label{p:slow}
+Two parameter paths give $\kappa\to0$.
+(a)~Fix $\lambda$ and $\gamma$, write the installation delays as
+$\xi_v=Z_v/\mu$ with the $Z_v$ independent, identically distributed, continuous
+and positive, and let $\mu\to0$. All receipts finish before the first
+installation, the endpoints' head start $\gamma\mu$ vanishes, and the
+installation order of $\Rf$ tends to the uniform law over its orderings, even
+when $\gamma>0$.
+(b)~Fix $\mu$ and $\gamma$ and let $\lambda\to\infty$. Receipt becomes
+immediate after $\gamma$, but the endpoints keep their head start $\gamma\mu$.
+Under the node form with exponential delays, an endpoint PLR $P$ and its
+neighbour $N$ on the frontier satisfy
+\[
+\Pr(\theta_P<\theta_N)=1-\frac{e^{-\mu\gamma}}{2(1+\kappa)},
+\]
+which tends to $1/2$ on path~(a) and to $1-e^{-\mu\gamma}/2$ on path~(b).
+\end{prop}
+\begin{proof}
+(a) Let $T$ be the last receipt time; it is finite almost surely and its law
+does not depend on $\mu$. Every installation satisfies $\theta_v\ge Z_v/\mu$, so
+$\Pr(\min_v\theta_v\le T)\le\Pr(\min_vZ_v\le\mu T)\to0$, because $\mu T\to0$
+almost surely and $\min_vZ_v>0$. The scaled times are $\mu\theta_s=Z_s$ and
+$\mu\theta_v=\mu\tau_v+Z_v$, and $\mu\tau_v\to0$ almost surely, so
+$(\mu\theta_v)_v\to(Z_v)_v$ almost surely; the endpoints' head start is at most
+$\mu\gamma\to0$. The $Z_v$ are almost surely distinct, and the order of a
+vector with distinct coordinates does not change under small perturbations, so
+the installation order converges almost surely to the order of $(Z_v)$, which
+is uniform because the $Z_v$ are exchangeable.
+
+(b) Under the node form the time from $\gamma$ to the last receipt is a sum of
+at most $|V|-2$ holding times, each exponential with rate at least $\lambda$,
+so it tends to $0$ in probability, while $\Pr(\theta_s<\gamma)=1-e^{-\mu\gamma}$
+does not change.
+
+The formula. $P$ is an endpoint, so $\theta_P=\xi_P\sim\Exp(\mu)$ from time
+$0$. $N$ is joined to $P$ by an edge of $G'$, so $N\in F(S)$ at $\gamma$, and
+under the node form its receipt clock is the only one that sets $\tau_N$:
+$\tau_N=\gamma+E_\lambda$ with $E_\lambda\sim\Exp(\lambda)$, and
+$\theta_N=\tau_N+\xi_N$. All three variables are independent, so
+\[
+\Pr(\theta_P>\theta_N)=E\bigl[e^{-\mu\theta_N}\bigr]
+=e^{-\mu\gamma}\cdot\frac{\lambda}{\lambda+\mu}\cdot\frac{\mu}{2\mu}
+=\frac{e^{-\mu\gamma}}{2(1+\kappa)}.
+\]
+On path (a) $\kappa\to0$ and $\mu\gamma\to0$; on path (b) $\kappa\to0$ with
+$\mu\gamma$ fixed.
+\end{proof}
+
+\begin{prop}{Common offset}\label{p:offset}
+If every installation is delayed by the same constant $\delta$, the installed
+set satisfies $A_\delta(t)=A_0(t-\delta)$ on every sample path. Loop exposure is
+therefore unchanged, and so is exposure under a repair release defined relative
+to the PLR's installation, at $\theta_{\PLR}+\eta$. Neither statement
+covers a release at a fixed time after detection. The joint law of $(I,A)$ at a
+fixed time changes, because receipts are not shifted. The time the PLR spends
+on its repair grows by $\delta$, and Objective~2 reports it separately.
+\end{prop}
+\begin{proof}
+Use the same receipt and installation clocks for both values of $\delta$. Then
+$\theta_v^{\delta}=\theta_v^{0}+\delta$ for every $v$, so
+$A_\delta(t)=\{v:\theta_v^{0}\le t-\delta\}=A_0(t-\delta)$, with
+$A_0(u)=\emptyset$ for $u<0$. The walk, and so $L$, depends on the installed
+set alone, so $X_\delta=\int_0^\infty L(A_0(t-\delta))\,dt
+=\int_0^\delta L(\emptyset)\,dt+X_0=X_0$ by Lemma~\ref{l:extremes}. Under a
+hold the reward at $t$ is a function of $A(t)$ and of $1\{t<\theta_{\PLR}+\eta\}$,
+and both shift by $\delta$, so the same substitution applies. A release at a
+fixed time $T$ gives the indicator $1\{t<T\}$, which does not shift. At a fixed
+time, $I(t)$ is unchanged while $A(t)$ is shifted, so their joint law changes,
+and $\theta_{\PLR}$ itself moves by $\delta$.
+\end{proof}
+
+\begin{prop}{Routers chain traffic can reach}\label{p:reach}
+With unique shortest paths, $\Rs$ is non-empty exactly when $e^{*}$ lies on the
+pre-failure path of some segment of $C$, and it then contains that segment's
+PLR. On Abilene this happens at five failures, and at four of them chain
+traffic can enter a cycle.
+\end{prop}
+\begin{proof}
+Suppose $e^{*}$ lies on the pre-failure path of segment $(a,d)$, and let $p$ be
+its endpoint nearer $a$. With $A=\emptyset$ the walk follows $\hm$, which is
+the pre-failure path, and reaches $p$. Since $\hm(p,d)$ is across $e^{*}$,
+$\hp(p,d)\ne\hm(p,d)$ and $p\in R_f(d)$; the walk consults $p$'s entry for
+$d$, so $p\in\Rs$.
+
+Suppose instead that $e^{*}$ lies on no segment's pre-failure path. For any
+segment $(a,d)$, by Lemma~\ref{l:unchanged} every router on the pre-failure
+path from $a$ to $d$ keeps its next hop towards $d$, so for any installed set
+the walk follows that path step by step, whether each router on it has
+installed or not, and visits only routers outside $R_f(d)$. No segment has a
+PLR. So no walk consults a router of $R_f(d)$, and $\Rs=\emptyset$.
+
+The rest is a finite check: \texttt{install\_race.py} enumerates every
+installed set of $\Rs$ at the fourteen failures (commit \texttt{29a2524};
+Table~2 of the specification). It finds $\Rs$ non-empty at five, and a
+looping walk at four of them, all but DNVR--SNVA.
+\end{proof}
+
+\begin{prop}{Lumping onto the chain}\label{p:lump}
+With $\delta=0$ and exponential installation delays, the map
+$(I,A)\mapsto(I,A\cap\Rs)$ is strongly lumpable from $\gamma$ onwards. The lumped
+chain's exit rate omits installations outside $\Rs$, and every reward defined on
+the chain's forwarding walks (the loop indicator, repair at a PLR, delivery) is a
+function of its image.
+\end{prop}
+\begin{proof}
+Group the states by their image $(I,B)$. From $(I,A)$ with $A\cap\Rs=B$:
+a receipt of $y$ leads to the image $(I\cup\{y\},B)$ at a rate that depends on
+$I$ alone; an installation of $v\in(I\cap\Rs)\setminus B$ leads to
+$(I,B\cup\{v\})$ at rate $\mu$, and the set of such $v$ depends on $(I,B)$
+alone; an installation outside $\Rs$ leaves the image unchanged. The total
+rate from $(I,A)$ into any other block is therefore the same for every $A$ in
+the block, which is strong lumpability, and the lumped exit rate is
+$q^{\star}(I,B)=\lambda|F(I)|+\mu|(I\cap\Rs)\setminus B|$ (node form;
+$\lambda m(I)$ for the link form).
+
+The walks. Fix a segment $(a,d)$ and an installed set $A$, and compare the walk
+under $A$ with the walk under $A\cap\Rs$. At each router $v$ both walks
+consult, either $v\notin R_f(d)$, so $\hp(v,d)=\hm(v,d)$ and the step is the
+same, or $v\in R_f(d)$; then the walk under $A$ consults $v$'s entry, so
+$v\in\Rs$ by definition, and $v\in A$ exactly when $v\in A\cap\Rs$. By
+induction the two walks coincide, and with them the loop indicator, the stop at
+a PLR's repair and delivery.
+\end{proof}
+
+\begin{lemma}{The local cycle}\label{l:local}
+At each of the four looping failures, with $N$ the PLR's new next hop, the
+walk of the affected segment is in the cycle through the PLR exactly when the
+PLR has released its repair and $N$ has not installed. With a release at
+$\theta_{\PLR}+\eta$ the local cycle lasts $(\theta_N-\theta_{\PLR}-\eta)^{+}$.
+\end{lemma}
+\begin{proof}
+The cycle through the PLR is $P$--$N$ (Table~2 of the specification), so it
+needs $P$ forwarding to $N$, which is $P$ released, and $N$ forwarding to $P$,
+which is $N$ not installed, since $\hm(N,d)=P$. Conversely, the
+loop map of \texttt{two\_set.loop\_kinds}, enumerated over every installed set
+of $\Rs$ (4, 8, 4 and 4 sets), shows that the local cycle is entered under
+exactly the installed sets with $P$ released and $N$ not, whatever the third
+member at DNVR--KSCY does (\texttt{tests/test\_proof\_checks.py}). The segment's source reaches $P$ in each such state: at
+LOSA--SNVA and IPLS--KSCY the source is the PLR, at DNVR--KSCY it is $N$
+itself, and at CHIN--IPLS it is KSCY, which is outside $\Rs$ and forwards to
+$P$. The local loop indicator is therefore $1\{\theta_P+\eta\le t<\theta_N\}$,
+whose integral is the stated duration.
+\end{proof}
+
+\begin{prop}{Ordering of the two clocks}\label{p:order}
+Give each directed link $(z,y)$ an $\Exp(\lambda)$ delay started when $z$ is
+informed. Let the link form inform $y$ at the earliest of these arrivals, and
+the node form at the arrival over the link from the first neighbour of $y$ to
+be informed. Then every router's link-form receipt time is no later than its
+node-form receipt time. With installation delays, the PLR's installation time
+and the hold $\eta$ shared between the two forms, the cycle through the PLR,
+which lasts $(\theta_N-\theta_{\PLR}-\eta)^{+}$ for the PLR's new next
+hop $N$, is never longer under the link form.
+\end{prop}
+\begin{proof}
+The construction has the right laws. Under the link form, $y$ is informed at
+$\min_z(\tau^{L}_z+D_{zy})$ over its neighbours, and by the memoryless property
+it is informed at rate $\lambda\deg_I(y)$ given the informed set. Under the
+node form, $y$ is informed one delay $D_{z^{*}y}$ after its first informed
+neighbour $z^{*}$, independently of the other routers, which is rate $\lambda$
+per frontier router.
+
+Order the routers by their node-form receipt times, which are almost surely
+distinct. The endpoints are informed at $\gamma$ under both forms. Take $y$ and
+suppose the claim holds for every router informed earlier under the node form,
+in particular for $z^{*}$. Then
+$\tau^{L}_y\le\tau^{L}_{z^{*}}+D_{z^{*}y}\le\tau^{N}_{z^{*}}+D_{z^{*}y}=\tau^{N}_y$.
+
+With the same installation clock $\xi_N$ for both forms,
+$\theta^{L}_N=\tau^{L}_N+\xi_N\le\theta^{N}_N$, while $\theta_{\PLR}$ and $\eta$
+are shared. The duration of Lemma~\ref{l:local} is non-decreasing in $\theta_N$,
+so it is never longer under the link form, on every sample path. Taking
+expectations, the local exposure left after any hold is no larger under the
+link form, so the shortest hold that meets a given bound on local exposure is
+no longer under the link form than under the node form. Both statements assume
+the same $\lambda$ under the two forms.
+\end{proof}
+
+\begin{prop}{Repairs during convergence}\label{p:repair}
+Let a repair send traffic to the PLR's post-convergence neighbour, either
+unwrapped, when the destination lies in that neighbour's P-space, or wrapped
+towards a PQ node that lies in the P-space of the PLR or of that neighbour and
+in the destination's Q-space. With unique shortest paths, every route the
+repair consults after the PLR is one the failure does not change, so the repair
+reaches the destination whatever has installed. All 110 Abilene repairs are of
+this form.
+\end{prop}
+\begin{proof}
+Let $P$ be the PLR, $N$ its post-convergence neighbour towards $d$, and let the
+P-space of a router be the set of nodes its pre-failure shortest path reaches
+without crossing $e^{*}$; the Q-space of $d$ is the set of nodes whose
+pre-failure shortest path to $d$ avoids $e^{*}$.
+
+First, no such path passes through $P$ on its way to $d$. If a pre-failure
+shortest path to $d$ that avoids $e^{*}$ visited $P$, its part from $P$ would
+be $P$'s unique pre-failure shortest path to $d$, whose first hop crosses
+$e^{*}$.
+
+Unwrapped. $P$ sends the packet over the link $P$--$N$, which is not $e^{*}$.
+Since $d$ is in $N$'s P-space, $N$'s pre-failure path to $d$ avoids $e^{*}$, so by
+Lemma~\ref{l:unchanged} every router on it forwards to its successor on the path
+whether or not it has installed, and the packet reaches $d$.
+
+Wrapped. $P$ encapsulates the packet towards the PQ node $q$ and looks the
+outer destination up in its own tables, as the kernel does after a seg6
+encapsulation. A shortest path from $P$ can cross $e^{*}$ only on its first hop,
+since crossing it later would revisit $P$. So either $P$'s route to $q$ does not
+use $e^{*}$, and then $q$ is in $P$'s P-space and, by Lemma~\ref{l:unchanged},
+every router on $P$'s pre-failure path to $q$ forwards along it; or it does,
+and then that route left the main table at detection, the lookup reaches $P$'s
+repair for $q$, and $q$, not in $P$'s P-space, is in $N$'s. In the second case
+$P$'s repair for $q$ is unwrapped through $N$ at every one of the 13 wrapped
+repairs where it arises, so the unwrapped case carries the packet to $q$. At $q$
+the packet is decapsulated (End.DT6) and, since $q$ is in the Q-space of $d$,
+follows $q$'s pre-failure path to $d$, again unchanged by
+Lemma~\ref{l:unchanged} and, by the first remark, not through $P$. No route
+consulted after $P$ depends on any installation, so the repair delivers
+whatever has installed. That every one of the 110 repairs has one of these
+forms is checked by \texttt{repairs.py} (commit \texttt{4861211}); the second
+case's 13 repairs by \texttt{tests/test\_proof\_checks.py}.
+\end{proof}
+
+\section{The hold}
+
+\begin{prop}{Local exposure after a hold}\label{p:hold}
+At each of the four looping failures, under the node form with
+$\gamma=\delta=0$ and a release at $\theta_{\PLR}+\eta$, $\eta\ge0$,
+\[
+\mu E[\Xloc(\eta)]=
+\begin{cases}
+\dfrac{1}{1-\kappa}\left(\dfrac{e^{-\mu\eta}}{2}
+-\dfrac{\kappa^{3}e^{-\mu\eta/\kappa}}{1+\kappa}\right), & \kappa\neq1,\\[12pt]
+e^{-\mu\eta}\left(\dfrac{5}{4}+\dfrac{\mu\eta}{2}\right), & \kappa=1.
+\end{cases}
+\]
+At zero hold this is $\mu E[\Xloc]=\kappa+\frac{1}{2(1+\kappa)}$, the same at all
+four failures, and the probability that the local cycle forms at all is
+$1-\frac{1}{2(1+\kappa)}$. For $\kappa<1$, a hold of
+\[
+\eta_\varepsilon=\frac{1}{\mu}\ln\frac{c}{\varepsilon},\qquad
+c=\frac{1}{2(1-\kappa)\left(\kappa+\frac{1}{2(1+\kappa)}\right)},
+\]
+leaves at most a share $\varepsilon$ of the zero-hold local exposure.
+\end{prop}
+\begin{proof}
+By Lemma~\ref{l:local}, $\Xloc(\eta)=(W-\eta)^{+}$ with $W=\theta_N-\theta_P$. As
+in the proof of Proposition~\ref{p:slow}, $\theta_P=V\sim\Exp(\mu)$ and
+$\theta_N=U=E_\lambda+\xi_N$, all independent, and $U$ has, for $u\ge0$ and
+$\lambda\ne\mu$,
+$\Pr(U>u)=(\lambda e^{-\mu u}-\mu e^{-\lambda u})/(\lambda-\mu)$. For $w\ge0$,
+\[
+\Pr(W>w)=\int_0^\infty\mu e^{-\mu v}\Pr(U>v+w)\,dv
+=\frac{1}{\lambda-\mu}\left(\frac{\lambda e^{-\mu w}}{2}
+-\frac{\mu^{2}e^{-\lambda w}}{\lambda+\mu}\right),
+\]
+and
+\[
+E[(W-\eta)^{+}]=\int_\eta^\infty\Pr(W>w)\,dw
+=\frac{1}{\lambda-\mu}\left(\frac{\lambda e^{-\mu\eta}}{2\mu}
+-\frac{\mu^{2}e^{-\lambda\eta}}{\lambda(\lambda+\mu)}\right).
+\]
+Multiplying by $\mu$ and dividing numerator and denominator by $\lambda$, with
+$\mu/\lambda=\kappa$ and $\lambda\eta=\mu\eta/\kappa$, gives the first case.
+The second is its limit as $\kappa\to1$: with $\kappa=1-\epsilon$,
+$\kappa^{3}/(1+\kappa)=\tfrac12(1-\tfrac52\epsilon)+O(\epsilon^{2})$ and
+$e^{-x/\kappa}=e^{-x}(1-x\epsilon)+O(\epsilon^{2})$, so the bracket is
+$\tfrac12e^{-x}(\tfrac52+x)\epsilon+O(\epsilon^{2})$.
+
+At $\eta=0$ the bracket is $\frac{1}{2}-\frac{\kappa^{3}}{1+\kappa}
+=\frac{(1-\kappa)(2\kappa^{2}+2\kappa+1)}{2(1+\kappa)}$, so
+$\mu E[\Xloc]=\kappa+\frac{1}{2(1+\kappa)}$. Nothing in the computation depends
+on the failure beyond Lemma~\ref{l:local}, which is why the four values agree.
+The cycle forms when $W>0$, with probability $\Pr(W>0)
+=\frac{\lambda+2\mu}{2(\lambda+\mu)}=1-\frac{1}{2(1+\kappa)}$, as in
+Proposition~\ref{p:slow} with $\gamma=0$.
+
+The design rule. For $\kappa<1$ the second term in the bracket is positive and
+is subtracted, so the share left after a hold is at most
+$e^{-\mu\eta}/\bigl(2(1-\kappa)\mu E[\Xloc]\bigr)=c\,e^{-\mu\eta}$, which equals
+$\varepsilon$ at $\eta_\varepsilon$.
+\end{proof}
+
+\begin{remark}
+At the calibrated $\kappa=0.376$ and $\mu=0.435$/ms, $c=1.084$ and the rule gives
+5.48, 7.07 and 10.77\,ms for $\varepsilon=0.10$, $0.05$ and $0.01$; the term it
+drops changes these by less than 0.01\,ms. The rule bounds the share left under
+the model. On the testbed, replaying every kept episode with the PLR's measured
+installation moved $\eta$ later, the 10.77\,ms hold leaves nothing of the
+measured local exposure at LOSA--SNVA and CHIN--IPLS in either campaign, nothing
+at IPLS--KSCY in the evaluation, and 1.1\% there in calibration
+(\texttt{objective3\_hold.py}).
+\end{remark}
+
+\section*{What these proofs rely on}
+
+Propositions 1, 2, 3, 6 and 9 rest on the clock construction: independent
+exponential clocks, the installation clock started at receipt, $\delta=0$ (or
+common, by Proposition~\ref{p:offset}). The calibration rejects the exponential
+law and the independence between routers (A12), so on the testbed these
+propositions describe the model, P1, and not the routers; the evaluation
+measures the difference. Propositions 4, 5, 7 and 8 hold pathwise and do not
+need the exponential law; 5 and 8 need unique shortest paths (A6), and 7 needs
+the same $\lambda$ under both forms. Three statements end in a finite check
+done by the code: the counts in Proposition~\ref{p:reach}, the loop map in
+Lemma~\ref{l:local}, and the form of the 110 repairs in
+Proposition~\ref{p:repair}.
+
+\section*{References}
+
+\begin{enumerate}[label=(\arabic*), leftmargin=*, itemsep=3pt]
+\small
+\item Kemeny, J. G. and Snell, J. L. 1976. \textit{Finite Markov chains}.
+Undergraduate Texts in Mathematics. New York: Springer-Verlag.
+\item Ross, S. M. 2019. \textit{Introduction to probability models}. 12th ed.\
+London: Academic Press.
+\end{enumerate}
+
+\end{document}
