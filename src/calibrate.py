@@ -171,9 +171,9 @@ class Episode:
         return out
 
 
-def load(outputs: Path = OUT) -> list[Episode]:
+def load(outputs: Path = OUT, sessions=SESSIONS) -> list[Episode]:
     episodes = []
-    for session, first, ep_csv, ev_csv, sg_csv, tm_csv in SESSIONS:
+    for session, first, ep_csv, ev_csv, sg_csv, tm_csv in sessions:
         timers = {(r["failure"], int(r["trial"])): r for r in _rows(outputs / tm_csv)}
         events = defaultdict(dict)
         for r in _rows(outputs / ev_csv):
