@@ -1,0 +1,162 @@
+##!spec_sha256=c9731ff146e1990eb2f1ee6486b11af9126eb852dd55e7ba665b123b818eebc7
+##!code_commit=bdd51e5
+##!code_dirty=True
+##!seed=20260819
+##!python=3.13.16
+##!networkx=3.6.1
+##!generated_utc=2026-10-14T18:54:37+00:00
+Objective 1, step 9b: the evaluation against the predictions recorded before it
+
+Record: outputs/evaluation_record.txt, added in c457cae, written 2026-10-14T06:16:10+00:00
+   outputs/calibration_predictions.csv      sha256 f2d56e4566dea3f0...  matches the record
+   outputs/calibration_parameters.csv       sha256 4545ef4cd9c65800...  matches the record
+   outputs/evaluation_plan.csv              sha256 17c0ce91064754cd...  matches the record
+Session session-evaluation-20261014T162706Z.txt: code c457cae (dirty: False); descends from the record's commit: True
+   first episode's t0 2026-10-14 17:27:12 WAT, last 2026-10-14 19:30:23 WAT
+Episodes: 346 run, 346 completed, 5 flagged (slow 1, stall 4), 341 kept
+   disturbed among the kept: 28 (a probe over 5 ms late near the failure 7, a stall-watch wait over 8 ms 24, near a Wi-Fi change 0; Wi-Fi changes listed: 0)
+   kept by failure: LOSA-SNVA 85, DNVR-KSCY 29, IPLS-KSCY 89, CHIN-IPLS 78, DNVR-SNVA 20, ATLA-WASH 20, NYCM-WASH 20
+   t0 stamped late: 0; without t0's clock time: 0
+
+The comparison the record plans (kept episodes), ms: 341 episodes
+   failure    kind     n loops  observed (95%)           calib.   P1 node   P1 link       P2g       P2t
+   LOSA-SNVA  any     85    56  0.974 (0.744-1.234)      1.104*    1.700     1.773     1.092*    0.923*
+   DNVR-KSCY  any     29    26  1.677 (1.268-2.131)      1.968*    3.184     3.128     2.827     2.570 
+   DNVR-KSCY  local   29    22  1.031 (0.710-1.352)      1.198*    1.700     1.643     1.400     1.258*
+   DNVR-KSCY  remote  29    16  0.646 (0.332-1.018)      0.770*    1.484     1.485     1.427     1.312 
+   IPLS-KSCY  any     89    72  1.492 (1.220-1.779)      1.891     1.700*    1.665*    1.413*    1.227*
+   CHIN-IPLS  any     78    57  1.742 (1.377-2.130)      1.312     1.700*    1.725*    1.252     1.060 
+   * inside the observed 95% interval; calib.: the calibration's own mean
+   inside, of 6: calibration mean 4, P1 node 2, P1 link 2, P2g 2, P2t 3
+   mean error, prediction minus observed (ms; relative): calib. +0.114 (+11%), P1 node +0.651 (+62%), P1 link +0.643 (+61%), P2g +0.308 (+34%), P2t +0.132 (+19%)
+   mean absolute error (ms): calib. 0.257, P1 node 0.665, P1 link 0.648, P2g 0.498, P2t 0.464
+   no loop predicted: DNVR-SNVA 0 of 20 with a chain loop (loop probability below 13.9% at 95%); ATLA-WASH 0 of 20 with a chain loop (loop probability below 13.9% at 95%); NYCM-WASH 0 of 20 with a chain loop (loop probability below 13.9% at 95%)
+
+Repeated without the disturbed episodes: 313 episodes
+   failure    kind     n loops  observed (95%)           calib.   P1 node   P1 link       P2g       P2t
+   LOSA-SNVA  any     81    52  0.951 (0.714-1.205)      1.104*    1.700     1.773     1.092*    0.923*
+   DNVR-KSCY  any     25    22  1.362 (1.024-1.686)      1.968     3.184     3.128     2.827     2.570 
+   DNVR-KSCY  local   25    18  0.953 (0.609-1.328)      1.198*    1.700     1.643     1.400     1.258*
+   DNVR-KSCY  remote  25    12  0.409 (0.181-0.652)      0.770     1.484     1.485     1.427     1.312 
+   IPLS-KSCY  any     83    66  1.479 (1.197-1.776)      1.891     1.700*    1.665*    1.413*    1.227*
+   CHIN-IPLS  any     69    48  1.700 (1.295-2.104)      1.312*    1.700*    1.725*    1.252     1.060 
+   * inside the observed 95% interval; calib.: the calibration's own mean
+   inside, of 6: calibration mean 3, P1 node 2, P1 link 2, P2g 2, P2t 3
+   mean error, prediction minus observed (ms; relative): calib. +0.231 (+30%), P1 node +0.769 (+95%), P1 link +0.761 (+94%), P2g +0.426 (+65%), P2t +0.249 (+47%)
+   mean absolute error (ms): calib. 0.361, P1 node 0.769, P1 link 0.761, P2g 0.597, P2t 0.556
+   no loop predicted: DNVR-SNVA 0 of 18 with a chain loop; ATLA-WASH 0 of 19 with a chain loop; NYCM-WASH 0 of 18 with a chain loop
+
+The disturbed episodes alone: 28 episodes
+   failure    kind     n loops  observed (95%)           calib.   P1 node   P1 link       P2g       P2t
+   LOSA-SNVA  any      4     4  1.444 (0.458-2.431)      1.104*    1.700*    1.773*    1.092*    0.923*
+   DNVR-KSCY  any      4     4  3.642 (2.792-4.787)      1.968     3.184*    3.128*    2.827*    2.570 
+   DNVR-KSCY  local    4     4  1.517 (1.106-2.018)      1.198*    1.700*    1.643*    1.400*    1.258*
+   DNVR-KSCY  remote   4     4  2.124 (0.766-3.548)      0.770*    1.484*    1.485*    1.427*    1.312*
+   IPLS-KSCY  any      6     6  1.671 (0.948-2.770)      1.891*    1.700*    1.665*    1.413*    1.227*
+   CHIN-IPLS  any      9     9  2.059 (1.183-3.083)      1.312*    1.700*    1.725*    1.252*    1.060 
+   * inside the observed 95% interval; calib.: the calibration's own mean
+   no loop predicted: DNVR-SNVA 0 of 2 with a chain loop; ATLA-WASH 0 of 1 with a chain loop; NYCM-WASH 0 of 2 with a chain loop
+
+With the flagged episodes added: 346 episodes
+   failure    kind     n loops  observed (95%)           calib.   P1 node   P1 link       P2g       P2t
+   LOSA-SNVA  any     86    56  0.963 (0.736-1.214)      1.104*    1.700     1.773     1.092*    0.923*
+   DNVR-KSCY  any     29    26  1.677 (1.278-2.134)      1.968*    3.184     3.128     2.827     2.570 
+   DNVR-KSCY  local   29    22  1.031 (0.704-1.351)      1.198*    1.700     1.643     1.400     1.258*
+   DNVR-KSCY  remote  29    16  0.646 (0.336-1.024)      0.770*    1.484     1.485     1.427     1.312 
+   IPLS-KSCY  any     90    73  1.493 (1.226-1.795)      1.891     1.700*    1.665*    1.413*    1.227*
+   CHIN-IPLS  any     81    58  1.694 (1.329-2.075)      1.312     1.700*    1.725*    1.252     1.060 
+   * inside the observed 95% interval; calib.: the calibration's own mean
+   inside, of 6: calibration mean 4, P1 node 2, P1 link 2, P2g 2, P2t 3
+   mean error, prediction minus observed (ms; relative): calib. +0.123 (+12%), P1 node +0.661 (+63%), P1 link +0.652 (+62%), P2g +0.318 (+35%), P2t +0.141 (+20%)
+   mean absolute error (ms): calib. 0.251, P1 node 0.661, P1 link 0.652, P2g 0.492, P2t 0.455
+   no loop predicted: DNVR-SNVA 0 of 20 with a chain loop; ATLA-WASH 0 of 20 with a chain loop; NYCM-WASH 0 of 20 with a chain loop
+
+Beyond the record
+
+A  Allowing for the predictions' own uncertainty: prediction minus observed over the combined standard error, each read from its 95% interval (kept episodes; |z| > 1.96 marked)
+   failure    kind      calib.   P1 node   P1 link       P2g       P2t
+   LOSA-SNVA  any       +0.63     +5.43x    +5.94x    +0.75     -0.35 
+   DNVR-KSCY  any       +1.05     +6.32x    +6.10x    +3.90x    +3.07x
+   DNVR-KSCY  local     +0.75     +3.92x    +3.59x    +1.53     +0.94 
+   DNVR-KSCY  remote    +0.53     +4.64x    +4.65x    +3.67x    +3.15x
+   IPLS-KSCY  any       +1.21     +1.39     +1.15     -0.27     -0.92 
+   CHIN-IPLS  any       -1.56     -0.21     -0.08     -2.06x    -2.90x
+   consistent, of 6: calibration mean 6, P1 node 2, P1 link 2, P2g 3, P2t 3
+
+B  Every loop's cycle against the model's cycles in R*_f(C) (all completed episodes)
+   CHIN-IPLS  NAT->LB   ATLA-IPLS   58 episodes   local
+   DNVR-KSCY  DPI->NAT  DNVR-SNVA   22 episodes   local
+   DNVR-KSCY  DPI->NAT  LOSA-SNVA   16 episodes   remote
+   IPLS-KSCY  NAT->LB   HSTN-KSCY   73 episodes   local
+   LOSA-SNVA  FW->DPI   HSTN-LOSA   56 episodes   local
+   DNVR-SNVA  no loop; model cycles: none
+   ATLA-WASH  no loop; model cycles: none
+   NYCM-WASH  no loop; model cycles: none
+   loops on a cycle the model does not have: 0
+
+C  Probes against the predicted loops (A9), kept episodes as in calibration
+   loops predicted from the probe's routes 210; with a probe sent in them 127; with one expiring in the loop's cycle 84
+   probes sent in predicted loops 129: expired in the cycle 85, lost 6, came back from the destination 38
+   came back, sent: before the window opened 34, in its first ms 1, in its last ms 3, further inside 0
+   other outcomes: expired outside a predicted cycle 0, lost before the PLR detected the failure 16, lost on the way back 50, lost on a repair 6, lost otherwise 14, unreachable 0, not sent 18
+   by failure: predicted, probed, confirmed; not sent
+     ATLA-WASH     0    0    0      0
+     CHIN-IPLS    59   41   28      0
+     DNVR-KSCY    25   13    9      0
+     DNVR-SNVA     0    0    0      4
+     IPLS-KSCY    72   42   28     14
+     LOSA-SNVA    54   31   19      0
+     NYCM-WASH     0    0    0      0
+   lost on a repair or with no explanation (20): LOSA-SNVA 000 FW->DPI: lost 0.677 on LOSA's repair; LOSA-SNVA 030 FW->DPI: lost -0.171; CHIN-IPLS 072 NAT->LB: lost -0.132; DNVR-KSCY 014 DPI->NAT: lost 0.282 on DNVR's repair; CHIN-IPLS 004 NAT->LB: lost -0.130; LOSA-SNVA 020 FW->DPI: lost -0.124; CHIN-IPLS 051 NAT->LB: lost -0.220; IPLS-KSCY 060 NAT->LB: lost -0.032; LOSA-SNVA 013 FW->DPI: lost -0.185; LOSA-SNVA 080 FW->DPI: lost 0.664 on LOSA's repair; CHIN-IPLS 001 NAT->LB: lost -0.074; CHIN-IPLS 029 NAT->LB: lost -0.058; LOSA-SNVA 050 FW->DPI: lost 0.522 on LOSA's repair; DNVR-KSCY 023 DPI->NAT: lost 0.398 on DNVR's repair; DNVR-SNVA 012 DPI->NAT: lost -0.259; LOSA-SNVA 049 FW->DPI: lost -0.136; IPLS-KSCY 069 NAT->LB: lost 10.628 on KSCY's repair; CHIN-IPLS 018 NAT->LB: lost -0.163; LOSA-SNVA 048 FW->DPI: lost -0.345; LOSA-SNVA 051 FW->DPI: lost -0.133
+
+D  The receipt clock's winner test on the kept evaluation episodes (item 4), with the calibration's hop 0.444 ms and reflood 0.159 ms
+   2256 receipts with two or more frontier routers (996 with unequal sending neighbours); log-likelihood node -2117.2, link -2154.1
+     1 sending neighbour(s): won 1719, node form expects 1744.0, link form 1584.9
+     2 sending neighbour(s): won 501, node form expects 485.3, link form 632.1
+     3 sending neighbour(s): won 36, node form expects 26.7, link form 39.1
+     chi-square against the node form 4.1, p 0.13
+     chi-square against the link form 38.8, p 3.8e-09
+   deliverer: the first sending neighbour 484, a later one 397
+
+E  The evaluation's delays beside the calibration's (kept episodes; descriptive, with the calibration's constants and delta 10.76 ms; not used in any prediction)
+                                                                     calibration               evaluation
+   gamma, failing endpoint, after t0: median (IQR)        106.38 (105.66-107.74)   106.25 (105.51-107.14)
+   receipt after the first origination                          1.36 (0.60-2.51)         1.28 (0.61-2.28)
+   last receipt after the first origination                     3.43 (2.76-4.56)         3.31 (2.65-4.03)
+   PLR next hop receipt after PLR information, LOSA-SNVA    0.25, mean 0.29, n=60    0.25, mean 0.26, n=85
+   PLR next hop receipt after PLR information, DNVR-KSCY    0.30, mean 0.65, n=59    0.29, mean 0.38, n=29
+   PLR next hop receipt after PLR information, IPLS-KSCY    0.30, mean 0.44, n=58    0.31, mean 0.35, n=89
+   PLR next hop receipt after PLR information, CHIN-IPLS    0.26, mean 0.43, n=59    0.24, mean 0.19, n=78
+   installation after information, outside endpoints         12.67 (11.74-13.89)      12.57 (11.58-13.84)
+     smallest; below the calibration delta                              10.76; 0                 10.79; 0
+     mean excess over delta                                                2.297                    2.159
+   installation after information, endpoints                 12.11 (11.37-13.15)      11.98 (11.35-12.94)
+   A12: excess shared within a trial (ICC; p)                       0.297; 5e-26           0.250; 1.9e-19
+
+F  Each changed router's installation after its information (ms, mean / median; kept episodes): the predictors give every one of them the same law
+   failure    router  role         calibration     evaluation
+   LOSA-SNVA  HSTN    next hop   12.77 / 12.52  12.37 / 11.97
+   LOSA-SNVA  LOSA    PLR        12.12 / 11.57  11.89 / 11.59
+   DNVR-KSCY  DNVR    PLR        13.05 / 12.37  12.61 / 12.50
+   DNVR-KSCY  LOSA               12.54 / 12.21  12.68 / 12.71
+   DNVR-KSCY  SNVA    next hop   12.96 / 12.64  13.10 / 13.29
+   DNVR-KSCY  STTL               12.87 / 12.58  12.77 / 12.59
+   IPLS-KSCY  HSTN    next hop   14.28 / 13.90  13.58 / 13.34
+   IPLS-KSCY  KSCY    PLR        13.01 / 12.52  12.66 / 12.34
+   IPLS-KSCY  LOSA               13.75 / 13.03  12.71 / 12.39
+   IPLS-KSCY  SNVA               13.81 / 13.44  12.94 / 12.60
+   CHIN-IPLS  ATLA    next hop   13.12 / 12.59  13.49 / 12.94
+   CHIN-IPLS  HSTN               12.99 / 12.80  13.30 / 12.97
+   CHIN-IPLS  IPLS    PLR        12.52 / 11.86  12.19 / 11.90
+   CHIN-IPLS  LOSA               12.42 / 11.89  12.67 / 12.18
+   DNVR-KSCY: LOSA after SNVA, information 0.720 / 0.586 ms, installation 0.299 / 0.167 ms; SNVA installs first in 59% / 55% (calibration / evaluation)
+   CHIN-IPLS: ATLA after IPLS, information 0.428 / 0.190 ms, installation 1.029 / 1.494 ms; IPLS installs first in 76% / 73% (calibration / evaluation)
+
+G  The host's two states: kept episodes before and after position 209 of the evaluation, and the calibration's sessions (mean loop time, ms, and episodes)
+   part                        n  bench  stall       LOSA-SNVA       DNVR-KSCY       IPLS-KSCY       CHIN-IPLS
+   evaluation 1-208          204  10.84   2.71      1.009 (49)      2.021 (17)      1.571 (60)      2.142 (44)
+   evaluation 209-346        137  12.19   1.32      0.927 (36)      1.189 (12)      1.327 (29)      1.224 (34)
+   calibration session 1     177  10.26   2.80      0.886 (35)      2.451 (30)      1.648 (29)      1.372 (31)
+   calibration session 2     176  12.65   2.00      1.409 (25)      1.468 (29)      2.133 (29)      1.244 (28)
+   Kruskal-Wallis p                                       0.40            0.02            0.84            0.07
+   bench: the per-episode CPU benchmark (ms); stall: the stall watch's longest wait (ms); medians
