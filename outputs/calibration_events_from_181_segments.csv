@@ -1,10 +1,10 @@
 #!spec_sha256=c9731ff146e1990eb2f1ee6486b11af9126eb852dd55e7ba665b123b818eebc7
-#!code_commit=63e5696
+#!code_commit=93474ac
 #!code_dirty=True
 #!seed=20260819
-#!python=3.14.4
+#!python=3.13.16
 #!networkx=3.6.1
-#!generated_utc=2026-10-13T17:28:18+00:00
+#!generated_utc=2026-10-14T05:54:16+00:00
 failure,segment,src,dst,locator,loop_us,local_us,remote_us,repair_us,spans,error,trial,loop_zebra_us,local_zebra_us,remote_zebra_us,repair_zebra_us,spans_zebra,error_zebra,probe_runs,probe_windows,probe_loop_us,probe_reply_loop_us,probe_in_loop,probe_te_in_loop,probe_lost_in_loop,probe_delivered_in_loop,probe_delivered_in_loop_at,probe_te_elsewhere,probe_lost_detection,probe_lost_reply,probe_lost_repair,probe_lost,probe_unreachable,probe_errors,probe_rtt_us,probe_events
 LOSA-SNVA,FW->DPI,LOSA,SNVA,fc00:0:9::/48,58,58,0,127933,repair LOSA 0.000..127.933; loop LOSA-HSTN 127.933..127.991; delivered 127.991..6000.000,,034,106,106,0,127777,repair LOSA 0.000..127.777; loop LOSA-HSTN 127.777..127.883; delivered 127.883..6000.000,,icmp6,loopback,41,1346,0,0,0,0,,0,1,3,0,0,0,0,75,"lost 0.449 before LOSA detected; lost 5.426, reply towards SNVA before it detected; lost 11.090, reply towards SNVA before it detected; lost 130.733, reply into the loop SNVA-DNVR"
 LOSA-SNVA,DPI->NAT,SNVA,KSCY,fc00:0:6::/48,0,0,0,0,delivered 0.000..6000.000,,034,0,0,0,0,delivered 0.000..6000.000,,icmp6,loopback,0,0,0,0,0,0,,0,0,0,0,0,0,0,72,

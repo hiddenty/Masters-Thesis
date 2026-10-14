@@ -1,10 +1,10 @@
 #!spec_sha256=c9731ff146e1990eb2f1ee6486b11af9126eb852dd55e7ba665b123b818eebc7
-#!code_commit=12db795
+#!code_commit=93474ac
 #!code_dirty=True
 #!seed=20260819
-#!python=3.14.4
+#!python=3.13.16
 #!networkx=3.6.1
-#!generated_utc=2026-10-13T00:01:52+00:00
+#!generated_utc=2026-10-14T05:53:59+00:00
 failure,segment,src,dst,locator,loop_us,local_us,remote_us,repair_us,spans,error,trial,loop_zebra_us,local_zebra_us,remote_zebra_us,repair_zebra_us,spans_zebra,error_zebra,probe_runs,probe_windows,probe_loop_us,probe_reply_loop_us,probe_in_loop,probe_te_in_loop,probe_lost_in_loop,probe_delivered_in_loop,probe_delivered_in_loop_at,probe_te_elsewhere,probe_lost_detection,probe_lost_reply,probe_lost_repair,probe_lost,probe_unreachable,probe_errors,probe_rtt_us,probe_events
 DNVR-SNVA,FW->DPI,LOSA,SNVA,fc00:0:9::/48,0,0,0,0,delivered 0.000..6000.000,,057,0,0,0,0,delivered 0.000..6000.000,,icmp6,loopback,0,0,0,0,0,0,,0,0,0,0,0,0,0,73,
 DNVR-SNVA,DPI->NAT,SNVA,KSCY,fc00:0:6::/48,0,0,0,116883,repair SNVA 0.000..116.883; delivered 116.883..6000.000,,057,0,0,0,116716,repair SNVA 0.000..116.716; delivered 116.716..6000.000,,icmp6,loopback,0,0,0,0,0,0,,0,0,0,0,0,0,0,82,
