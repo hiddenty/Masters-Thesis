@@ -1,10 +1,10 @@
 ##!spec_sha256=c9731ff146e1990eb2f1ee6486b11af9126eb852dd55e7ba665b123b818eebc7
-##!code_commit=6193a68
+##!code_commit=f08ffe0
 ##!code_dirty=True
 ##!seed=20260819
 ##!python=3.13.16
 ##!networkx=3.6.1
-##!generated_utc=2026-10-14T22:21:33+00:00
+##!generated_utc=2026-10-14T22:29:31+00:00
 Objective 1, step 9b: the evaluation against the predictions recorded before it
 
 Record: outputs/evaluation_record.txt, added in c457cae, written 2026-10-14T06:16:10+00:00
@@ -160,3 +160,14 @@ G  The host before and after the VMware NAT service's restart at 18:39:55 (host 
    calibration session 2     176  12.65   2.00      1.409 (25)      1.468 (29)      2.133 (29)      1.244 (28)
    Kruskal-Wallis p                                       0.40            0.02            0.84            0.07
    bench: the per-episode CPU benchmark (ms); stall: the stall watch's longest wait (ms); medians
+
+H  P1's error step by step, one assumption changed at a time (kept episodes; every predictor fitted to the calibration only, 20000 simulated episodes each; ms; a step is how much that assumption raises P1)
+   failure    kind       P1    P2e    P2g    P2t   obs.  (+-95%)  information times         delay law      independence          the rest
+   LOSA-SNVA  any     1.700  1.326  1.106  0.978  0.974    0.245             +0.374            +0.220            +0.128            +0.004
+   DNVR-KSCY  any     3.184  3.241  2.864  2.581  1.677    0.431             -0.057            +0.377            +0.284            +0.904
+   DNVR-KSCY  local   1.700  1.601  1.422  1.250  1.031    0.321             +0.100            +0.179            +0.171            +0.219
+   DNVR-KSCY  remote  1.484  1.641  1.443  1.330  0.646    0.343             -0.157            +0.198            +0.112            +0.685
+   IPLS-KSCY  any     1.700  1.632  1.379  1.293  1.492    0.279             +0.069            +0.253            +0.086            -0.198
+   CHIN-IPLS  any     1.700  1.431  1.207  1.095  1.742    0.376             +0.270            +0.223            +0.113            -0.647
+   mean                                                                   +0.100            +0.242            +0.149            +0.161
+   P1 here is the recorded P1 node; P2g and P2t differ from the recorded ones by simulation noise only (more episodes, another stream)
