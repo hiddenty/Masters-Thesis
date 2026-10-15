@@ -1,0 +1,24 @@
+##!spec_sha256=c9731ff146e1990eb2f1ee6486b11af9126eb852dd55e7ba665b123b818eebc7
+##!code_commit=15b5a5d
+##!code_dirty=False
+##!seed=20260819
+##!python=3.13.16
+##!networkx=3.6.1
+##!generated_utc=2026-10-15T15:49:34+00:00
+Objective 3's live run, second part: RFC 8333's delay at the PLR on the locator and the
+destination's loopback, eta = 10.77 ms
+Plan: python src/campaign.py --phase hold2 --counts LOSA-SNVA=20,IPLS-KSCY=20,CHIN-IPLS=20 --controls 10
+  90 episodes
+
+Predictions: as for the first run (outputs/hold_record.txt); the probes, sent every
+5 ms, now meet the held loopback route.
+
+Criteria for the second run (hold2), fixed before it: the first run held
+only the locator, and the probes go to the destination's loopback, a
+separate route that it left unheld; this run holds both, so the probes see
+the delay.
+  A. In held episodes at the three failures, at most one probe in total
+     expires in a cycle the route events predict (the probes' own loopback
+     windows, computed without the delay); in the controls at least three
+     do (the first run's controls: 17 in 59 episodes).
+  B. Criteria 1, 2 and 5 of the first run hold on this run's episodes.
