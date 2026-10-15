@@ -1,10 +1,10 @@
 ##!spec_sha256=c9731ff146e1990eb2f1ee6486b11af9126eb852dd55e7ba665b123b818eebc7
-##!code_commit=9ab423b
+##!code_commit=dd6cb2a
 ##!code_dirty=True
 ##!seed=20260819
 ##!python=3.14.4
 ##!networkx=3.6.1
-##!generated_utc=2026-10-15T16:56:40+00:00
+##!generated_utc=2026-10-15T17:52:57+00:00
 Objective 3's live run (hold2): 72 episodes, 68 kept; held 44 (0 valid), controls 24
 
   the hold, rule out after the PLR's installation: median 17.33 ms, range 15.42-19.11 (eta 10.77)
@@ -16,5 +16,7 @@ Objective 3's live run (hold2): 72 episodes, 68 kept; held 44 (0 valid), control
   CHIN-IPLS  control  n=  8  2.245 (0.787-3.909)  local 6, remote 0  [local upper bound 95.4%]
 
   criterion 1: 0 of 0 held episodes at the three local-only failures loop; upper bound nan% -> not met
-  criterion 4, held (0 episodes): probes expired in a predicted cycle 0, elsewhere 0; came back from a predicted loop 0; lost on a repair 0
+  criterion 4, held (44 episodes): probes expired in a predicted cycle 17, elsewhere 0; came back from a predicted loop 30; lost on a repair 4
   criterion 4, control (24 episodes): probes expired in a predicted cycle 15, elsewhere 0; came back from a predicted loop 3; lost on a repair 0
+    caught, held: IPLS-KSCY 007 NAT->LB: 17 expired; would-be window 106.1 ms; hold 16.13 ms; loop left by the route events 89.83 ms
+    held, lost in a would-be loop: 12 with the reply's own path looping, 0 without
