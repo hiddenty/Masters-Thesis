@@ -1,0 +1,32 @@
+##!spec_sha256=c9731ff146e1990eb2f1ee6486b11af9126eb852dd55e7ba665b123b818eebc7
+##!code_commit=e00b51c
+##!code_dirty=False
+##!seed=20260819
+##!python=3.13.16
+##!networkx=3.6.1
+##!generated_utc=2026-10-15T10:04:27+00:00
+Objective 3's live run: RFC 8333's delay at the PLR, eta = 10.77 ms
+Plan: python src/campaign.py --phase hold --counts LOSA-SNVA=60,IPLS-KSCY=60,CHIN-IPLS=60,DNVR-KSCY=30 --controls 20
+  290 episodes
+
+Predictions (ms): the race at zero and at eta; the replay at eta (zero in brackets)
+  LOSA-SNVA  race 1.700 -> 0.017 (remote 0.000; P(local loop) 0.0074) | calibration 0.000 (1.104) | evaluation 0.000 (0.974)
+  DNVR-KSCY  race 3.184 -> 1.501 (remote 1.484; P(local loop) 0.0072) | calibration 0.770 (1.968) | evaluation 0.646 (1.677)
+  IPLS-KSCY  race 1.700 -> 0.017 (remote 0.000; P(local loop) 0.0074) | calibration 0.020 (1.891) | evaluation 0.000 (1.492)
+  CHIN-IPLS  race 1.700 -> 0.017 (remote 0.000; P(local loop) 0.0072) | calibration 0.000 (1.312) | evaluation 0.000 (1.742)
+
+Criteria, fixed before the run (held episodes that count, kept and valid):
+  1. Local loops removed. At LOSA-SNVA, IPLS-KSCY and CHIN-IPLS together, the
+     one-sided 95% upper bound on the chance that a held episode has a local
+     loop is below 5% (without the delay, 66-81% of episodes loop).
+  2. Loop time. Over the same three failures, mean loop time falls by at
+     least 95% against the in-session controls (the bootstrap 95% interval
+     is reported beside it).
+  3. DNVR-KSCY. The upper bound of criterion 1 for its local loop is below
+     10%, and its remote loop stays: the held mean remote loop time lies
+     inside the controls' 95% interval.
+  4. Probes. In held episodes at the three local-only failures, no probe
+     expires; probes lost on a repair are no more frequent than in the controls.
+  5. The delay ran as designed in at least 95% of held episodes: the rule in
+     before the PLR's installation, out 0.2 ms before to 3.0 ms after
+     eta past it (10.77 ms).
