@@ -38,6 +38,10 @@ episode clock-step, because its timeline then contains a jump.
                                                      its held-out trials, sized in step 9
     python src/campaign.py --phase calibration --start N --until M
                                                      positions N to M only (a session)
+    python src/campaign.py --phase hold --counts LOSA-SNVA=60,DNVR-KSCY=30,...
+                                                     Objective 3's live run: RFC 8333's delay
+                                                     at the PLR (src/hold.py), with --controls
+                                                     episodes per failure at eta = 0
 
 Writes capture/<failure>/<trial>.log, .probe, and outputs/episodes.csv
 (outputs/episodes-from-NNN.csv for a resumed run).
@@ -74,6 +78,7 @@ import threading
 import time
 from pathlib import Path
 
+import hold as H
 import instrument as I
 import provenance as P
 import repairs as R
@@ -90,7 +95,7 @@ OUT = ROOT / "outputs"
 LAB = TB.LAB_NAME
 
 TRIALS = 30
-PHASES = ("calibration", "evaluation")
+PHASES = ("calibration", "evaluation", "hold")
 CAL_TRIALS = {f: (30 if f in I.O1_CONTROLS else 60) for f in I.O1}
 BUSY_MAX_PCT = 50.0     # per-episode flags (trial protocol)
 STEAL_MAX_PCT = 5.0
@@ -545,13 +550,16 @@ def episodes_csv(start: int, phase: str | None = None) -> Path:
 
 
 def resume_command(only: str | None, trials: int, position: int,
-                   phase: str | None = None, counts: str | None = None) -> str:
+                   phase: str | None = None, counts: str | None = None,
+                   eta_ms: float | None = None, controls: int | None = None) -> str:
     """The command that continues a halted run at `position`."""
     parts = ["python src/campaign.py"]
     if phase:
         parts.append(f"--phase {phase}")
     if counts:
         parts.append(f"--counts {counts}")
+    if phase == "hold":
+        parts.append(f"--eta {eta_ms:g} --controls {controls}")
     if only:
         parts.append(f"--failure {only}")
     if trials != TRIALS and not phase:
@@ -563,7 +571,7 @@ def resume_command(only: str | None, trials: int, position: int,
 # --- Step 23 ---------------------------------------------------------------
 
 def run_episode(G, failure: str, trial: int, root: Path | None = None,
-                bench_base: float | None = None) -> dict:
+                bench_base: float | None = None, eta_ms: float | None = None) -> dict:
     root = root or CAPTURE
     node, iface, peer = link_interface(G, failure)
     log = root / failure / f"{trial:03d}.log"
@@ -572,7 +580,11 @@ def run_episode(G, failure: str, trial: int, root: Path | None = None,
            "log_lines": 0, "log_problems": "",
            "load1": "", "cpu_busy_pct": "", "cpu_steal_pct": "",
            "duration_s": 0.0, "clock_step_ms": "", "reason": "", "bench_ms": "",
-           "stall_ms": "", "stalls_over_2ms": "", "stall_sleeps": "", "flags": ""}
+           "stall_ms": "", "stalls_over_2ms": "", "stall_sleeps": "", "flags": "",
+           "eta_ms": "" if eta_ms is None else eta_ms, "hold_node": "", "hold_sched": "",
+           "hold_add_us": "", "hold_new_us": "", "hold_del_us": ""}
+    holding = bool(eta_ms)
+    holder = None
 
     problems = pre_check(G)
     if problems:
@@ -595,6 +607,19 @@ def run_episode(G, failure: str, trial: int, root: Path | None = None,
                 rec["status"] = "aborted"
                 rec["reason"] = f"monitor not up within {MONITOR_READY_S:.0f} s: {', '.join(late)}"
             else:
+                if holding:
+                    # RFC 8333's delay at the PLR (src/hold.py), confirmed
+                    # running before the link fails, as the monitors are
+                    rec["hold_node"], prefix = H.target(failure, G)
+                    holder = subprocess.Popen(
+                        H.holder_command(rec["hold_node"], prefix, eta_ms),
+                        stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, bufsize=1)
+                    rec["hold_sched"] = H.parse(first_line(
+                        holder, time.monotonic() + MONITOR_READY_S))["sched"]
+                    if not rec["hold_sched"]:
+                        rec["status"] = "aborted"
+                        rec["reason"] = f"holder not up within {MONITOR_READY_S:.0f} s at {rec['hold_node']}"
+            if rec["status"] != "aborted":
                 probes = start_probes(G, failure)
                 late = probes_not_ready(probes, time.monotonic() + PROBE_READY_S)
                 if late:
@@ -618,6 +643,17 @@ def run_episode(G, failure: str, trial: int, root: Path | None = None,
             rec["log_lines"] = got["lines"]
             rec["log_problems"] = "; ".join(got["problems"])[:200]
         finally:
+            if holder is not None:
+                subprocess.run(H.cleanup_command(rec["hold_node"]), capture_output=True, timeout=20)
+                try:
+                    out, _ = holder.communicate(timeout=5)
+                except subprocess.TimeoutExpired:
+                    holder.kill()
+                    out, _ = holder.communicate()
+                text = f"{H.MARK} sched={rec['hold_sched']}\n" + (out or "")
+                (root / failure / f"{trial:03d}.hold").write_text(text)
+                got = H.parse(text)
+                rec.update({f"hold_{k}_us": got[k] or "" for k in ("add", "new", "del")})
             set_link(node, iface, up=True)
     if rec["status"] == "aborted":
         return rec
@@ -659,19 +695,29 @@ def main() -> int:
     ap.add_argument("--phase", choices=PHASES,
                     help="Objective 1's calibration or evaluation trials (trial protocol)")
     ap.add_argument("--counts", metavar="F=N,...",
-                    help="evaluation trials per failure, as step 9 sized them")
+                    help="evaluation (or hold) trials per failure")
+    ap.add_argument("--eta", type=float, default=H.ETA_MS, metavar="MS",
+                    help=f"--phase hold: the PLR's delay after its installation (default {H.ETA_MS})")
+    ap.add_argument("--controls", type=int, default=H.CONTROLS, metavar="N",
+                    help=f"--phase hold: episodes per failure at eta = 0 (default {H.CONTROLS})")
     args = ap.parse_args()
     trials, only, phase = args.trials, args.failure, args.phase
     G = T.load_graph()
 
     root = CAPTURE if phase is None else CAPTURE / phase
-    if phase == "evaluation":
+    eta_of = {}
+    if phase in ("evaluation", "hold"):
         if not args.counts:
-            ap.error("--phase evaluation needs --counts, from step 9's sizing")
+            ap.error(f"--phase {phase} needs --counts")
         try:
             counts = parse_counts(args.counts)
         except ValueError as exc:
             ap.error(str(exc))
+        if phase == "hold":
+            if set(counts) - set(H.TARGETS):
+                ap.error("--phase hold runs only at the looping failures: " + ", ".join(H.TARGETS))
+            if args.eta <= 0 or args.controls < 0:
+                ap.error("--eta must be positive and --controls at least 0")
     elif phase == "calibration":
         if args.counts:
             ap.error("the calibration counts are the trial protocol's; --counts is for evaluation")
@@ -684,6 +730,10 @@ def main() -> int:
         plan = [(only, t) for t in range(trials)]
     else:
         plan = episode_plan(trials) if phase is None else phase_plan(phase, counts)
+    if phase == "hold":
+        items = H.plan(counts, args.controls, args.eta, rng_for("campaign:hold:order"))
+        plan = [(f, t) for f, t, _ in items]
+        eta_of = {(f, t): e for f, t, e in items}
     if only:
         plan = [(f, t) for f, t in plan if f == only]
         if not plan:
@@ -703,6 +753,8 @@ def main() -> int:
     else:
         print(f"    Objective 1, {phase}: {len(plan)} episodes ("
               + ", ".join(f"{f} {n}" for f, n in counts.items() if not only or f == only) + ")")
+        if phase == "hold":
+            print(f"    delay {args.eta:g} ms at the PLR; plus {args.controls} episodes per failure at 0")
     if until < len(plan):
         print(f"    this session stops after position {until}")
     if start > 1:
@@ -732,7 +784,8 @@ def main() -> int:
     rows = []
     halted_at, why = None, ""
     for n, (f, t) in enumerate(plan[start - 1:until], start=start):
-        rec = run_episode(G, f, t, root, bench_base)
+        held = {"eta_ms": eta_of[(f, t)]} if phase == "hold" else {}
+        rec = run_episode(G, f, t, root, bench_base, **held)
         rows.append(rec)
         if phase is not None:
             P.write_csv(csv_path, rows)         # a crash keeps what was done
@@ -745,7 +798,8 @@ def main() -> int:
             load += f"  stall {rec['stall_ms']:.1f} ms"
             if rec.get("stall_sleeps"):
                 load += f", {100 * rec['stalls_over_2ms'] / rec['stall_sleeps']:.1f}% late"
-        print(f"    [{n:>3}/{len(plan)}] {f:12} #{t:<3} "
+        arm = f" eta {eta_of[(f, t)]:g}" if phase == "hold" else ""
+        print(f"    [{n:>3}/{len(plan)}] {f:12} #{t:<3}{arm} "
               f"{rec['included']:>3} installs  {rec['duration_s']:>5.1f}s{load}{flag}")
         if rec["unparsed"]:
             print(f"          {rec['unparsed']} unparsed monitor lines")
@@ -782,7 +836,7 @@ def main() -> int:
         if halted_at < len(plan):
             print(f"  Repair the lab or the VM's timers, confirm the pre-check and "
                   f"src/timer_check.py --quick pass, then resume with\n"
-                  f"    {resume_command(only, trials, halted_at + 1, phase, args.counts)}\n")
+                  f"    {resume_command(only, trials, halted_at + 1, phase, args.counts, args.eta, args.controls)}\n")
         else:
             print("  The halt came on the last planned episode, so nothing remains.\n")
         return 3
