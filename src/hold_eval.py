@@ -259,6 +259,26 @@ def report(outputs: Path = OUT, session: str = "hold") -> tuple[str, list[dict]]
             print(f"  criterion 4, {arm} ({len(rs)} episodes): probes expired in a predicted cycle "
                   f"{pr.get('te_in_loop', 0)}, elsewhere {pr.get('te_elsewhere', 0)}; came back from "
                   f"a predicted loop {pr.get('delivered_in_loop', 0)}; lost on a repair {pr.get('lost_repair', 0)}")
+        # each held episode in which a probe expired in a would-be loop, with what
+        # the route events leave of it after the hold; and probes lost in a
+        # would-be loop, split by whether the reply's own path looped then
+        _i = lambda v: int(float(v)) if v not in (None, "") else 0
+        lost_rl = lost_no = 0
+        for r in la:
+            e = by[(r["failure"], r["trial"])]
+            for g in e.segments:
+                if g.get("probe_runs") != "icmp6":
+                    continue
+                if _i(g.get("probe_te_in_loop")):
+                    print(f"    caught, held: {e.failure} {e.trial:03d} {g['segment']}: {g['probe_te_in_loop']} "
+                          f"expired; would-be window {_i(g['probe_loop_us']) / 1000:.1f} ms; hold "
+                          f"{r['hold_ms']:.2f} ms; loop left by the route events {r['local']:.2f} ms")
+                n = _i(g.get("probe_lost_in_loop"))
+                if _i(g.get("probe_reply_loop_us")):
+                    lost_rl += n
+                else:
+                    lost_no += n
+        print(f"    held, lost in a would-be loop: {lost_rl} with the reply's own path looping, {lost_no} without")
         if session == "hold":
             print("  (the first run held only the locator; the probes go to the destination's loopback,")
             print("   which it did not hold, so criterion 4 does not test this run's delay: see hold2)")
