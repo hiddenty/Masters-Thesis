@@ -263,3 +263,25 @@ def test_the_hold_phase_passes_each_episode_its_delay(monkeypatch, tmp_path, cap
 def test_the_hold_phase_runs_only_at_the_looping_failures(phase):
     with pytest.raises(SystemExit):
         phase("ok", "--phase", "hold", "--counts", "DNVR-SNVA=5")
+
+
+def test_the_second_hold_phase_writes_apart_from_the_first(monkeypatch, tmp_path):
+    written, roots = {}, []
+    monkeypatch.setattr(C, "CAPTURE", tmp_path / "capture")
+    monkeypatch.setattr(C, "OUT", tmp_path / "outputs")
+    monkeypatch.setattr(C.P, "write_csv", lambda path, rows: written.update(path=path, rows=list(rows)))
+    monkeypatch.setattr(C, "session_header", lambda *a, **k: tmp_path / "header.txt")
+    monkeypatch.setattr(C, "cpu_bench_ms", lambda *a, **k: 10.0)
+
+    def run(G, f, t, root=None, bench_base=None, eta_ms=None):
+        roots.append(root)
+        return {"failure": f, "trial": t, "node": "X", "iface": "eth0", "status": "ok",
+                "events": 0, "included": 0, "unparsed": 0, "duration_s": 0.0,
+                "clock_step_ms": "", "reason": "", "eta_ms": eta_ms}
+    monkeypatch.setattr(C, "run_episode", run)
+    monkeypatch.setattr(sys, "argv", ["campaign.py", "--phase", "hold2", "--counts",
+                                      "LOSA-SNVA=2", "--controls", "1"])
+    assert C.main() == 0
+    assert written["path"].name == "episodes-hold2.csv"
+    assert set(roots) == {tmp_path / "capture" / "hold2"}
+    assert sorted(r["eta_ms"] for r in written["rows"]) == [0.0, 10.77, 10.77]

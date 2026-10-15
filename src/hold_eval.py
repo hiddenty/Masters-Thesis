@@ -12,6 +12,9 @@ stamped after `ip rule del` returns).
 
     python src/hold_eval.py --record   write outputs/hold_record.txt (before the run)
     python src/hold_eval.py            the comparison; outputs/hold_results.csv, hold_report.txt
+    python src/hold_eval.py --session hold2 [--record]
+                                       the second run, which also holds the loopback the
+                                       probes use (src/hold.py), as a check on real packets
 """
 
 from __future__ import annotations
@@ -32,18 +35,24 @@ import provenance as P
 import race as RC
 
 OUT = C.OUT
-SESSIONS = (("hold", 1, "episodes-hold.csv", "hold_events.csv",
-             "hold_events_segments.csv", "hold_timers.csv"),)
 COUNTS = {"LOSA-SNVA": 60, "IPLS-KSCY": 60, "CHIN-IPLS": 60, "DNVR-KSCY": 30}
+COUNTS2 = {"LOSA-SNVA": 20, "IPLS-KSCY": 20, "CHIN-IPLS": 20}
+CONTROLS2 = 10
+
+
+def sessions(name: str = "hold") -> tuple:
+    return ((name, 1, f"episodes-{name}.csv", f"{name}_events.csv",
+             f"{name}_events_segments.csv", f"{name}_timers.csv"),)
 LOCAL_ONLY = ("LOSA-SNVA", "IPLS-KSCY", "CHIN-IPLS")
 LATE_MAX_MS = 3.0
 EARLY_MAX_MS = 0.2
 BOOT = 4000
 
 
-def load(outputs: Path = OUT):
-    eps = [E.Episode(**vars(e)) for e in C.load(outputs, SESSIONS)]
-    _, rows = P.read_csv(outputs / SESSIONS[0][2])
+def load(outputs: Path = OUT, session: str = "hold"):
+    ss = sessions(session)
+    eps = [E.Episode(**vars(e)) for e in C.load(outputs, ss)]
+    _, rows = P.read_csv(outputs / ss[0][2])
     log = {(r["failure"], int(r["trial"])): r for r in rows}
     return eps, log
 
@@ -73,6 +82,8 @@ def episode(e, log_row: dict) -> dict | None:
         hold = rel["del"] - th[plr] if ok else None
         out["valid"] = bool(ok and -EARLY_MAX_MS <= hold - eta <= LATE_MAX_MS)
         out["hold_ms"] = hold if hold is not None else ""
+        if log_row.get("hold_del1_us"):
+            out["hold1_ms"] = (int(log_row["hold_del1_us"]) - t0) / 1000 - th[plr]
         if rel["del"] is not None:
             th = dict(th, **{plr: max(th[plr], rel["del"])})
     out.update(RC.episode_exposure(f, "none", 0, th))
@@ -146,6 +157,27 @@ CRITERIA = f"""Criteria, fixed before the run (held episodes that count, kept an
      eta past it ({H.ETA_MS} ms)."""
 
 
+CRITERIA2 = """Criteria for the second run (hold2), fixed before it: the first run held
+only the locator, and the probes go to the destination's loopback, a
+separate route that it left unheld; this run holds both, so the probes see
+the delay.
+  A. In held episodes at the three failures, at most one probe in total
+     expires in a cycle the route events predict (the probes' own loopback
+     windows, computed without the delay); in the controls at least three
+     do (the first run's controls: 17 in 59 episodes).
+  B. Criteria 1, 2 and 5 of the first run hold on this run's episodes."""
+
+
+def record2_text() -> str:
+    return (f"Objective 3's live run, second part: RFC 8333's delay at the PLR on the locator and the\n"
+            f"destination's loopback, eta = {H.ETA_MS} ms\n"
+            "Plan: python src/campaign.py --phase hold2 --counts "
+            + ",".join(f"{f}={n}" for f, n in COUNTS2.items()) + f" --controls {CONTROLS2}\n"
+            f"  {sum(COUNTS2.values()) + CONTROLS2 * len(COUNTS2)} episodes\n\n"
+            "Predictions: as for the first run (outputs/hold_record.txt); the probes, sent every\n"
+            "5 ms, now meet the held loopback route.\n\n" + CRITERIA2 + "\n")
+
+
 def record_text() -> str:
     rows = predictions()
     buf = io.StringIO()
@@ -166,8 +198,8 @@ def record_text() -> str:
 
 # --- the comparison --------------------------------------------------------
 
-def report(outputs: Path = OUT) -> tuple[str, list[dict]]:
-    eps, log = load(outputs)
+def report(outputs: Path = OUT, session: str = "hold") -> tuple[str, list[dict]]:
+    eps, log = load(outputs, session)
     kept = C.subsets(eps)["kept"]
     rng = np.random.default_rng(C.SEED)
     per = [x for e in kept if e.failure in H.TARGETS
@@ -178,7 +210,7 @@ def report(outputs: Path = OUT) -> tuple[str, list[dict]]:
     out = []
     buf = io.StringIO()
     with redirect_stdout(buf):
-        print(f"Objective 3's live run: {len(eps)} episodes, {len(kept)} kept; "
+        print(f"Objective 3's live run ({session}): {len(eps)} episodes, {len(kept)} kept; "
               f"held {len(held)} ({len(valid)} valid), controls {len(ctrl)}\n")
         hs = sorted(r["hold_ms"] for r in held if r["hold_ms"] != "")
         if hs:
@@ -220,8 +252,16 @@ def report(outputs: Path = OUT) -> tuple[str, list[dict]]:
         by = {(e.failure, e.trial): e for e in kept}
         for arm, rs in (("held", lh), ("control", lc)):
             pr = E.probes([by[(r["failure"], r["trial"])] for r in rs])["totals"]
-            print(f"  criterion 4, {arm}: probes expired in a predicted cycle {pr.get('te_in_loop', 0)}, "
-                  f"elsewhere {pr.get('te_elsewhere', 0)}; lost on a repair {pr.get('lost_repair', 0)}")
+            print(f"  criterion 4, {arm} ({len(rs)} episodes): probes expired in a predicted cycle "
+                  f"{pr.get('te_in_loop', 0)}, elsewhere {pr.get('te_elsewhere', 0)}; came back from "
+                  f"a predicted loop {pr.get('delivered_in_loop', 0)}; lost on a repair {pr.get('lost_repair', 0)}")
+        if session == "hold":
+            print("  (the first run held only the locator; the probes go to the destination's loopback,")
+            print("   which it did not hold, so criterion 4 does not test this run's delay: see hold2)")
+        both = [r for r in held if r["valid"] and r.get("hold1_ms", "") != ""]
+        if both:
+            h1 = sorted(r["hold1_ms"] for r in both)
+            print(f"  the loopback's hold: median {np.median(h1):.2f} ms, range {h1[0]:.2f}-{h1[-1]:.2f}")
     return buf.getvalue(), out
 
 
@@ -230,24 +270,26 @@ def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--record", action="store_true", help="write the predictions before the run")
     ap.add_argument("--no-write", action="store_true")
+    ap.add_argument("--session", choices=("hold", "hold2"), default="hold")
     a = ap.parse_args(argv)
+    name = a.session
     if a.record:
-        text = record_text()
+        text = record_text() if name == "hold" else record2_text()
         print(text, end="")
         if not a.no_write:
-            P.write_text(OUT / "hold_record.txt", text, comment="#")
-            print("\n  written  outputs/hold_record.txt")
+            P.write_text(OUT / f"{name}_record.txt", text, comment="#")
+            print(f"\n  written  outputs/{name}_record.txt")
         return 0
-    rec = OUT / "hold_record.txt"
+    rec = OUT / f"{name}_record.txt"
     if not rec.exists():
-        print("outputs/hold_record.txt is missing: the predictions must be recorded before the run")
+        print(f"outputs/{name}_record.txt is missing: the predictions must be recorded before the run")
         return 2
-    text, rows = report()
+    text, rows = report(OUT, name)
     print(text, end="")
     if not a.no_write:
-        P.write_csv(OUT / "hold_results.csv", rows)
-        P.write_text(OUT / "hold_report.txt", text, comment="#")
-        print("\n  written  outputs/hold_results.csv  outputs/hold_report.txt")
+        P.write_csv(OUT / f"{name}_results.csv", rows)
+        P.write_text(OUT / f"{name}_report.txt", text, comment="#")
+        print(f"\n  written  outputs/{name}_results.csv  outputs/{name}_report.txt")
     return 0
 
 
