@@ -1,0 +1,27 @@
+##!spec_sha256=c9731ff146e1990eb2f1ee6486b11af9126eb852dd55e7ba665b123b818eebc7
+##!code_commit=8a8978d
+##!code_dirty=True
+##!seed=20260819
+##!python=3.14.4
+##!networkx=3.6.1
+##!generated_utc=2026-10-15T15:22:57+00:00
+Objective 3's live run: 290 episodes, 289 kept; held 210 (204 valid), controls 79
+
+  the hold, rule out after the PLR's installation: median 12.67 ms, range 12.06-28.75 (eta 10.77)
+  criterion 5: 204 of 210 held episodes valid (97%)
+
+  mean loop time, ms (95%); episodes with a loop, local / remote
+  LOSA-SNVA  held     n= 58  0.000 (0.000-0.000)  local 0, remote 0  [local upper bound 5.0%]
+  LOSA-SNVA  control  n= 19  1.320 (0.639-2.089)  local 14, remote 0  [local upper bound 89.0%]
+  DNVR-KSCY  held     n= 29  0.987 (0.604-1.428)  local 0, remote 20  [local upper bound 9.8%]
+  DNVR-KSCY  control  n= 20  2.010 (1.467-2.584)  local 15, remote 12  [local upper bound 89.6%]
+  IPLS-KSCY  held     n= 57  0.000 (0.000-0.000)  local 0, remote 0  [local upper bound 5.1%]
+  IPLS-KSCY  control  n= 20  1.725 (1.059-2.473)  local 17, remote 0  [local upper bound 95.8%]
+  CHIN-IPLS  held     n= 60  0.000 (0.000-0.000)  local 0, remote 0  [local upper bound 4.9%]
+  CHIN-IPLS  control  n= 20  0.923 (0.439-1.459)  local 12, remote 0  [local upper bound 78.3%]
+
+  criterion 1: 0 of 175 held episodes at the three local-only failures loop; upper bound 1.7% -> met
+  criterion 2: loop time reduced by 100.0% (95% 100.0% to 100.0%) -> met
+  criterion 3: DNVR-KSCY local loops 0 of 29 (upper bound 9.8%); remote 0.987 ms against the controls' 1.067 (0.512-1.723) -> met
+  criterion 4, held: probes expired in a predicted cycle 43, elsewhere 1; lost on a repair 6
+  criterion 4, control: probes expired in a predicted cycle 17, elsewhere 0; lost on a repair 1
