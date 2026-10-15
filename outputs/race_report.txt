@@ -1,10 +1,10 @@
 ##!spec_sha256=c9731ff146e1990eb2f1ee6486b11af9126eb852dd55e7ba665b123b818eebc7
-##!code_commit=e328b1b
+##!code_commit=7615e90
 ##!code_dirty=True
 ##!seed=20260819
 ##!python=3.13.16
 ##!networkx=3.6.1
-##!generated_utc=2026-10-15T05:04:13+00:00
+##!generated_utc=2026-10-15T05:42:04+00:00
 The neighbour race at mu 0.4349/ms (1/mu 2.30 ms), kappa 0.3761 (node clock)
 
 A. The pairs, and the race against the two-set chain
@@ -16,8 +16,8 @@ A. The pairs, and the race against the two-set chain
 
 B. Exposure without mitigation: the race against the testbed (ms; 95% interval)
   race: local 1.700, remote 1.484; P(loop) local 0.637, remote 0.568
-  LOSA-SNVA  race 1.700 | calibration 1.173 (0.851-1.510), looped 0.75, n=60 | evaluation 1.057 (0.820-1.301), looped 0.69, n=85
-  DNVR-KSCY  race 3.184 | calibration 1.918 (1.591-2.284), looped 0.97, n=59 | evaluation 1.637 (1.220-2.067), looped 0.90, n=29
+  LOSA-SNVA  race 1.700 | calibration 1.104 (0.789-1.439), looped 0.72, n=60 | evaluation 0.974 (0.744-1.217), looped 0.66, n=85
+  DNVR-KSCY  race 3.184 | calibration 1.968 (1.645-2.321), looped 0.97, n=59 | evaluation 1.677 (1.261-2.103), looped 0.90, n=29
   IPLS-KSCY  race 1.700 | calibration 1.891 (1.356-2.532), looped 0.79, n=58 | evaluation 1.492 (1.231-1.790), looped 0.81, n=89
   CHIN-IPLS  race 1.700 | calibration 1.312 (0.962-1.708), looped 0.76, n=59 | evaluation 1.742 (1.365-2.138), looped 0.73, n=78
 
@@ -44,14 +44,14 @@ D. SR avoidance's temporary paths (node segments stable through the convergence)
 E. The testbed replayed: each algorithm's shifts on the measured installation times
    (mean loop time, ms; share of the episodes that loop)
   calibration
-    LOSA-SNVA  no mitigation                   0: 1.173 (0.75)
-    LOSA-SNVA  RFC 8333 local delay            1: 0.596 (0.40)  2: 0.298 (0.23)  4: 0.015 (0.05)  6: 0.000 (0.00)  8: 0.000 (0.00)  10: 0.000 (0.00)  12: 0.000 (0.00)  10.7732: 0.000 (0.00)
-    LOSA-SNVA  RFC 6976 oFIB                   1: 0.596 (0.40)  2: 0.298 (0.23)  4: 0.015 (0.05)  6: 0.000 (0.00)  8: 0.000 (0.00)  10: 0.000 (0.00)  12: 0.000 (0.00)  10.7732: 0.000 (0.00)
-    LOSA-SNVA  SR avoidance (draft-bashandy)   1: 0.596 (0.40)  2: 0.298 (0.23)  4: 0.015 (0.05)  6: 0.000 (0.00)  8: 0.000 (0.00)  10: 0.000 (0.00)  12: 0.000 (0.00)  10.7732: 0.000 (0.00)
-    DNVR-KSCY  no mitigation                   0: 1.918 (0.97)
-    DNVR-KSCY  RFC 8333 local delay            1: 1.285 (0.88)  2: 0.914 (0.69)  4: 0.729 (0.61)  6: 0.721 (0.59)  8: 0.721 (0.59)  10: 0.721 (0.59)  12: 0.721 (0.59)  10.7732: 0.721 (0.59)
-    DNVR-KSCY  RFC 6976 oFIB                   1: 0.885 (0.73)  2: 0.361 (0.29)  4: 0.053 (0.05)  6: 0.003 (0.02)  8: 0.000 (0.00)  10: 0.000 (0.00)  12: 0.000 (0.00)  10.7732: 0.000 (0.00)
-    DNVR-KSCY  SR avoidance (draft-bashandy)   1: 0.885 (0.73)  2: 0.361 (0.29)  4: 0.053 (0.05)  6: 0.003 (0.02)  8: 0.000 (0.00)  10: 0.000 (0.00)  12: 0.000 (0.00)  10.7732: 0.000 (0.00)
+    LOSA-SNVA  no mitigation                   0: 1.104 (0.72)
+    LOSA-SNVA  RFC 8333 local delay            1: 0.560 (0.40)  2: 0.277 (0.22)  4: 0.012 (0.03)  6: 0.000 (0.00)  8: 0.000 (0.00)  10: 0.000 (0.00)  12: 0.000 (0.00)  10.7732: 0.000 (0.00)
+    LOSA-SNVA  RFC 6976 oFIB                   1: 0.560 (0.40)  2: 0.277 (0.22)  4: 0.012 (0.03)  6: 0.000 (0.00)  8: 0.000 (0.00)  10: 0.000 (0.00)  12: 0.000 (0.00)  10.7732: 0.000 (0.00)
+    LOSA-SNVA  SR avoidance (draft-bashandy)   1: 0.560 (0.40)  2: 0.277 (0.22)  4: 0.012 (0.03)  6: 0.000 (0.00)  8: 0.000 (0.00)  10: 0.000 (0.00)  12: 0.000 (0.00)  10.7732: 0.000 (0.00)
+    DNVR-KSCY  no mitigation                   0: 1.968 (0.97)
+    DNVR-KSCY  RFC 8333 local delay            1: 1.336 (0.90)  2: 0.967 (0.71)  4: 0.778 (0.61)  6: 0.770 (0.59)  8: 0.770 (0.59)  10: 0.770 (0.59)  12: 0.770 (0.59)  10.7732: 0.770 (0.59)
+    DNVR-KSCY  RFC 6976 oFIB                   1: 0.916 (0.73)  2: 0.374 (0.31)  4: 0.056 (0.05)  6: 0.004 (0.02)  8: 0.000 (0.00)  10: 0.000 (0.00)  12: 0.000 (0.00)  10.7732: 0.000 (0.00)
+    DNVR-KSCY  SR avoidance (draft-bashandy)   1: 0.916 (0.73)  2: 0.374 (0.31)  4: 0.056 (0.05)  6: 0.004 (0.02)  8: 0.000 (0.00)  10: 0.000 (0.00)  12: 0.000 (0.00)  10.7732: 0.000 (0.00)
     IPLS-KSCY  no mitigation                   0: 1.891 (0.79)
     IPLS-KSCY  RFC 8333 local delay            1: 1.170 (0.60)  2: 0.695 (0.34)  4: 0.317 (0.07)  6: 0.210 (0.05)  8: 0.106 (0.05)  10: 0.033 (0.02)  12: 0.000 (0.00)  10.7732: 0.020 (0.02)
     IPLS-KSCY  RFC 6976 oFIB                   1: 0.446 (0.19)  2: 0.210 (0.05)  4: 0.000 (0.00)  6: 0.000 (0.00)  8: 0.000 (0.00)  10: 0.000 (0.00)  12: 0.000 (0.00)  10.7732: 0.000 (0.00)
@@ -61,14 +61,14 @@ E. The testbed replayed: each algorithm's shifts on the measured installation ti
     CHIN-IPLS  RFC 6976 oFIB                   1: 0.075 (0.05)  2: 0.000 (0.00)  4: 0.000 (0.00)  6: 0.000 (0.00)  8: 0.000 (0.00)  10: 0.000 (0.00)  12: 0.000 (0.00)  10.7732: 0.000 (0.00)
     CHIN-IPLS  SR avoidance (draft-bashandy)   1: 0.726 (0.42)  2: 0.375 (0.25)  4: 0.075 (0.05)  6: 0.000 (0.00)  8: 0.000 (0.00)  10: 0.000 (0.00)  12: 0.000 (0.00)  10.7732: 0.000 (0.00)
   evaluation
-    LOSA-SNVA  no mitigation                   0: 1.057 (0.69)
-    LOSA-SNVA  RFC 8333 local delay            1: 0.497 (0.44)  2: 0.196 (0.19)  4: 0.018 (0.01)  6: 0.000 (0.00)  8: 0.000 (0.00)  10: 0.000 (0.00)  12: 0.000 (0.00)  10.7732: 0.000 (0.00)
-    LOSA-SNVA  RFC 6976 oFIB                   1: 0.497 (0.44)  2: 0.196 (0.19)  4: 0.018 (0.01)  6: 0.000 (0.00)  8: 0.000 (0.00)  10: 0.000 (0.00)  12: 0.000 (0.00)  10.7732: 0.000 (0.00)
-    LOSA-SNVA  SR avoidance (draft-bashandy)   1: 0.497 (0.44)  2: 0.196 (0.19)  4: 0.018 (0.01)  6: 0.000 (0.00)  8: 0.000 (0.00)  10: 0.000 (0.00)  12: 0.000 (0.00)  10.7732: 0.000 (0.00)
-    DNVR-KSCY  no mitigation                   0: 1.637 (0.90)
-    DNVR-KSCY  RFC 8333 local delay            1: 1.041 (0.83)  2: 0.679 (0.62)  4: 0.613 (0.55)  6: 0.613 (0.55)  8: 0.613 (0.55)  10: 0.613 (0.55)  12: 0.613 (0.55)  10.7732: 0.613 (0.55)
-    DNVR-KSCY  RFC 6976 oFIB                   1: 0.678 (0.66)  2: 0.141 (0.24)  4: 0.001 (0.03)  6: 0.000 (0.00)  8: 0.000 (0.00)  10: 0.000 (0.00)  12: 0.000 (0.00)  10.7732: 0.000 (0.00)
-    DNVR-KSCY  SR avoidance (draft-bashandy)   1: 0.678 (0.66)  2: 0.141 (0.24)  4: 0.001 (0.03)  6: 0.000 (0.00)  8: 0.000 (0.00)  10: 0.000 (0.00)  12: 0.000 (0.00)  10.7732: 0.000 (0.00)
+    LOSA-SNVA  no mitigation                   0: 0.974 (0.66)
+    LOSA-SNVA  RFC 8333 local delay            1: 0.448 (0.39)  2: 0.181 (0.16)  4: 0.017 (0.01)  6: 0.000 (0.00)  8: 0.000 (0.00)  10: 0.000 (0.00)  12: 0.000 (0.00)  10.7732: 0.000 (0.00)
+    LOSA-SNVA  RFC 6976 oFIB                   1: 0.448 (0.39)  2: 0.181 (0.16)  4: 0.017 (0.01)  6: 0.000 (0.00)  8: 0.000 (0.00)  10: 0.000 (0.00)  12: 0.000 (0.00)  10.7732: 0.000 (0.00)
+    LOSA-SNVA  SR avoidance (draft-bashandy)   1: 0.448 (0.39)  2: 0.181 (0.16)  4: 0.017 (0.01)  6: 0.000 (0.00)  8: 0.000 (0.00)  10: 0.000 (0.00)  12: 0.000 (0.00)  10.7732: 0.000 (0.00)
+    DNVR-KSCY  no mitigation                   0: 1.677 (0.90)
+    DNVR-KSCY  RFC 8333 local delay            1: 1.068 (0.83)  2: 0.704 (0.62)  4: 0.646 (0.55)  6: 0.646 (0.55)  8: 0.646 (0.55)  10: 0.646 (0.55)  12: 0.646 (0.55)  10.7732: 0.646 (0.55)
+    DNVR-KSCY  RFC 6976 oFIB                   1: 0.691 (0.66)  2: 0.139 (0.28)  4: 0.003 (0.03)  6: 0.000 (0.00)  8: 0.000 (0.00)  10: 0.000 (0.00)  12: 0.000 (0.00)  10.7732: 0.000 (0.00)
+    DNVR-KSCY  SR avoidance (draft-bashandy)   1: 0.691 (0.66)  2: 0.139 (0.28)  4: 0.003 (0.03)  6: 0.000 (0.00)  8: 0.000 (0.00)  10: 0.000 (0.00)  12: 0.000 (0.00)  10.7732: 0.000 (0.00)
     IPLS-KSCY  no mitigation                   0: 1.492 (0.81)
     IPLS-KSCY  RFC 8333 local delay            1: 0.782 (0.61)  2: 0.369 (0.29)  4: 0.042 (0.07)  6: 0.000 (0.00)  8: 0.000 (0.00)  10: 0.000 (0.00)  12: 0.000 (0.00)  10.7732: 0.000 (0.00)
     IPLS-KSCY  RFC 6976 oFIB                   1: 0.141 (0.16)  2: 0.000 (0.00)  4: 0.000 (0.00)  6: 0.000 (0.00)  8: 0.000 (0.00)  10: 0.000 (0.00)  12: 0.000 (0.00)  10.7732: 0.000 (0.00)
@@ -79,6 +79,6 @@ E. The testbed replayed: each algorithm's shifts on the measured installation ti
     CHIN-IPLS  SR avoidance (draft-bashandy)   1: 1.085 (0.56)  2: 0.624 (0.36)  4: 0.132 (0.13)  6: 0.003 (0.01)  8: 0.000 (0.00)  10: 0.000 (0.00)  12: 0.000 (0.00)  10.7732: 0.000 (0.00)
 
   at an equal extra time on the repair at the PLR, d (oFIB's MAX_FIB = d / rank of the PLR):
-    d  4.0 ms   LOSA-SNVA: 0.018/0.018/0.018 DNVR-KSCY: 0.613/0.141/0.001 IPLS-KSCY: 0.042/0.042/0.042 CHIN-IPLS: 0.132/0.132/0.132   (evaluation; RFC 8333 / oFIB / SR)
-    d  8.0 ms   LOSA-SNVA: 0.000/0.000/0.000 DNVR-KSCY: 0.613/0.001/0.000 IPLS-KSCY: 0.000/0.000/0.000 CHIN-IPLS: 0.000/0.000/0.000   (evaluation; RFC 8333 / oFIB / SR)
-    d 12.0 ms   LOSA-SNVA: 0.000/0.000/0.000 DNVR-KSCY: 0.613/0.000/0.000 IPLS-KSCY: 0.000/0.000/0.000 CHIN-IPLS: 0.000/0.000/0.000   (evaluation; RFC 8333 / oFIB / SR)
+    d  4.0 ms   LOSA-SNVA: 0.017/0.017/0.017 DNVR-KSCY: 0.646/0.139/0.003 IPLS-KSCY: 0.042/0.042/0.042 CHIN-IPLS: 0.132/0.132/0.132   (evaluation; RFC 8333 / oFIB / SR)
+    d  8.0 ms   LOSA-SNVA: 0.000/0.000/0.000 DNVR-KSCY: 0.646/0.003/0.000 IPLS-KSCY: 0.000/0.000/0.000 CHIN-IPLS: 0.000/0.000/0.000   (evaluation; RFC 8333 / oFIB / SR)
+    d 12.0 ms   LOSA-SNVA: 0.000/0.000/0.000 DNVR-KSCY: 0.646/0.000/0.000 IPLS-KSCY: 0.000/0.000/0.000 CHIN-IPLS: 0.000/0.000/0.000   (evaluation; RFC 8333 / oFIB / SR)

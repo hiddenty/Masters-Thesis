@@ -18,7 +18,8 @@ is a floor no hold at the PLR removes.
   hold can remove, and the residual floor; its range over the bootstrap
   intervals of kappa and mu;
 - the replay: every kept calibration and evaluation episode at a looping
-  failure walked again with the PLR's measured installation moved eta later
+  failure walked again, on each mover's installation of its route to the
+  segment's destination, with the PLR's moved eta later
   and every other router's measured installation as it was (a hold at the
   PLR changes no other router's convergence), giving the testbed's own E[X(eta)].
 
@@ -114,7 +115,8 @@ def replay(episodes, etas_ms=REPLAY_ETAS, seed: int = C.SEED) -> list[dict]:
         for e in episodes:
             if e.failure != f:
                 continue
-            th = {v: C._ms(e.rows[v]["theta_us"]) if v in e.rows else None for v in w.movers}
+            th = {v: C._ms(e.rows[v].get(f"install_{w.dst}_us")) if v in e.rows else None
+                  for v in w.movers}
             if all(x is not None for x in th.values()):
                 thetas.append(th)
         if not thetas:

@@ -244,12 +244,15 @@ def segment_list(failure: str, u: str) -> list[str]:
 # --- the replay on the testbed's episodes ------------------------------------
 
 def thetas(episodes, failure: str) -> list[dict]:
+    """Each mover's installation time, in ms, of its route to the segment's
+    destination (the route the race is about), episode by episode."""
     w = C.walk_for(failure)
     out = []
     for e in episodes:
         if e.failure != failure:
             continue
-        th = {v: C._ms(e.rows[v]["theta_us"]) if v in e.rows else None for v in w.movers}
+        th = {v: C._ms(e.rows[v].get(f"install_{w.dst}_us")) if v in e.rows else None
+              for v in w.movers}
         if all(x is not None for x in th.values()):
             out.append(th)
     return out

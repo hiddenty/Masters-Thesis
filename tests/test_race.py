@@ -136,3 +136,17 @@ def test_the_hold_design_matches_objective_3():
     mu = 0.43493356607038236
     assert RC.design("rfc8333", KAPPA, mu) == pytest.approx(O3.closed_form_eta(KAPPA, 0.99) / mu, rel=1e-6)
     assert RC.local(KAPPA, 1.7) == pytest.approx(TS.hold_closed_form(KAPPA, 1.7))
+
+
+def test_the_replay_without_mitigation_is_the_evaluation_record():
+    """At zero timer the replay gives the mean loop time step 9b compared
+    with the recorded predictions, local, remote and in all."""
+    import provenance as P
+    _, rows = P.read_csv(C.OUT / "evaluation_results.csv")
+    observed = {(r["failure"], r["kind"]): float(r["observed"]) for r in rows if r["set"] == "kept"}
+    ev = C.subsets(E.load())["kept"]
+    for f in C.LOOPING:
+        vals = [RC.episode_exposure(f, "none", 0, th) for th in RC.thetas(ev, f)]
+        for kind in ("any", "local", "remote"):
+            if (f, kind) in observed:
+                assert np.mean([v[kind] for v in vals]) == pytest.approx(observed[(f, kind)], abs=1e-6)
