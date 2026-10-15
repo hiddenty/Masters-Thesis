@@ -1,0 +1,16 @@
+#!spec_sha256=c9731ff146e1990eb2f1ee6486b11af9126eb852dd55e7ba665b123b818eebc7
+#!code_commit=9ab423b
+#!code_dirty=True
+#!seed=20260819
+#!python=3.14.4
+#!networkx=3.6.1
+#!generated_utc=2026-10-15T16:56:40+00:00
+failure,arm,n,any_ms,any_lo,any_hi,any_looped,local_ms,local_lo,local_hi,local_looped,remote_ms,remote_lo,remote_hi,remote_looped,local_upper95
+LOSA-SNVA,held,0,nan,nan,nan,0,nan,nan,nan,0,nan,nan,nan,0,nan
+LOSA-SNVA,control,9,1.5404444444444418,0.3230277777777755,3.0358888888888864,5,1.5404444444444418,0.32322222222221975,3.078222222222215,5,0.0,0.0,0.0,0,0.8312495040126759
+DNVR-KSCY,held,0,nan,nan,nan,0,nan,nan,nan,0,nan,nan,nan,0,nan
+DNVR-KSCY,control,0,nan,nan,nan,0,nan,nan,nan,0,nan,nan,nan,0,nan
+IPLS-KSCY,held,0,nan,nan,nan,0,nan,nan,nan,0,nan,nan,nan,0,nan
+IPLS-KSCY,control,7,7.47828571428571,2.1029999999999984,13.99171428571428,4,7.47828571428571,2.1029999999999984,14.262142857142857,4,0.0,0.0,0.0,0,0.8712436071957572
+CHIN-IPLS,held,0,nan,nan,nan,0,nan,nan,nan,0,nan,nan,nan,0,nan
+CHIN-IPLS,control,8,2.245000000000001,0.7873750000000008,3.908775000000003,6,2.245000000000001,0.8064999999999962,3.905728125000004,6,0.0,0.0,0.0,0,0.9536107360203888

@@ -1,0 +1,20 @@
+##!spec_sha256=c9731ff146e1990eb2f1ee6486b11af9126eb852dd55e7ba665b123b818eebc7
+##!code_commit=9ab423b
+##!code_dirty=True
+##!seed=20260819
+##!python=3.14.4
+##!networkx=3.6.1
+##!generated_utc=2026-10-15T16:56:40+00:00
+Objective 3's live run (hold2): 72 episodes, 68 kept; held 44 (0 valid), controls 24
+
+  the hold, rule out after the PLR's installation: median 17.33 ms, range 15.42-19.11 (eta 10.77)
+  criterion 5: 0 of 44 held episodes valid (0%)
+
+  mean loop time, ms (95%); episodes with a loop, local / remote
+  LOSA-SNVA  control  n=  9  1.540 (0.323-3.036)  local 5, remote 0  [local upper bound 83.1%]
+  IPLS-KSCY  control  n=  7  7.478 (2.103-13.992)  local 4, remote 0  [local upper bound 87.1%]
+  CHIN-IPLS  control  n=  8  2.245 (0.787-3.909)  local 6, remote 0  [local upper bound 95.4%]
+
+  criterion 1: 0 of 0 held episodes at the three local-only failures loop; upper bound nan% -> not met
+  criterion 4, held (0 episodes): probes expired in a predicted cycle 0, elsewhere 0; came back from a predicted loop 0; lost on a repair 0
+  criterion 4, control (24 episodes): probes expired in a predicted cycle 15, elsewhere 0; came back from a predicted loop 3; lost on a repair 0
