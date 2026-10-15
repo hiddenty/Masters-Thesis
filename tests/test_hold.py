@@ -72,7 +72,9 @@ def test_the_holder_adds_the_rule_at_deletion_and_removes_it_eta_after_the_new_r
     got = H.parse(out)
     assert got["sched"] in ("fifo50", "nice-20", "normal")
     assert got["add"] < got["new"] < got["del"] and got["add1"] < got["new1"] < got["del1"]
-    assert 2.5 <= (got["new1"] - got["new"]) / 1000 < 6      # each prefix timed from its own route
+    # each prefix is timed from its own route (the stand-in sleeps 3 ms between them; how soon
+    # the second line is read depends on the machine, and a late read only lengthens that hold)
+    assert (got["new1"] - got["new"]) / 1000 >= 2.5
     # each stamp follows the rule's removal, which costs a fork and an exec of ip
     for k in ("", "1"):
         assert 10.77 <= (got["del" + k] - got["new" + k]) / 1000 < 15.0
