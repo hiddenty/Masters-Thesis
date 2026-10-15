@@ -250,7 +250,11 @@ def report(outputs: Path = OUT, session: str = "hold") -> tuple[str, list[dict]]
                   f"{sd['remote_ms']:.3f} ({sd['remote_lo']:.3f}-{sd['remote_hi']:.3f}) -> "
                   f"{'met' if ok else 'not met'}")
         by = {(e.failure, e.trial): e for e in kept}
-        for arm, rs in (("held", lh), ("control", lc)):
+        # the probe check asks only whether the rule steers real packets, so it
+        # takes every held episode, in or out of the timing window (a longer
+        # hold is still a hold); the record's criterion A says "held episodes"
+        la = [r for r in held if r["failure"] in LOCAL_ONLY]
+        for arm, rs in (("held", la), ("control", lc)):
             pr = E.probes([by[(r["failure"], r["trial"])] for r in rs])["totals"]
             print(f"  criterion 4, {arm} ({len(rs)} episodes): probes expired in a predicted cycle "
                   f"{pr.get('te_in_loop', 0)}, elsewhere {pr.get('te_elsewhere', 0)}; came back from "
