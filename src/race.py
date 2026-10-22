@@ -37,6 +37,11 @@ The mitigations, each a shift on u's side of the pairs it acts on:
   sr       SR micro-loop avoidance, C (draft-bashandy-rtgwg-segment-routing-
            uloop): a router whose next hop changes forwards on a loop-free
            segment list for C first; every pair, s = C.
+  chained  chained delays, RFC 8333's delay carried to the remote pairs: each
+           router in a loop pair delays its FIB update (the PLR on its repair)
+           by η times the length of the longest chain of pairs below it, so
+           that every pair's u installs η after its v; every pair, s = η.
+           At DNVR-KSCY SNVA waits η and DNVR 2η (delays()).
   combined the thesis's mitigation (Objective 3): RFC 8333 at the PLR for
            the local pairs, and at the upstream router u of each remote pair
            an SR wrap for C from u's installation, so u leaves its old next
@@ -72,10 +77,10 @@ import provenance as P
 import two_set as TS
 
 OUT = Path(__file__).resolve().parent.parent / "outputs"
-ALGORITHMS = ("none", "rfc8333", "ofib", "sr", "combined")
+ALGORITHMS = ("none", "rfc8333", "ofib", "sr", "chained", "combined")
 NAMES = {"none": "no mitigation", "rfc8333": "RFC 8333 local delay",
          "ofib": "RFC 6976 oFIB", "sr": "SR avoidance (draft-bashandy)",
-         "combined": "RFC 8333 + remote wrap"}
+         "chained": "chained delays", "combined": "RFC 8333 + remote wrap"}
 TIMERS_MS = (1.0, 2.0, 4.0, 6.0, 8.0, 10.0, 12.0)
 TARGET = 0.99
 OCNOS_FIB_DELAY_MS = 1500.0       # OcNOS SR micro-loop avoidance, default fib-delay
@@ -173,6 +178,26 @@ def ranks(failure: str) -> dict:
     return {v: depth(v) for v in branch}
 
 
+@lru_cache(maxsize=None)
+def depths(failure: str) -> dict:
+    """For chained delays: each router's longest chain of loop pairs below
+    it (u -> v -> ...), 0 for a router that is never a pair's u."""
+    down = {}
+    for u, v, _ in pairs(failure):
+        down.setdefault(u, []).append(v)
+
+    def depth(x):
+        return 1 + max(map(depth, down[x])) if x in down else 0
+
+    nodes = {x for p in pairs(failure) for x in p[:2]}
+    return {x: depth(x) for x in nodes}
+
+
+def delays(failure: str, value_ms: float) -> dict:
+    """Chained delays: each pair router's FIB delay, ms."""
+    return {x: d * value_ms for x, d in depths(failure).items()}
+
+
 def shift(failure: str, algorithm: str, value_ms: float, pair: tuple) -> float:
     """The shift (ms) an algorithm puts on u's side of a pair."""
     u, v, kind = pair
@@ -185,6 +210,9 @@ def shift(failure: str, algorithm: str, value_ms: float, pair: tuple) -> float:
         return (r[u] - r[v]) * value_ms
     if algorithm in ("sr", "combined"):
         return value_ms
+    if algorithm == "chained":
+        D = delays(failure, value_ms)
+        return D[u] - D[v]
     raise ValueError(algorithm)
 
 
@@ -234,6 +262,10 @@ def costs(failure: str, algorithm: str, value_ms: float) -> dict:
         r = ranks(failure)
         return {"plr_extra_ms": r[plr] * value_ms, "final_later_ms": max(r.values()) * value_ms,
                 "routers": len(C.graph())}
+    if algorithm == "chained":
+        D = delays(failure, value_ms)
+        return {"plr_extra_ms": D[plr], "final_later_ms": max(D.values()),
+                "routers": sum(1 for x in D.values() if x > 0)}
     if algorithm == "combined":
         upstream = {u for u, _, kind in pairs(failure) if kind == "remote"}
         return {"plr_extra_ms": value_ms, "final_later_ms": value_ms, "routers": 1 + len(upstream)}
@@ -384,8 +416,8 @@ def report(par: dict, cal, ev) -> tuple[str, list[dict]]:
         std = {"rfc8333": conv, "ofib": maxfib, "sr": OCNOS_FIB_DELAY_MS}
         for label, setting in (("standard", std), ("race", sized)):
             for a in ALGORITHMS[1:]:
-                if label == "standard" and a == "combined":
-                    continue        # the thesis's own: sized by the race only
+                if label == "standard" and a not in std:
+                    continue        # no standard sizing: the race's only
                 for f in C.LOOPING:
                     an, c = analytic(f, a, setting[a], k, mu), costs(f, a, setting[a])
                     e0 = analytic(f, "none", 0, k, mu)["any"]
@@ -394,7 +426,7 @@ def report(par: dict, cal, ev) -> tuple[str, list[dict]]:
         print(f"  {'algorithm':30s} {'sizing':8s} {'timer':>8s}  " + "  ".join(f"{f:>22s}" for f in C.LOOPING))
         for label in ("standard", "race"):
             for a in ALGORITHMS[1:]:
-                if label == "standard" and a == "combined":
+                if label == "standard" and a not in std:
                     continue
                 rs = [r for r in rows if r["table"] == "sized" and r["sizing"] == label and r["algorithm"] == a]
                 print(f"  {NAMES[a]:30s} {label:8s} {rs[0]['timer_ms']:7.2f}  " + "  ".join(
@@ -404,7 +436,8 @@ def report(par: dict, cal, ev) -> tuple[str, list[dict]]:
               "(" + ", ".join(f"{f} {costs(f, 'sr', 1)['routers']}" for f in C.LOOPING)
               + "); oFIB all, with MAX_FIB agreed network-wide; RFC 8333 + remote wrap the PLR and "
               "the upstream router of each remote pair (" + ", ".join(
-                  f"{f} {costs(f, 'combined', 1)['routers']}" for f in C.LOOPING) + ")")
+                  f"{f} {costs(f, 'combined', 1)['routers']}" for f in C.LOOPING) + "); chained delays the "
+              "routers of the loop pairs (" + ", ".join(f"{f} {costs(f, 'chained', 1)['routers']}" for f in C.LOOPING) + ")")
         print(f"  timer rules: local c {rule_constant('local', k):.3f}, {timer_rule('local', k, mu):.2f} ms; "
               f"remote c_r {rule_constant('remote', k):.3f}, {timer_rule('remote', k, mu):.2f} ms "
               f"(for {TARGET:.0%})")
@@ -436,12 +469,14 @@ def report(par: dict, cal, ev) -> tuple[str, list[dict]]:
                                      "failure": f, **r, "race_ms": an["any"], **costs(f, a, x)})
                         line += f"  {x:g}: {r['any_ms']:.3f} ({r['looping_share']:.2f})"
                     print(line)
-        print("\n  at an equal extra time on the repair at the PLR, d (oFIB's MAX_FIB = d / rank of the PLR):")
+        print("\n  at an equal extra time on the repair at the PLR, d (oFIB's MAX_FIB = d / rank of the PLR;"
+              " chained delays' eta = d / the PLR's depth):")
         for d in (4.0, 8.0, 12.0):
             line = f"    d {d:4.1f} ms  "
             for f in C.LOOPING:
                 plr = C.plr_and_next_hop(f)[0]
-                vals = {a: replay(ev, f, a, d / (ranks(f)[plr] if a == "ofib" else 1), rng)["any_ms"]
+                per = {"ofib": ranks(f)[plr], "chained": depths(f)[plr]}
+                vals = {a: replay(ev, f, a, d / per.get(a, 1), rng)["any_ms"]
                         for a in ALGORITHMS[1:]}
                 line += f" {f}: " + "/".join(f"{vals[a]:.3f}" for a in ALGORITHMS[1:])
             print(line + "   (evaluation; " + " / ".join(NAMES[a] for a in ALGORITHMS[1:]) + ")")

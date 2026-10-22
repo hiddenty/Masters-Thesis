@@ -48,7 +48,7 @@ def episodes():
 
 
 @pytest.mark.parametrize("algorithm,value", [("none", 0), ("rfc8333", 2.0), ("rfc8333", 7.0),
-                                             ("ofib", 1.0), ("ofib", 3.0)])
+                                             ("ofib", 1.0), ("ofib", 3.0), ("chained", 1.5), ("chained", 4.0)])
 def test_the_race_is_the_walk_on_every_episode(episodes, algorithm, value):
     """Where an algorithm is a shift of whole installation times (the hold,
     oFIB), the pair sum equals the forwarding walk's loop time."""
@@ -57,8 +57,9 @@ def test_the_race_is_the_walk_on_every_episode(episodes, algorithm, value):
         w, plr = C.walk_for(f), C.plr_and_next_hop(f)[0]
         r = RC.ranks(f)
         for th in RC.thetas(episodes, f):
+            D = RC.delays(f, value) if algorithm == "chained" else {}
             moved = {v: th[v] + (value if algorithm == "rfc8333" and v == plr else 0)
-                     + (r[v] * value if algorithm == "ofib" else 0) for v in th}
+                     + (r[v] * value if algorithm == "ofib" else 0) + D.get(v, 0) for v in th}
             walk = C.walk_exposure(w, moved)
             race = RC.episode_exposure(f, algorithm, value, th)
             for k in ("local", "remote", "any"):
@@ -207,3 +208,19 @@ def test_the_combined_algorithm_on_the_measured_episodes(episodes):
     assert len(vals) == 88 and max(v["any"] for v in vals) == 0
     alone = [RC.episode_exposure("DNVR-KSCY", "rfc8333", eta, th) for th in RC.thetas(episodes, "DNVR-KSCY")]
     assert np.mean([v["remote"] for v in alone]) > 0.5
+
+
+@pytest.mark.parametrize("failure", C.LOOPING)
+def test_chained_delays(failure):
+    """Every pair's u installs eta after its v; at DNVR-KSCY SNVA waits eta
+    and DNVR 2 eta, so the PLR's extra time doubles; elsewhere it is RFC 8333."""
+    D = RC.delays(failure, 10.77)
+    for p in RC.pairs(failure):
+        assert RC.shift(failure, "chained", 10.77, p) == pytest.approx(10.77)
+    if failure == "DNVR-KSCY":
+        assert D == pytest.approx({"DNVR": 21.54, "SNVA": 10.77, "LOSA": 0.0})
+        assert RC.costs(failure, "chained", 10.77) == pytest.approx(
+            {"plr_extra_ms": 21.54, "final_later_ms": 21.54, "routers": 2})
+    else:
+        assert RC.costs(failure, "chained", 10.77) == RC.costs(failure, "rfc8333", 10.77)
+    assert RC.design("chained", KAPPA, MU) == pytest.approx(RC.design("rfc8333", KAPPA, MU), rel=1e-9)

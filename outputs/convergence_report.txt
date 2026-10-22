@@ -1,0 +1,35 @@
+##!spec_sha256=c9731ff146e1990eb2f1ee6486b11af9126eb852dd55e7ba665b123b818eebc7
+##!code_commit=4514a9f
+##!code_dirty=True
+##!seed=20260819
+##!python=3.13.16
+##!networkx=3.6.1
+##!generated_utc=2026-10-22T23:30:10+00:00
+Convergence of a locator on Abilene, node clock, kappa 0.3761, mu 0.4349/ms (1/mu 2.30 ms); times exclude the origination lag and delta
+
+A. The network chain: d advertises its locator; every other router installs
+  ATLA  E[T] 3.727/mu =  8.57 ms  (27375 states)
+  CHIN  E[T] 3.945/mu =  9.07 ms  (23805 states)
+  DNVR  E[T] 3.843/mu =  8.84 ms  (26055 states)
+  HSTN  E[T] 3.695/mu =  8.50 ms  (27327 states)
+  IPLS  E[T] 3.718/mu =  8.55 ms  (27495 states)
+  KSCY  E[T] 3.679/mu =  8.46 ms  (27851 states)
+  LOSA  E[T] 3.869/mu =  8.90 ms  (24241 states)
+  NYCM  E[T] 4.051/mu =  9.31 ms  (22737 states)
+  SNVA  E[T] 3.932/mu =  9.04 ms  (24915 states)
+  STTL  E[T] 4.052/mu =  9.32 ms  (21001 states)
+  WASH  E[T] 3.953/mu =  9.09 ms  (23757 states)
+
+B. The chain's segments, and Abilene's longest path: the path chain against the exact time of the path's routers
+  LOSA->SNVA: path LOSA (N = 1); path chain 1.376/mu = 3.16 ms (sd 2.46); exact 1.376/mu = 3.16 ms
+  SNVA->KSCY: path SNVA DNVR (N = 2); path chain 2.752/mu = 6.33 ms (sd 3.47); exact 2.069/mu = 4.76 ms
+  KSCY->CHIN: path KSCY IPLS (N = 2); path chain 2.752/mu = 6.33 ms (sd 3.47); exact 2.104/mu = 4.84 ms
+  CHIN->LOSA: path CHIN IPLS KSCY DNVR SNVA (N = 5); path chain 6.881/mu = 15.82 ms (sd 5.49); exact 3.162/mu = 7.27 ms
+
+C. After a failure (both endpoints originate): the network chain against the testbed
+   (ms from the earlier origination to the last mover's installation, less delta; mean, median)
+  CHIN-IPLS  model 6.11 | calibration 5.22 (4.46), n=59 | evaluation 4.95 (4.52), n=78
+  DNVR-KSCY  model 5.75 | calibration 4.80 (4.07), n=59 | evaluation 4.16 (3.99), n=29
+  DNVR-SNVA  model 4.00 | calibration 3.99 (3.90), n=57 | evaluation 3.25 (2.82), n=20
+  IPLS-KSCY  model 6.00 | calibration 6.91 (6.00), n=58 | evaluation 5.13 (4.79), n=89
+  LOSA-SNVA  model 4.00 | calibration 2.89 (2.78), n=60 | evaluation 2.61 (2.38), n=85
