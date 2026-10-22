@@ -15,6 +15,9 @@ stamped after `ip rule del` returns).
     python src/hold_eval.py --session hold2 [--record]
                                        the second run, which also holds the loopback the
                                        probes use (src/hold.py), as a check on real packets
+    python src/hold_eval.py --session wrap [--record]
+                                       the remote pair: the PLR's delay plus the wrap at the
+                                       remote pair's upstream router (SNVA at DNVR-KSCY)
 """
 
 from __future__ import annotations
@@ -38,6 +41,8 @@ OUT = C.OUT
 COUNTS = {"LOSA-SNVA": 60, "IPLS-KSCY": 60, "CHIN-IPLS": 60, "DNVR-KSCY": 30}
 COUNTS2 = {"LOSA-SNVA": 20, "IPLS-KSCY": 20, "CHIN-IPLS": 20}
 CONTROLS2 = 10
+COUNTS_W = {"DNVR-KSCY": 30}
+CONTROLS_W = 20
 
 
 def sessions(name: str = "hold") -> tuple:
@@ -289,16 +294,187 @@ def report(outputs: Path = OUT, session: str = "hold") -> tuple[str, list[dict]]
     return buf.getvalue(), out
 
 
+# --- the remote pair's wrap (--session wrap) --------------------------------
+
+def wrap_episode(e, log_row: dict) -> dict | None:
+    """The episode's loop time with the PLR's hold and the wrap applied.
+    Each pair a -> b loops from when a starts sending to b to when b stops
+    sending back to a: max(leave_b - reach_a, 0). Without mitigation both
+    are the router's installation. The PLR reaches its new next hop when the
+    hold's rule comes out; the wrapping router leaves its old next hop when
+    the wrap goes in (its copy of the old route held it there until then)
+    and reaches its new one when the wrap's rule comes out."""
+    f = e.failure
+    w = C.walk_for(f)
+    plr = H.TARGETS[f][0]
+    u = H.WRAPS[f][0]
+    th = {v: C._ms(e.rows[v].get(f"install_{w.dst}_us")) if v in e.rows else None for v in w.movers}
+    if any(x is None for x in th.values()):
+        return None
+    eta = float(log_row.get("eta_ms") or 0)
+    leave, reach = dict(th), dict(th)
+    out = {"failure": f, "trial": e.trial, "eta_ms": eta, "hold_ms": "", "wrap_lag_ms": "",
+           "wrap_ms": "", "valid": True}
+    if eta > 0:
+        rel = lambda key, v: ((int(log_row[key]) - int(e.rows[v]["t0_epoch_us"])) / 1000
+                              if log_row.get(key) else None)
+        add, dl = rel("hold_add_us", plr), rel("hold_del_us", plr)
+        put, wd = rel("wrap_wrap_us", u), rel("wrap_del_us", u)
+        ok_h = add is not None and dl is not None and add < th[plr]
+        ok_w = put is not None and wd is not None
+        if dl is not None:
+            reach[plr] = max(th[plr], dl)
+            out["hold_ms"] = dl - th[plr]
+        if put is not None:
+            leave[u] = max(th[u], put)
+            out["wrap_lag_ms"] = put - th[u]
+        if wd is not None:
+            reach[u] = max(th[u], wd)
+            out["wrap_ms"] = wd - th[u]
+        out["valid"] = bool(ok_h and ok_w and -EARLY_MAX_MS <= out["hold_ms"] - eta <= LATE_MAX_MS
+                            and out["wrap_lag_ms"] <= LATE_MAX_MS
+                            and -EARLY_MAX_MS <= out["wrap_ms"] - eta <= LATE_MAX_MS)
+    x = {"local": 0.0, "remote": 0.0}
+    for a, b, kind in RC.pairs(f):
+        x[kind] += max(leave[b] - reach[a], 0.0)
+    out.update(x, any=x["local"] + x["remote"])
+    return out
+
+
+CRITERIA_W = f"""Criteria, fixed before the run. Loop times come from the route events with
+the hold's and the wrap's own stamps applied (src/hold_eval.py wrap_episode), so
+they hold whether or not the emulation ran to time; criterion W4 reports the timing.
+  W1. Remote loop removed. In delayed episodes the one-sided 95% upper bound on
+      the chance that the remote pair (SNVA -> LOSA) loops is below 10%.
+  W2. Local loop still removed. The same bound for the local pair is below 10%.
+  W3. Probes. In delayed episodes at most one would-be loop (from the route events
+      without mitigation) catches an expiring probe; the controls are reported beside.
+  W4. Timing. In at least 90% of delayed episodes the hold ran as before, the wrap
+      went in within {LATE_MAX_MS} ms of SNVA's installation, and its rule came out
+      {EARLY_MAX_MS} ms before to {LATE_MAX_MS} ms after eta past it."""
+
+
+def record_wrap_text() -> str:
+    par = O2.calibrated()
+    mu, k = par["mu"], par["kappa_node"]
+    rng = np.random.default_rng(C.SEED)
+    f = "DNVR-KSCY"
+    a0, a1, a = (RC.analytic(f, "none", 0, k, mu), RC.analytic(f, "rfc8333", H.ETA_MS, k, mu),
+                 RC.analytic(f, "combined", H.ETA_MS, k, mu))
+    buf = io.StringIO()
+    with redirect_stdout(buf):
+        print(f"Objective 3's live run, remote pair: RFC 8333's delay at the PLR (DNVR) plus the wrap at\n"
+              f"SNVA towards HSTN's decapsulation SID, eta = {H.ETA_MS} ms for both")
+        print("Plan: python src/campaign.py --phase wrap --counts "
+              + ",".join(f"{g}={n}" for g, n in COUNTS_W.items()) + f" --controls {CONTROLS_W}")
+        print(f"  {sum(COUNTS_W.values()) + CONTROLS_W * len(COUNTS_W)} episodes\n")
+        print("Predictions at DNVR-KSCY (ms): local / remote")
+        print(f"  race, no mitigation   {a0['local']:.3f} / {a0['remote']:.3f}")
+        print(f"  race, RFC 8333 alone  {a1['local']:.3f} / {a1['remote']:.3f}")
+        print(f"  race, with the wrap   {a['local']:.3f} / {a['remote']:.3f}  "
+              f"(remote share left {RC.remote(k, H.ETA_MS * mu) / RC.remote(k):.2%})")
+        for name, eps in (("calibration", C.subsets(C.load())["kept"]),
+                          ("evaluation", C.subsets(E.load())["kept"])):
+            r0, r1, r = (RC.replay(eps, f, "none", 0, rng), RC.replay(eps, f, "rfc8333", H.ETA_MS, rng),
+                         RC.replay(eps, f, "combined", H.ETA_MS, rng))
+            print(f"  replay, {name:11s} {r0['local_ms']:.3f} / {r0['remote_ms']:.3f} without; "
+                  f"{r1['local_ms']:.3f} / {r1['remote_ms']:.3f} RFC 8333 alone; "
+                  f"{r['local_ms']:.3f} / {r['remote_ms']:.3f} with the wrap (n={r['episodes']})")
+        print("  the first live run's controls at DNVR-KSCY: remote loop in 12 of 20, mean 1.07 ms\n")
+        print(CRITERIA_W)
+    return buf.getvalue()
+
+
+def report_wrap(outputs: Path = OUT, session: str = "wrap") -> tuple[str, list[dict]]:
+    eps, log = load(outputs, session)
+    kept = C.subsets(eps)["kept"]
+    rng = np.random.default_rng(C.SEED)
+    per = [x for e in kept if e.failure in H.WRAPS
+           and (x := wrap_episode(e, log[(e.failure, e.trial)])) is not None]
+    held = [r for r in per if r["eta_ms"] > 0]
+    ctrl = [r for r in per if r["eta_ms"] == 0]
+    valid = [r for r in held if r["valid"]]
+    out = []
+    buf = io.StringIO()
+    with redirect_stdout(buf):
+        print(f"Objective 3's live run, remote pair ({session}): {len(eps)} episodes, {len(kept)} kept; "
+              f"delayed {len(held)} ({len(valid)} to time), controls {len(ctrl)}\n")
+        for key, what in (("hold_ms", "the PLR's rule out after its installation"),
+                          ("wrap_lag_ms", "the wrap in after SNVA's installation"),
+                          ("wrap_ms", "the wrap's rule out after SNVA's installation")):
+            v = sorted(r[key] for r in held if r[key] != "")
+            if v:
+                print(f"  {what}: median {np.median(v):.2f} ms, range {v[0]:.2f}-{v[-1]:.2f}")
+        print("\n  mean loop time, ms (95%); episodes with a loop, local / remote")
+        for arm, rs in (("delayed", held), ("control", ctrl)):
+            sm = summary(rs, rng)
+            out.append({"failure": "DNVR-KSCY", "arm": arm, **sm})
+            if sm["n"]:
+                print(f"  {arm:8s} n={sm['n']:3d}  {sm['any_ms']:.3f} ({sm['any_lo']:.3f}-{sm['any_hi']:.3f})"
+                      f"  local {sm['local_ms']:.3f}, remote {sm['remote_ms']:.3f};"
+                      f"  looped local {sm['local_looped']}, remote {sm['remote_looped']}")
+        n = len(held)
+        kr = sum(r["remote"] > 0 for r in held)
+        kl = sum(r["local"] > 0 for r in held)
+        if n:
+            print(f"\n  W1: remote loops {kr} of {n}; upper bound {upper95(kr, n):.1%} -> "
+                  f"{'met' if upper95(kr, n) < 0.10 else 'not met'}")
+            print(f"  W2: local loops {kl} of {n}; upper bound {upper95(kl, n):.1%} -> "
+                  f"{'met' if upper95(kl, n) < 0.10 else 'not met'}")
+        by = {(e.failure, e.trial): e for e in kept}
+        _i = lambda v: int(float(v)) if v not in (None, "") else 0
+        for arm, rs in (("delayed", held), ("control", ctrl)):
+            caught = 0
+            for r in rs:
+                e = by[(r["failure"], r["trial"])]
+                hit = sum(_i(g.get("probe_te_in_loop")) for g in e.segments if g.get("probe_runs") == "icmp6")
+                if hit:
+                    caught += 1
+                    if arm == "delayed":
+                        print(f"    caught, delayed: {e.failure} {e.trial:03d}: {hit} expired; loop left by "
+                              f"the stamps {r['local']:.2f} local, {r['remote']:.2f} remote")
+            pr = E.probes([by[(r["failure"], r["trial"])] for r in rs])["totals"] if rs else {}
+            line = (f"  W3, {arm} ({len(rs)} episodes): episodes in which a would-be loop caught a probe "
+                    f"{caught}; probes expired in a predicted cycle {pr.get('te_in_loop', 0)}, came back "
+                    f"from one {pr.get('delivered_in_loop', 0)}, lost on a repair {pr.get('lost_repair', 0)}")
+            if arm == "delayed":
+                line += f" -> {'met' if caught <= 1 else 'not met'}"
+            print(line)
+        if n:
+            print(f"  W4: {len(valid)} of {n} delayed episodes to time ({len(valid) / n:.0%}) -> "
+                  f"{'met' if len(valid) >= 0.9 * n else 'not met'}")
+    return buf.getvalue(), out
+
+
 def main(argv=None) -> int:
     import argparse
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--record", action="store_true", help="write the predictions before the run")
     ap.add_argument("--no-write", action="store_true")
-    ap.add_argument("--session", choices=("hold", "hold2"), default="hold")
+    ap.add_argument("--session", choices=("hold", "hold2", "wrap"), default="hold")
+    ap.add_argument("--process", action="store_true",
+                    help="first turn the session's captures into its events and timers files")
     a = ap.parse_args(argv)
     name = a.session
+    if a.process:
+        import glob
+        import subprocess
+        caps = sorted(glob.glob(str(C.ROOT / "capture" / name / "*")))
+        if not caps:
+            print(f"no captures under capture/{name}")
+            return 2
+        src = Path(__file__).resolve().parent
+        for cmd in ([sys.executable, str(src / "episode_events.py"), *caps,
+                     "--csv", str(OUT / f"{name}_events.csv"), "--brief"],
+                    [sys.executable, str(src / "timer_check.py"), *caps,
+                     "--log", str(OUT / f"episodes-{name}.csv"), "--csv", str(OUT / f"{name}_timers.csv")]):
+            r = subprocess.run(cmd, capture_output=True, text=True)
+            print("\n".join(r.stdout.strip().splitlines()[-2:]))
+            if r.returncode not in (0, 1):
+                print(r.stderr[-2000:])
+                return r.returncode
     if a.record:
-        text = record_text() if name == "hold" else record2_text()
+        text = {"hold": record_text, "hold2": record2_text, "wrap": record_wrap_text}[name]()
         print(text, end="")
         if not a.no_write:
             P.write_text(OUT / f"{name}_record.txt", text, comment="#")
@@ -308,7 +484,7 @@ def main(argv=None) -> int:
     if not rec.exists():
         print(f"outputs/{name}_record.txt is missing: the predictions must be recorded before the run")
         return 2
-    text, rows = report(OUT, name)
+    text, rows = (report_wrap if name == "wrap" else report)(OUT, name)
     print(text, end="")
     if not a.no_write:
         P.write_csv(OUT / f"{name}_results.csv", rows)

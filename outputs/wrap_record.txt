@@ -1,0 +1,31 @@
+##!spec_sha256=c9731ff146e1990eb2f1ee6486b11af9126eb852dd55e7ba665b123b818eebc7
+##!code_commit=c913d78
+##!code_dirty=True
+##!seed=20260819
+##!python=3.13.16
+##!networkx=3.6.1
+##!generated_utc=2026-10-22T21:21:03+00:00
+Objective 3's live run, remote pair: RFC 8333's delay at the PLR (DNVR) plus the wrap at
+SNVA towards HSTN's decapsulation SID, eta = 10.77 ms for both
+Plan: python src/campaign.py --phase wrap --counts DNVR-KSCY=30 --controls 20
+  50 episodes
+
+Predictions at DNVR-KSCY (ms): local / remote
+  race, no mitigation   1.700 / 1.484
+  race, RFC 8333 alone  0.017 / 1.484
+  race, with the wrap   0.017 / 0.015  (remote share left 0.99%)
+  replay, calibration 1.198 / 0.770 without; 0.000 / 0.770 RFC 8333 alone; 0.000 / 0.000 with the wrap (n=59)
+  replay, evaluation  1.031 / 0.646 without; 0.000 / 0.646 RFC 8333 alone; 0.000 / 0.000 with the wrap (n=29)
+  the first live run's controls at DNVR-KSCY: remote loop in 12 of 20, mean 1.07 ms
+
+Criteria, fixed before the run. Loop times come from the route events with
+the hold's and the wrap's own stamps applied (src/hold_eval.py wrap_episode), so
+they hold whether or not the emulation ran to time; criterion W4 reports the timing.
+  W1. Remote loop removed. In delayed episodes the one-sided 95% upper bound on
+      the chance that the remote pair (SNVA -> LOSA) loops is below 10%.
+  W2. Local loop still removed. The same bound for the local pair is below 10%.
+  W3. Probes. In delayed episodes at most one would-be loop (from the route events
+      without mitigation) catches an expiring probe; the controls are reported beside.
+  W4. Timing. In at least 90% of delayed episodes the hold ran as before, the wrap
+      went in within 3.0 ms of SNVA's installation, and its rule came out
+      0.2 ms before to 3.0 ms after eta past it.

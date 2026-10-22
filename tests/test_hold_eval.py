@@ -62,3 +62,65 @@ def test_the_report_states_each_criterion(tmp_path):
 def test_upper_bound():
     assert HE.upper95(0, 60) == pytest.approx(1 - 0.05 ** (1 / 60))
     assert HE.upper95(0, 180) < 0.02
+
+
+# --- the remote pair's wrap (--session wrap) -------------------------------
+
+def _fake_wrap_session(tmp_path, lag_ms=0.5):
+    for src, dst in (("evaluation_events.csv", "wrap_events.csv"),
+                     ("evaluation_events_segments.csv", "wrap_events_segments.csv"),
+                     ("evaluation_timers.csv", "wrap_timers.csv")):
+        shutil.copy(C.OUT / src, tmp_path / dst)
+    _, rows = P.read_csv(C.OUT / "episodes-evaluation.csv")
+    eps = {(e.failure, e.trial): e for e in E.load()}
+    out = []
+    for r in rows:
+        e, f = eps[(r["failure"], int(r["trial"]))], r["failure"]
+        r = dict(r, eta_ms=0.0, hold_add_us="", hold_new_us="", hold_del_us="",
+                 wrap_new_us="", wrap_wrap_us="", wrap_del_us="")
+        if f in H.WRAPS and int(r["trial"]) % 2 == 0 and e.rows:
+            plr, dst = H.TARGETS[f]
+            u = H.WRAPS[f][0]
+            t0p, thp = int(e.rows[plr]["t0_epoch_us"]), int(e.rows[plr][f"install_{dst}_us"])
+            t0u, thu = int(e.rows[u]["t0_epoch_us"]), int(e.rows[u][f"install_{dst}_us"])
+            r.update(eta_ms=H.ETA_MS, hold_add_us=t0p + 500, hold_new_us=t0p + thp,
+                     hold_del_us=t0p + thp + int((H.ETA_MS + 0.3) * 1000),
+                     wrap_new_us=t0u + thu, wrap_wrap_us=t0u + thu + int(lag_ms * 1000),
+                     wrap_del_us=t0u + thu + int((H.ETA_MS + 0.3) * 1000))
+        out.append(r)
+    P.write_csv(tmp_path / "episodes-wrap.csv", out, list(out[0]))
+    return tmp_path
+
+
+def _wrap_rows(path):
+    eps, log = HE.load(path, "wrap")
+    return [x for e in eps if e.failure in H.WRAPS and e.rows
+            and (x := HE.wrap_episode(e, log[(e.failure, e.trial)])) is not None]
+
+
+def test_the_wrap_removes_the_remote_loop_and_keeps_the_local_one_removed(tmp_path):
+    rows = _wrap_rows(_fake_wrap_session(tmp_path))
+    held, ctrl = [x for x in rows if x["eta_ms"] > 0], [x for x in rows if x["eta_ms"] == 0]
+    assert held and ctrl and all(x["valid"] for x in held)
+    assert max(x["any"] for x in held) == 0
+    assert any(x["remote"] > 0 for x in ctrl)
+    # a control is the replay without mitigation
+    import race as RC
+    for x in ctrl:
+        assert x["any"] == pytest.approx(x["local"] + x["remote"])
+
+
+def test_a_late_wrap_keeps_the_upstream_router_on_its_old_next_hop(tmp_path):
+    """Until the wrap goes in, SNVA's copy of its old route sends back to
+    DNVR, so a wrap later than the PLR's hold opens the local loop."""
+    rows = _wrap_rows(_fake_wrap_session(tmp_path, lag_ms=40))
+    held = [x for x in rows if x["eta_ms"] > 0]
+    assert any(x["local"] > 0 for x in held) and max(x["remote"] for x in held) == 0
+    assert not any(x["valid"] for x in held)
+
+
+def test_the_wrap_report_states_each_criterion(tmp_path):
+    text, rows = HE.report_wrap(_fake_wrap_session(tmp_path))
+    for k in ("W1", "W2", "W3", "W4"):
+        assert k in text
+    assert "W1: remote loops 0 of" in text and {r["arm"] for r in rows} == {"delayed", "control"}

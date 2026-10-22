@@ -95,8 +95,8 @@ OUT = ROOT / "outputs"
 LAB = TB.LAB_NAME
 
 TRIALS = 30
-PHASES = ("calibration", "evaluation", "hold", "hold2")
-HOLD_PHASES = ("hold", "hold2")
+PHASES = ("calibration", "evaluation", "hold", "hold2", "wrap")
+HOLD_PHASES = ("hold", "hold2", "wrap")
 CAL_TRIALS = {f: (30 if f in I.O1_CONTROLS else 60) for f in I.O1}
 BUSY_MAX_PCT = 50.0     # per-episode flags (trial protocol)
 STEAL_MAX_PCT = 5.0
@@ -572,7 +572,8 @@ def resume_command(only: str | None, trials: int, position: int,
 # --- Step 23 ---------------------------------------------------------------
 
 def run_episode(G, failure: str, trial: int, root: Path | None = None,
-                bench_base: float | None = None, eta_ms: float | None = None) -> dict:
+                bench_base: float | None = None, eta_ms: float | None = None,
+                wrap: bool = False) -> dict:
     root = root or CAPTURE
     node, iface, peer = link_interface(G, failure)
     log = root / failure / f"{trial:03d}.log"
@@ -585,8 +586,11 @@ def run_episode(G, failure: str, trial: int, root: Path | None = None,
            "eta_ms": "" if eta_ms is None else eta_ms, "hold_node": "", "hold_sched": "",
            "hold_add_us": "", "hold_new_us": "", "hold_del_us": "",
            "hold_add1_us": "", "hold_new1_us": "", "hold_del1_us": ""}
+    if wrap:
+        rec.update({"wrap_node": "", "wrap_sched": "",
+                    **{f"wrap_{k}{i}_us": "" for i in ("", "1") for k in ("new", "wrap", "del")}})
     holding = bool(eta_ms)
-    holder = None
+    holder = wrapper = None
 
     problems = pre_check(G)
     if problems:
@@ -621,6 +625,19 @@ def run_episode(G, failure: str, trial: int, root: Path | None = None,
                     if not rec["hold_sched"]:
                         rec["status"] = "aborted"
                         rec["reason"] = f"holder not up within {MONITOR_READY_S:.0f} s at {rec['hold_node']}"
+                if holding and wrap and rec["status"] != "aborted":
+                    # the wrap at the remote pair's upstream router (src/hold.py),
+                    # its copy of the old route in place before the link fails
+                    w = H.wrap_target(failure, G)
+                    rec["wrap_node"] = w["node"]
+                    wrapper = subprocess.Popen(
+                        H.wrapper_command(w, eta_ms),
+                        stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, bufsize=1)
+                    rec["wrap_sched"] = H.parse_wrap(first_line(
+                        wrapper, time.monotonic() + MONITOR_READY_S))["sched"]
+                    if not rec["wrap_sched"]:
+                        rec["status"] = "aborted"
+                        rec["reason"] = f"wrapper not up within {MONITOR_READY_S:.0f} s at {w['node']}"
             if rec["status"] != "aborted":
                 probes = start_probes(G, failure)
                 late = probes_not_ready(probes, time.monotonic() + PROBE_READY_S)
@@ -657,6 +674,18 @@ def run_episode(G, failure: str, trial: int, root: Path | None = None,
                 (root / failure / f"{trial:03d}.hold").write_text(text)
                 got = H.parse(text)
                 rec.update({f"hold_{k}_us": got[k] or "" for k in ("add", "new", "del", "add1", "new1", "del1")})
+            if wrapper is not None:
+                for cmd in H.wrap_cleanup_commands(rec["wrap_node"]):
+                    subprocess.run(cmd, capture_output=True, timeout=20)
+                try:
+                    out, _ = wrapper.communicate(timeout=5)
+                except subprocess.TimeoutExpired:
+                    wrapper.kill()
+                    out, _ = wrapper.communicate()
+                text = f"{H.MARK} sched={rec['wrap_sched']}\n" + (out or "")
+                (root / failure / f"{trial:03d}.wrap").write_text(text)
+                got = H.parse_wrap(text)
+                rec.update({f"wrap_{k}_us": got[k] or "" for k in ("new", "wrap", "del", "new1", "wrap1", "del1")})
             set_link(node, iface, up=True)
     if rec["status"] == "aborted":
         return rec
@@ -719,6 +748,8 @@ def main() -> int:
         if phase in HOLD_PHASES:
             if set(counts) - set(H.TARGETS):
                 ap.error("--phase hold runs only at the looping failures: " + ", ".join(H.TARGETS))
+            if phase == "wrap" and set(counts) - set(H.WRAPS):
+                ap.error("--phase wrap runs only where a remote pair loops: " + ", ".join(H.WRAPS))
             if args.eta <= 0 or args.controls < 0:
                 ap.error("--eta must be positive and --controls at least 0")
     elif phase == "calibration":
@@ -757,7 +788,10 @@ def main() -> int:
         print(f"    Objective 1, {phase}: {len(plan)} episodes ("
               + ", ".join(f"{f} {n}" for f, n in counts.items() if not only or f == only) + ")")
         if phase in HOLD_PHASES:
-            print(f"    delay {args.eta:g} ms at the PLR; plus {args.controls} episodes per failure at 0")
+            print(f"    delay {args.eta:g} ms at the PLR"
+                  + (f", and the wrap for {args.eta:g} ms at the remote pair's upstream router"
+                     if phase == "wrap" else "")
+                  + f"; plus {args.controls} episodes per failure at 0")
     if until < len(plan):
         print(f"    this session stops after position {until}")
     if start > 1:
@@ -788,6 +822,8 @@ def main() -> int:
     halted_at, why = None, ""
     for n, (f, t) in enumerate(plan[start - 1:until], start=start):
         held = {"eta_ms": eta_of[(f, t)]} if phase in HOLD_PHASES else {}
+        if phase == "wrap":
+            held["wrap"] = True
         rec = run_episode(G, f, t, root, bench_base, **held)
         rows.append(rec)
         if phase is not None:
@@ -832,7 +868,8 @@ def main() -> int:
         print(f"    {flagged} flagged — recorded, not replaced")
     shown = csv_path.relative_to(ROOT) if csv_path.is_relative_to(ROOT) else csv_path
     where = "capture" if phase is None else f"capture/{phase}"
-    print(f"\n  written  {shown}  {where}/<failure>/<trial>.log, .probe, .frr\n")
+    print(f"\n  written  {shown}  {where}/<failure>/<trial>.log, .probe, .frr"
+          + (", .hold" if phase in HOLD_PHASES else "") + (", .wrap" if phase == "wrap" else "") + "\n")
     if halted_at is not None:
         print(f"  HALTED at position {halted_at} of {len(plan)}: {HALT_AFTER} consecutive "
               f"episodes {why}.")

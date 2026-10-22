@@ -285,3 +285,28 @@ def test_the_second_hold_phase_writes_apart_from_the_first(monkeypatch, tmp_path
     assert written["path"].name == "episodes-hold2.csv"
     assert set(roots) == {tmp_path / "capture" / "hold2"}
     assert sorted(r["eta_ms"] for r in written["rows"]) == [0.0, 10.77, 10.77]
+
+
+def test_the_wrap_phase_passes_the_wrap_and_runs_only_where_a_remote_pair_loops(monkeypatch, tmp_path, phase):
+    written, seen = {}, []
+    monkeypatch.setattr(C, "CAPTURE", tmp_path / "capture")
+    monkeypatch.setattr(C, "OUT", tmp_path / "outputs")
+    monkeypatch.setattr(C.P, "write_csv", lambda path, rows: written.update(path=path, rows=list(rows)))
+    monkeypatch.setattr(C, "session_header", lambda *a, **k: tmp_path / "header.txt")
+    monkeypatch.setattr(C, "cpu_bench_ms", lambda *a, **k: 10.0)
+
+    def run(G, f, t, root=None, bench_base=None, eta_ms=None, wrap=False):
+        seen.append((f, t, eta_ms, wrap, root))
+        return {"failure": f, "trial": t, "node": "X", "iface": "eth0", "status": "ok",
+                "events": 0, "included": 0, "unparsed": 0, "duration_s": 0.0,
+                "clock_step_ms": "", "reason": "", "eta_ms": eta_ms}
+    monkeypatch.setattr(C, "run_episode", run)
+    monkeypatch.setattr(sys, "argv", ["campaign.py", "--phase", "wrap", "--counts",
+                                      "DNVR-KSCY=2", "--controls", "1"])
+    assert C.main() == 0
+    assert written["path"].name == "episodes-wrap.csv"
+    assert sorted((f, t, e, w) for f, t, e, w, _ in seen) == [
+        ("DNVR-KSCY", 0, 10.77, True), ("DNVR-KSCY", 1, 10.77, True), ("DNVR-KSCY", 2, 0.0, True)]
+    assert {r for *_, r in seen} == {tmp_path / "capture" / "wrap"}
+    with pytest.raises(SystemExit):
+        phase("ok", "--phase", "wrap", "--counts", "LOSA-SNVA=5")
