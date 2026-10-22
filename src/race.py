@@ -1,6 +1,7 @@
 """
-The neighbour race: the analytic model of the thesis (Part 1, Objectives 1
-and 2) and the comparison of existing mitigations on it (Parts 2 and 3).
+The neighbour race: the analytic model of the thesis (Objectives 1 and 2),
+the mitigation (Objective 3) and its comparison with existing ones on the
+same races (Objective 4).
 
 Structure (Objective 1). A microloop needs two neighbours u and v with
 h+(u) = v and h-(v) = u. From u's installation to v's, u sends to v and v
@@ -36,6 +37,18 @@ The mitigations, each a shift on u's side of the pairs it acts on:
   sr       SR micro-loop avoidance, C (draft-bashandy-rtgwg-segment-routing-
            uloop): a router whose next hop changes forwards on a loop-free
            segment list for C first; every pair, s = C.
+  combined the thesis's mitigation (Objective 3): RFC 8333 at the PLR for
+           the local pairs, and at the upstream router u of each remote pair
+           an SR wrap for C from u's installation, so u leaves its old next
+           hop on time but reaches v only C later; local s = η, remote s = C,
+           one timer for both. The wrap is SR avoidance's temporary path at
+           that router alone (wrap()).
+
+Timer rules (κ < 1). For large s the slow term dominates, and the share of
+the zero-shift loop time left is below c e^{-s}, with
+  local   c   = (1+κ) / (1+κ-2κ³)    (1.084 at the calibrated κ)
+  remote  c_r = (2+κ) / (2+κ-3κ³)    (1.072)
+so a timer (1/μ) ln(c/ε) leaves at most a share ε (timer_rule()).
 
     python src/race.py    report; outputs/race_compare.csv, outputs/race_report.txt
 """
@@ -59,9 +72,10 @@ import provenance as P
 import two_set as TS
 
 OUT = Path(__file__).resolve().parent.parent / "outputs"
-ALGORITHMS = ("none", "rfc8333", "ofib", "sr")
+ALGORITHMS = ("none", "rfc8333", "ofib", "sr", "combined")
 NAMES = {"none": "no mitigation", "rfc8333": "RFC 8333 local delay",
-         "ofib": "RFC 6976 oFIB", "sr": "SR avoidance (draft-bashandy)"}
+         "ofib": "RFC 6976 oFIB", "sr": "SR avoidance (draft-bashandy)",
+         "combined": "RFC 8333 + remote wrap"}
 TIMERS_MS = (1.0, 2.0, 4.0, 6.0, 8.0, 10.0, 12.0)
 TARGET = 0.99
 OCNOS_FIB_DELAY_MS = 1500.0       # OcNOS SR micro-loop avoidance, default fib-delay
@@ -95,6 +109,25 @@ def p_remote(kappa: float) -> float:
 
 
 RACE = {"local": local, "remote": remote}
+
+
+def rule_constant(kind: str, kappa: float) -> float:
+    """c in the timer rule: for κ < 1 the share of the zero-shift loop time
+    left at shift s is at most c e^{-μs} (the dropped term is negative)."""
+    k = float(kappa)
+    if not 0 < k < 1:
+        raise ValueError("the rule's slow term is e^{-μs} only for κ < 1")
+    if kind == "local":
+        return (1 + k) / (1 + k - 2 * k ** 3)
+    if kind == "remote":
+        return (2 + k) / (2 + k - 3 * k ** 3)
+    raise ValueError(kind)
+
+
+def timer_rule(kind: str, kappa: float, mu: float, target: float = TARGET) -> float:
+    """The timer (ms) that leaves at most 1 - target of the pair's loop time:
+    (1/μ) ln(c / (1 - target))."""
+    return math.log(rule_constant(kind, kappa) / (1 - target)) / mu
 
 
 # --- the pairs on Abilene ----------------------------------------------------
@@ -150,7 +183,7 @@ def shift(failure: str, algorithm: str, value_ms: float, pair: tuple) -> float:
     if algorithm == "ofib":
         r = ranks(failure)
         return (r[u] - r[v]) * value_ms
-    if algorithm == "sr":
+    if algorithm in ("sr", "combined"):
         return value_ms
     raise ValueError(algorithm)
 
@@ -201,7 +234,23 @@ def costs(failure: str, algorithm: str, value_ms: float) -> dict:
         r = ranks(failure)
         return {"plr_extra_ms": r[plr] * value_ms, "final_later_ms": max(r.values()) * value_ms,
                 "routers": len(C.graph())}
+    if algorithm == "combined":
+        upstream = {u for u, _, kind in pairs(failure) if kind == "remote"}
+        return {"plr_extra_ms": value_ms, "final_later_ms": value_ms, "routers": 1 + len(upstream)}
     return {"plr_extra_ms": value_ms, "final_later_ms": value_ms, "routers": len(w.movers)}
+
+
+def wrap(failure: str, u: str) -> list[str]:
+    """The combined algorithm's wrap at u, the upstream router of a remote
+    pair: SR avoidance's temporary path at u (segment_list), less the
+    destination when the last segment before it is a node, whose
+    decapsulation SID (End.DT6) hands the packet back to the main table on
+    a route the failure does not change."""
+    segs = segment_list(failure, u)
+    w = C.walk_for(failure)
+    if len(segs) > 1 and segs[-1] == w.dst and ">" not in segs[-2]:
+        return segs[:-1]
+    return segs
 
 
 # --- SR avoidance's temporary paths -----------------------------------------
@@ -326,8 +375,7 @@ def report(par: dict, cal, ev) -> tuple[str, list[dict]]:
             print(line)
 
         conv, maxfib = convergence_ms(cal), fib_update_ms(cal)
-        sized = {"rfc8333": design("rfc8333", k, mu), "ofib": design("ofib", k, mu),
-                 "sr": design("sr", k, mu)}
+        sized = {a: design(a, k, mu) for a in ALGORITHMS[1:]}
         print(f"\nC. Each algorithm at its standard sizing and at the race's ({TARGET:.0%} of what it acts on)")
         print(f"  standard: RFC 8333 the longest convergence observed in calibration, {conv:.1f} ms; "
               f"RFC 6976 MAX_FIB the longest FIB update, {maxfib:.1f} ms; SR the OcNOS default "
@@ -336,6 +384,8 @@ def report(par: dict, cal, ev) -> tuple[str, list[dict]]:
         std = {"rfc8333": conv, "ofib": maxfib, "sr": OCNOS_FIB_DELAY_MS}
         for label, setting in (("standard", std), ("race", sized)):
             for a in ALGORITHMS[1:]:
+                if label == "standard" and a == "combined":
+                    continue        # the thesis's own: sized by the race only
                 for f in C.LOOPING:
                     an, c = analytic(f, a, setting[a], k, mu), costs(f, a, setting[a])
                     e0 = analytic(f, "none", 0, k, mu)["any"]
@@ -344,13 +394,20 @@ def report(par: dict, cal, ev) -> tuple[str, list[dict]]:
         print(f"  {'algorithm':30s} {'sizing':8s} {'timer':>8s}  " + "  ".join(f"{f:>22s}" for f in C.LOOPING))
         for label in ("standard", "race"):
             for a in ALGORITHMS[1:]:
+                if label == "standard" and a == "combined":
+                    continue
                 rs = [r for r in rows if r["table"] == "sized" and r["sizing"] == label and r["algorithm"] == a]
                 print(f"  {NAMES[a]:30s} {label:8s} {rs[0]['timer_ms']:7.2f}  " + "  ".join(
                     f"{r['race_left']:5.1%} left, PLR +{r['plr_extra_ms']:6.1f}" for r in rs))
         print("  (left: share of the zero-timer exposure; PLR +: its extra time on the repair, ms)")
         print("  routers that must run it: RFC 8333 the PLR; SR every router whose next hop changes "
               "(" + ", ".join(f"{f} {costs(f, 'sr', 1)['routers']}" for f in C.LOOPING)
-              + "); oFIB all, with MAX_FIB agreed network-wide")
+              + "); oFIB all, with MAX_FIB agreed network-wide; RFC 8333 + remote wrap the PLR and "
+              "the upstream router of each remote pair (" + ", ".join(
+                  f"{f} {costs(f, 'combined', 1)['routers']}" for f in C.LOOPING) + ")")
+        print(f"  timer rules: local c {rule_constant('local', k):.3f}, {timer_rule('local', k, mu):.2f} ms; "
+              f"remote c_r {rule_constant('remote', k):.3f}, {timer_rule('remote', k, mu):.2f} ms "
+              f"(for {TARGET:.0%})")
         print("  last router on its final route later by: RFC 8333 and SR the timer; oFIB "
               + ", ".join(f"{f} {max(ranks(f).values())}" for f in C.LOOPING) + " x MAX_FIB, plus H")
 
@@ -358,6 +415,11 @@ def report(par: dict, cal, ev) -> tuple[str, list[dict]]:
         for f in C.LOOPING:
             w = C.walk_for(f)
             print(f"  {f:10s} " + "; ".join(f"{u}: {' '.join(segment_list(f, u))}" for u in w.movers))
+        print("  the combined algorithm's wraps, at the upstream router of each remote pair:")
+        for f in C.LOOPING:
+            for u, v, kind in pairs(f):
+                if kind == "remote":
+                    print(f"  {f:10s} {u}: {' '.join(wrap(f, u))} (decapsulated there; remote pair {u}->{v})")
 
         print("\nE. The testbed replayed: each algorithm's shifts on the measured installation times")
         print("   (mean loop time, ms; share of the episodes that loop)")
@@ -382,7 +444,7 @@ def report(par: dict, cal, ev) -> tuple[str, list[dict]]:
                 vals = {a: replay(ev, f, a, d / (ranks(f)[plr] if a == "ofib" else 1), rng)["any_ms"]
                         for a in ALGORITHMS[1:]}
                 line += f" {f}: " + "/".join(f"{vals[a]:.3f}" for a in ALGORITHMS[1:])
-            print(line + "   (evaluation; RFC 8333 / oFIB / SR)")
+            print(line + "   (evaluation; " + " / ".join(NAMES[a] for a in ALGORITHMS[1:]) + ")")
     return buf.getvalue(), rows
 
 

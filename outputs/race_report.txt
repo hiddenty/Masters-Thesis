@@ -1,10 +1,10 @@
 ##!spec_sha256=c9731ff146e1990eb2f1ee6486b11af9126eb852dd55e7ba665b123b818eebc7
-##!code_commit=7615e90
+##!code_commit=ec527d4
 ##!code_dirty=True
 ##!seed=20260819
 ##!python=3.13.16
 ##!networkx=3.6.1
-##!generated_utc=2026-10-15T05:42:04+00:00
+##!generated_utc=2026-10-22T21:12:32+00:00
 The neighbour race at mu 0.4349/ms (1/mu 2.30 ms), kappa 0.3761 (node clock)
 
 A. The pairs, and the race against the two-set chain
@@ -23,7 +23,7 @@ B. Exposure without mitigation: the race against the testbed (ms; 95% interval)
 
 C. Each algorithm at its standard sizing and at the race's (99% of what it acts on)
   standard: RFC 8333 the longest convergence observed in calibration, 138.1 ms; RFC 6976 MAX_FIB the longest FIB update, 28.2 ms; SR the OcNOS default fib-delay, 1500 ms
-  race: rfc8333 10.77 ms, ofib 10.77 ms, sr 10.77 ms
+  race: rfc8333 10.77 ms, ofib 10.77 ms, sr 10.77 ms, combined 10.77 ms
   algorithm                      sizing      timer               LOSA-SNVA               DNVR-KSCY               IPLS-KSCY               CHIN-IPLS
   RFC 8333 local delay           standard  138.11   0.0% left, PLR + 138.1  46.6% left, PLR + 138.1   0.0% left, PLR + 138.1   0.0% left, PLR + 138.1
   RFC 6976 oFIB                  standard   28.22   0.0% left, PLR +  28.2   0.0% left, PLR +  56.4   0.0% left, PLR +  84.7   0.0% left, PLR + 112.9
@@ -31,8 +31,10 @@ C. Each algorithm at its standard sizing and at the race's (99% of what it acts 
   RFC 8333 local delay           race       10.77   1.0% left, PLR +  10.8  47.1% left, PLR +  10.8   1.0% left, PLR +  10.8   1.0% left, PLR +  10.8
   RFC 6976 oFIB                  race       10.77   1.0% left, PLR +  10.8   1.0% left, PLR +  21.5   0.0% left, PLR +  32.3   0.0% left, PLR +  43.1
   SR avoidance (draft-bashandy)  race       10.77   1.0% left, PLR +  10.8   1.0% left, PLR +  10.8   1.0% left, PLR +  10.8   1.0% left, PLR +  10.8
+  RFC 8333 + remote wrap         race       10.77   1.0% left, PLR +  10.8   1.0% left, PLR +  10.8   1.0% left, PLR +  10.8   1.0% left, PLR +  10.8
   (left: share of the zero-timer exposure; PLR +: its extra time on the repair, ms)
-  routers that must run it: RFC 8333 the PLR; SR every router whose next hop changes (LOSA-SNVA 2, DNVR-KSCY 4, IPLS-KSCY 4, CHIN-IPLS 4); oFIB all, with MAX_FIB agreed network-wide
+  routers that must run it: RFC 8333 the PLR; SR every router whose next hop changes (LOSA-SNVA 2, DNVR-KSCY 4, IPLS-KSCY 4, CHIN-IPLS 4); oFIB all, with MAX_FIB agreed network-wide; RFC 8333 + remote wrap the PLR and the upstream router of each remote pair (LOSA-SNVA 1, DNVR-KSCY 2, IPLS-KSCY 1, CHIN-IPLS 1)
+  timer rules: local c 1.084, 10.77 ms; remote c_r 1.072, 10.75 ms (for 99%)
   last router on its final route later by: RFC 8333 and SR the timer; oFIB LOSA-SNVA 1, DNVR-KSCY 2, IPLS-KSCY 3, CHIN-IPLS 4 x MAX_FIB, plus H
 
 D. SR avoidance's temporary paths (node segments stable through the convergence)
@@ -40,6 +42,8 @@ D. SR avoidance's temporary paths (node segments stable through the convergence)
   DNVR-KSCY  DNVR: LOSA HSTN KSCY; LOSA: HSTN KSCY; SNVA: HSTN KSCY; STTL: LOSA HSTN KSCY
   IPLS-KSCY  HSTN: ATLA CHIN; KSCY: HSTN ATLA CHIN; LOSA: ATLA CHIN; SNVA: HSTN ATLA CHIN
   CHIN-IPLS  ATLA: NYCM CHIN; HSTN: NYCM CHIN; IPLS: WASH CHIN; LOSA: NYCM CHIN
+  the combined algorithm's wraps, at the upstream router of each remote pair:
+  DNVR-KSCY  SNVA: HSTN (decapsulated there; remote pair SNVA->LOSA)
 
 E. The testbed replayed: each algorithm's shifts on the measured installation times
    (mean loop time, ms; share of the episodes that loop)
@@ -48,37 +52,45 @@ E. The testbed replayed: each algorithm's shifts on the measured installation ti
     LOSA-SNVA  RFC 8333 local delay            1: 0.560 (0.40)  2: 0.277 (0.22)  4: 0.012 (0.03)  6: 0.000 (0.00)  8: 0.000 (0.00)  10: 0.000 (0.00)  12: 0.000 (0.00)  10.7732: 0.000 (0.00)
     LOSA-SNVA  RFC 6976 oFIB                   1: 0.560 (0.40)  2: 0.277 (0.22)  4: 0.012 (0.03)  6: 0.000 (0.00)  8: 0.000 (0.00)  10: 0.000 (0.00)  12: 0.000 (0.00)  10.7732: 0.000 (0.00)
     LOSA-SNVA  SR avoidance (draft-bashandy)   1: 0.560 (0.40)  2: 0.277 (0.22)  4: 0.012 (0.03)  6: 0.000 (0.00)  8: 0.000 (0.00)  10: 0.000 (0.00)  12: 0.000 (0.00)  10.7732: 0.000 (0.00)
+    LOSA-SNVA  RFC 8333 + remote wrap          1: 0.560 (0.40)  2: 0.277 (0.22)  4: 0.012 (0.03)  6: 0.000 (0.00)  8: 0.000 (0.00)  10: 0.000 (0.00)  12: 0.000 (0.00)  10.7732: 0.000 (0.00)
     DNVR-KSCY  no mitigation                   0: 1.968 (0.97)
     DNVR-KSCY  RFC 8333 local delay            1: 1.336 (0.90)  2: 0.967 (0.71)  4: 0.778 (0.61)  6: 0.770 (0.59)  8: 0.770 (0.59)  10: 0.770 (0.59)  12: 0.770 (0.59)  10.7732: 0.770 (0.59)
     DNVR-KSCY  RFC 6976 oFIB                   1: 0.916 (0.73)  2: 0.374 (0.31)  4: 0.056 (0.05)  6: 0.004 (0.02)  8: 0.000 (0.00)  10: 0.000 (0.00)  12: 0.000 (0.00)  10.7732: 0.000 (0.00)
     DNVR-KSCY  SR avoidance (draft-bashandy)   1: 0.916 (0.73)  2: 0.374 (0.31)  4: 0.056 (0.05)  6: 0.004 (0.02)  8: 0.000 (0.00)  10: 0.000 (0.00)  12: 0.000 (0.00)  10.7732: 0.000 (0.00)
+    DNVR-KSCY  RFC 8333 + remote wrap          1: 0.916 (0.73)  2: 0.374 (0.31)  4: 0.056 (0.05)  6: 0.004 (0.02)  8: 0.000 (0.00)  10: 0.000 (0.00)  12: 0.000 (0.00)  10.7732: 0.000 (0.00)
     IPLS-KSCY  no mitigation                   0: 1.891 (0.79)
     IPLS-KSCY  RFC 8333 local delay            1: 1.170 (0.60)  2: 0.695 (0.34)  4: 0.317 (0.07)  6: 0.210 (0.05)  8: 0.106 (0.05)  10: 0.033 (0.02)  12: 0.000 (0.00)  10.7732: 0.020 (0.02)
     IPLS-KSCY  RFC 6976 oFIB                   1: 0.446 (0.19)  2: 0.210 (0.05)  4: 0.000 (0.00)  6: 0.000 (0.00)  8: 0.000 (0.00)  10: 0.000 (0.00)  12: 0.000 (0.00)  10.7732: 0.000 (0.00)
     IPLS-KSCY  SR avoidance (draft-bashandy)   1: 1.170 (0.60)  2: 0.695 (0.34)  4: 0.317 (0.07)  6: 0.210 (0.05)  8: 0.106 (0.05)  10: 0.033 (0.02)  12: 0.000 (0.00)  10.7732: 0.020 (0.02)
+    IPLS-KSCY  RFC 8333 + remote wrap          1: 1.170 (0.60)  2: 0.695 (0.34)  4: 0.317 (0.07)  6: 0.210 (0.05)  8: 0.106 (0.05)  10: 0.033 (0.02)  12: 0.000 (0.00)  10.7732: 0.020 (0.02)
     CHIN-IPLS  no mitigation                   0: 1.312 (0.76)
     CHIN-IPLS  RFC 8333 local delay            1: 0.726 (0.42)  2: 0.375 (0.25)  4: 0.075 (0.05)  6: 0.000 (0.00)  8: 0.000 (0.00)  10: 0.000 (0.00)  12: 0.000 (0.00)  10.7732: 0.000 (0.00)
     CHIN-IPLS  RFC 6976 oFIB                   1: 0.075 (0.05)  2: 0.000 (0.00)  4: 0.000 (0.00)  6: 0.000 (0.00)  8: 0.000 (0.00)  10: 0.000 (0.00)  12: 0.000 (0.00)  10.7732: 0.000 (0.00)
     CHIN-IPLS  SR avoidance (draft-bashandy)   1: 0.726 (0.42)  2: 0.375 (0.25)  4: 0.075 (0.05)  6: 0.000 (0.00)  8: 0.000 (0.00)  10: 0.000 (0.00)  12: 0.000 (0.00)  10.7732: 0.000 (0.00)
+    CHIN-IPLS  RFC 8333 + remote wrap          1: 0.726 (0.42)  2: 0.375 (0.25)  4: 0.075 (0.05)  6: 0.000 (0.00)  8: 0.000 (0.00)  10: 0.000 (0.00)  12: 0.000 (0.00)  10.7732: 0.000 (0.00)
   evaluation
     LOSA-SNVA  no mitigation                   0: 0.974 (0.66)
     LOSA-SNVA  RFC 8333 local delay            1: 0.448 (0.39)  2: 0.181 (0.16)  4: 0.017 (0.01)  6: 0.000 (0.00)  8: 0.000 (0.00)  10: 0.000 (0.00)  12: 0.000 (0.00)  10.7732: 0.000 (0.00)
     LOSA-SNVA  RFC 6976 oFIB                   1: 0.448 (0.39)  2: 0.181 (0.16)  4: 0.017 (0.01)  6: 0.000 (0.00)  8: 0.000 (0.00)  10: 0.000 (0.00)  12: 0.000 (0.00)  10.7732: 0.000 (0.00)
     LOSA-SNVA  SR avoidance (draft-bashandy)   1: 0.448 (0.39)  2: 0.181 (0.16)  4: 0.017 (0.01)  6: 0.000 (0.00)  8: 0.000 (0.00)  10: 0.000 (0.00)  12: 0.000 (0.00)  10.7732: 0.000 (0.00)
+    LOSA-SNVA  RFC 8333 + remote wrap          1: 0.448 (0.39)  2: 0.181 (0.16)  4: 0.017 (0.01)  6: 0.000 (0.00)  8: 0.000 (0.00)  10: 0.000 (0.00)  12: 0.000 (0.00)  10.7732: 0.000 (0.00)
     DNVR-KSCY  no mitigation                   0: 1.677 (0.90)
     DNVR-KSCY  RFC 8333 local delay            1: 1.068 (0.83)  2: 0.704 (0.62)  4: 0.646 (0.55)  6: 0.646 (0.55)  8: 0.646 (0.55)  10: 0.646 (0.55)  12: 0.646 (0.55)  10.7732: 0.646 (0.55)
     DNVR-KSCY  RFC 6976 oFIB                   1: 0.691 (0.66)  2: 0.139 (0.28)  4: 0.003 (0.03)  6: 0.000 (0.00)  8: 0.000 (0.00)  10: 0.000 (0.00)  12: 0.000 (0.00)  10.7732: 0.000 (0.00)
     DNVR-KSCY  SR avoidance (draft-bashandy)   1: 0.691 (0.66)  2: 0.139 (0.28)  4: 0.003 (0.03)  6: 0.000 (0.00)  8: 0.000 (0.00)  10: 0.000 (0.00)  12: 0.000 (0.00)  10.7732: 0.000 (0.00)
+    DNVR-KSCY  RFC 8333 + remote wrap          1: 0.691 (0.66)  2: 0.139 (0.28)  4: 0.003 (0.03)  6: 0.000 (0.00)  8: 0.000 (0.00)  10: 0.000 (0.00)  12: 0.000 (0.00)  10.7732: 0.000 (0.00)
     IPLS-KSCY  no mitigation                   0: 1.492 (0.81)
     IPLS-KSCY  RFC 8333 local delay            1: 0.782 (0.61)  2: 0.369 (0.29)  4: 0.042 (0.07)  6: 0.000 (0.00)  8: 0.000 (0.00)  10: 0.000 (0.00)  12: 0.000 (0.00)  10.7732: 0.000 (0.00)
     IPLS-KSCY  RFC 6976 oFIB                   1: 0.141 (0.16)  2: 0.000 (0.00)  4: 0.000 (0.00)  6: 0.000 (0.00)  8: 0.000 (0.00)  10: 0.000 (0.00)  12: 0.000 (0.00)  10.7732: 0.000 (0.00)
     IPLS-KSCY  SR avoidance (draft-bashandy)   1: 0.782 (0.61)  2: 0.369 (0.29)  4: 0.042 (0.07)  6: 0.000 (0.00)  8: 0.000 (0.00)  10: 0.000 (0.00)  12: 0.000 (0.00)  10.7732: 0.000 (0.00)
+    IPLS-KSCY  RFC 8333 + remote wrap          1: 0.782 (0.61)  2: 0.369 (0.29)  4: 0.042 (0.07)  6: 0.000 (0.00)  8: 0.000 (0.00)  10: 0.000 (0.00)  12: 0.000 (0.00)  10.7732: 0.000 (0.00)
     CHIN-IPLS  no mitigation                   0: 1.742 (0.73)
     CHIN-IPLS  RFC 8333 local delay            1: 1.085 (0.56)  2: 0.624 (0.36)  4: 0.132 (0.13)  6: 0.003 (0.01)  8: 0.000 (0.00)  10: 0.000 (0.00)  12: 0.000 (0.00)  10.7732: 0.000 (0.00)
     CHIN-IPLS  RFC 6976 oFIB                   1: 0.132 (0.13)  2: 0.000 (0.00)  4: 0.000 (0.00)  6: 0.000 (0.00)  8: 0.000 (0.00)  10: 0.000 (0.00)  12: 0.000 (0.00)  10.7732: 0.000 (0.00)
     CHIN-IPLS  SR avoidance (draft-bashandy)   1: 1.085 (0.56)  2: 0.624 (0.36)  4: 0.132 (0.13)  6: 0.003 (0.01)  8: 0.000 (0.00)  10: 0.000 (0.00)  12: 0.000 (0.00)  10.7732: 0.000 (0.00)
+    CHIN-IPLS  RFC 8333 + remote wrap          1: 1.085 (0.56)  2: 0.624 (0.36)  4: 0.132 (0.13)  6: 0.003 (0.01)  8: 0.000 (0.00)  10: 0.000 (0.00)  12: 0.000 (0.00)  10.7732: 0.000 (0.00)
 
   at an equal extra time on the repair at the PLR, d (oFIB's MAX_FIB = d / rank of the PLR):
-    d  4.0 ms   LOSA-SNVA: 0.017/0.017/0.017 DNVR-KSCY: 0.646/0.139/0.003 IPLS-KSCY: 0.042/0.042/0.042 CHIN-IPLS: 0.132/0.132/0.132   (evaluation; RFC 8333 / oFIB / SR)
-    d  8.0 ms   LOSA-SNVA: 0.000/0.000/0.000 DNVR-KSCY: 0.646/0.003/0.000 IPLS-KSCY: 0.000/0.000/0.000 CHIN-IPLS: 0.000/0.000/0.000   (evaluation; RFC 8333 / oFIB / SR)
-    d 12.0 ms   LOSA-SNVA: 0.000/0.000/0.000 DNVR-KSCY: 0.646/0.000/0.000 IPLS-KSCY: 0.000/0.000/0.000 CHIN-IPLS: 0.000/0.000/0.000   (evaluation; RFC 8333 / oFIB / SR)
+    d  4.0 ms   LOSA-SNVA: 0.017/0.017/0.017/0.017 DNVR-KSCY: 0.646/0.139/0.003/0.003 IPLS-KSCY: 0.042/0.042/0.042/0.042 CHIN-IPLS: 0.132/0.132/0.132/0.132   (evaluation; RFC 8333 local delay / RFC 6976 oFIB / SR avoidance (draft-bashandy) / RFC 8333 + remote wrap)
+    d  8.0 ms   LOSA-SNVA: 0.000/0.000/0.000/0.000 DNVR-KSCY: 0.646/0.003/0.000/0.000 IPLS-KSCY: 0.000/0.000/0.000/0.000 CHIN-IPLS: 0.000/0.000/0.000/0.000   (evaluation; RFC 8333 local delay / RFC 6976 oFIB / SR avoidance (draft-bashandy) / RFC 8333 + remote wrap)
+    d 12.0 ms   LOSA-SNVA: 0.000/0.000/0.000/0.000 DNVR-KSCY: 0.646/0.000/0.000/0.000 IPLS-KSCY: 0.000/0.000/0.000/0.000 CHIN-IPLS: 0.000/0.000/0.000/0.000   (evaluation; RFC 8333 local delay / RFC 6976 oFIB / SR avoidance (draft-bashandy) / RFC 8333 + remote wrap)

@@ -150,3 +150,60 @@ def test_the_replay_without_mitigation_is_the_evaluation_record():
         for kind in ("any", "local", "remote"):
             if (f, kind) in observed:
                 assert np.mean([v[kind] for v in vals]) == pytest.approx(observed[(f, kind)], abs=1e-6)
+
+
+# --- the combined algorithm: RFC 8333 at the PLR, a wrap at each remote pair's upstream router
+
+MU = 0.43493356607038236
+
+
+def test_the_timer_rules():
+    """c and c_r bound the share left from above, and 99% gives 10.77 ms
+    for the local race and 10.75 ms for the remote one."""
+    assert RC.rule_constant("local", KAPPA) == pytest.approx(1.0838, abs=1e-4)
+    assert RC.rule_constant("remote", KAPPA) == pytest.approx(1.0720, abs=1e-4)
+    for kind in ("local", "remote"):
+        eta = RC.timer_rule(kind, KAPPA, MU)
+        left = RC.RACE[kind](KAPPA, eta * MU) / RC.RACE[kind](KAPPA, 0)
+        assert left <= 0.01 and left == pytest.approx(0.01, rel=1e-3)
+        for s in (0.5, 2.0, 5.0, 12.0):
+            assert RC.RACE[kind](KAPPA, s) / RC.RACE[kind](KAPPA, 0) <= RC.rule_constant(kind, KAPPA) * math.exp(-s)
+    assert RC.timer_rule("local", KAPPA, MU) == pytest.approx(10.77, abs=0.005)
+    assert RC.timer_rule("remote", KAPPA, MU) == pytest.approx(10.75, abs=0.005)
+
+
+@pytest.mark.parametrize("failure", C.LOOPING)
+def test_the_combined_algorithm_shifts_every_pair(failure):
+    """η on the local pair (the PLR's delay), C on the remote pair (the
+    wrap); with one timer these are SR avoidance's shifts, at fewer routers."""
+    for p in RC.pairs(failure):
+        assert RC.shift(failure, "combined", 10.77, p) == RC.shift(failure, "sr", 10.77, p) == 10.77
+    assert RC.costs(failure, "combined", 1)["routers"] == {"DNVR-KSCY": 2}.get(failure, 1)
+    assert RC.costs(failure, "combined", 1)["routers"] <= RC.costs(failure, "sr", 1)["routers"]
+
+
+def test_one_timer_serves_both_pairs():
+    assert RC.design("combined", KAPPA, MU) == pytest.approx(RC.design("rfc8333", KAPPA, MU), rel=1e-9)
+    assert RC.design("combined", KAPPA, MU) >= RC.timer_rule("remote", KAPPA, MU)
+
+
+def test_the_wrap_at_snva():
+    """One segment: HSTN's decapsulation SID. The failure changes neither
+    SNVA's nor LOSA's route to HSTN, nor HSTN's route to KSCY."""
+    import capture_parse as CP
+    assert RC.wrap("DNVR-KSCY", "SNVA") == ["HSTN"]
+    G, Gf = C.graph(), C.post_failure_graph("DNVR-KSCY")
+    for dst, routers in (("HSTN", ("SNVA", "LOSA")), ("KSCY", ("HSTN",))):
+        old, new = CP.next_hops(G, dst, "weight"), CP.next_hops(Gf, dst, "weight")
+        for r in routers:
+            assert old[r] == new[r]
+
+
+def test_the_combined_algorithm_on_the_measured_episodes(episodes):
+    """At the race's timer nothing is left at DNVR-KSCY, where RFC 8333
+    alone leaves the remote loop."""
+    eta = RC.design("combined", KAPPA, MU)
+    vals = [RC.episode_exposure("DNVR-KSCY", "combined", eta, th) for th in RC.thetas(episodes, "DNVR-KSCY")]
+    assert len(vals) == 88 and max(v["any"] for v in vals) == 0
+    alone = [RC.episode_exposure("DNVR-KSCY", "rfc8333", eta, th) for th in RC.thetas(episodes, "DNVR-KSCY")]
+    assert np.mean([v["remote"] for v in alone]) > 0.5
