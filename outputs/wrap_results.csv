@@ -1,0 +1,10 @@
+#!spec_sha256=c9731ff146e1990eb2f1ee6486b11af9126eb852dd55e7ba665b123b818eebc7
+#!code_commit=93a7661
+#!code_dirty=True
+#!seed=20260819
+#!python=3.14.4
+#!networkx=3.6.1
+#!generated_utc=2026-10-23T14:26:09+00:00
+failure,arm,n,any_ms,any_lo,any_hi,any_looped,local_ms,local_lo,local_hi,local_looped,remote_ms,remote_lo,remote_hi,remote_looped,local_upper95
+DNVR-KSCY,delayed,30,0.0,0.0,0.0,0,0.0,0.0,0.0,0,0.0,0.0,0.0,0,0.09503385285530411
+DNVR-KSCY,control,20,2.7144499999999994,1.8151237500000004,4.114774999999998,20,2.0511999999999992,1.1224462499999999,3.424707499999997,17,0.66325,0.22859250000000014,1.2413187500000002,10,0.9578305921142214

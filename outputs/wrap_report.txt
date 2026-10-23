@@ -1,0 +1,22 @@
+##!spec_sha256=c9731ff146e1990eb2f1ee6486b11af9126eb852dd55e7ba665b123b818eebc7
+##!code_commit=93a7661
+##!code_dirty=True
+##!seed=20260819
+##!python=3.14.4
+##!networkx=3.6.1
+##!generated_utc=2026-10-23T14:26:09+00:00
+Objective 3's live run, remote pair (wrap): 50 episodes, 50 kept; delayed 30 (26 to time), controls 20
+
+  the PLR's rule out after its installation: median 12.46 ms, range 11.95-13.92
+  the wrap in after SNVA's installation: median 2.10 ms, range 1.55-3.55
+  the wrap's rule out after SNVA's installation: median 12.52 ms, range 11.71-13.76
+
+  mean loop time, ms (95%); episodes with a loop, local / remote
+  delayed  n= 30  0.000 (0.000-0.000)  local 0.000, remote 0.000;  looped local 0, remote 0
+  control  n= 20  2.714 (1.815-4.115)  local 2.051, remote 0.663;  looped local 17, remote 10
+
+  W1: remote loops 0 of 30; upper bound 9.5% -> met
+  W2: local loops 0 of 30; upper bound 9.5% -> met
+  W3, delayed (30 episodes): episodes in which a would-be loop caught a probe 0; probes expired in a predicted cycle 0, came back from one 19, lost on a repair 0 -> met
+  W3, control (20 episodes): episodes in which a would-be loop caught a probe 11; probes expired in a predicted cycle 13, came back from one 3, lost on a repair 0
+  W4: 26 of 30 delayed episodes to time (87%) -> not met
