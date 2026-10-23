@@ -258,6 +258,13 @@ def plan(counts: dict[str, int], controls: int, eta_ms: float, rng) -> list[tupl
 
 # --- a check of the wrap on the running lab, with no link failed -----------
 
+def ping_received(text: str) -> int | None:
+    """Replies counted in a ping summary: iputils prints '5 received',
+    the routers' busybox '5 packets received'."""
+    m = re.search(r"(\d+) (?:packets )?received", text)
+    return int(m.group(1)) if m else None
+
+
 def try_wrap(failure: str = "DNVR-KSCY") -> int:
     """Put the copy and then the wrap in the wrapper's table for the
     destination's loopback, as an episode would, and check that SNVA's
@@ -294,8 +301,9 @@ def try_wrap(failure: str = "DNVR-KSCY") -> int:
         r = sh("ip", "-6", "route", "get", addr)
         step("lookup takes the wrap", "seg6" in r.stdout, r.stdout)
         r = sh("ping", "-6", "-c", "5", "-i", "0.2", "-W", "1", addr)
-        got = re.search(r"(\d+) received", r.stdout)
-        step("pings through the wrap come back", got and int(got[1]) >= 4, got[0] if got else r.stdout[-200:])
+        n = ping_received(r.stdout)
+        step("pings through the wrap come back", n is not None and n >= 4,
+             f"{n} of 5" if n is not None else r.stdout[-200:])
     finally:
         for cmd in wrap_cleanup_commands(w["node"]):
             subprocess.run(cmd, capture_output=True, timeout=20)

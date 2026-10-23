@@ -155,3 +155,11 @@ def test_the_wrapper_keeps_the_old_route_until_the_new_one_then_wraps_for_eta(tm
         removed = lines.index(f"-6 route del {p} table 101")
         assert wrapped < released < removed
     assert lines[-1].startswith("-6 route del ") and lines[-1].endswith(" table 101")
+
+
+def test_ping_received_reads_both_summaries():
+    busybox = "5 packets transmitted, 5 packets received, 0% packet loss"
+    iputils = "5 packets transmitted, 4 received, 20% packet loss, time 812ms"
+    assert H.ping_received(busybox) == 5
+    assert H.ping_received(iputils) == 4
+    assert H.ping_received("ping: bad address") is None
