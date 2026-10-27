@@ -1,0 +1,47 @@
+##!spec_sha256=c9731ff146e1990eb2f1ee6486b11af9126eb852dd55e7ba665b123b818eebc7
+##!code_commit=92e19f0
+##!code_dirty=False
+##!seed=20260819
+##!python=3.13.17
+##!networkx=3.6.1
+##!generated_utc=2026-10-27T21:25:47+00:00
+Why the network chain over-predicts the locator campaign (descriptive; kappa 0.3761, mu 0.4349/ms, delta 10.76 ms)
+
+A. Receipts by hop distance from d, ms: measured (model E[R_v]), measured/model
+  1 hop    0.41 ( 0.86)  0.48   n=234
+  2 hops   1.19 ( 1.54)  0.78   n=296
+  3 hops   1.75 ( 2.16)  0.81   n=176
+  4 hops   2.42 ( 2.92)  0.83   n=146
+  5 hops   3.01 ( 3.24)  0.93   n=28
+  all     measured/model 0.77
+
+B. Installation after receipt, less delta, ms (the model: Exp, mean 1/mu = 2.30, cv 1)
+  locator campaign             n=  880  mean 0.92  sd 0.76  cv 0.83  median 0.67  95th 2.39
+  failures, calibration        n=  558  mean 2.52  sd 1.88  cv 0.75  median 2.12  95th 5.96
+  failures, evaluation         n= 1065  mean 2.15  sd 1.65  cv 0.77  median 1.80  95th 5.19
+  failures, hold run           n= 1050  mean 2.51  sd 1.79  cv 0.71  median 2.07  95th 5.76
+  locator excess below zero (installation sooner than delta after receipt): 10 of 880
+
+C. Mean time, ms, with each stage replaced by the campaign's own (simulation; installation drawn from the pooled excess, independently across routers)
+                     model  rec. meas.  inst. meas.    both  measured
+  SNVA T_all          9.04        8.53         5.30    4.58      3.71
+  SNVA T_seg          3.16        2.63         1.78    1.26      1.83
+  KSCY T_all          8.45        8.00         4.61    3.92      3.20
+  KSCY T_seg          4.75        4.18         2.73    2.13      2.35
+  CHIN T_all          9.07        8.31         5.31    4.28      3.49
+  CHIN T_seg          4.85        4.28         2.82    2.25      2.35
+
+D. The network chain with 1/mu = 0.92 ms (the locator's mean excess), lambda 1.156/ms unchanged (kappa 0.941)
+  SNVA: T_all 5.52, T_seg 1.78, path chain 1.78
+  KSCY: T_all 4.85, T_seg 2.78, path chain 3.57
+  CHIN: T_all 5.52, T_seg 2.86, path chain 3.57
+
+E. After a failure: installation excess against the gap between a router's first and second new LSP (1050 router-episodes)
+  second 0-0.5 ms after the first: n=  56  mean 1.87  median 1.53
+  second 0.5-1 ms after the first: n=  52  mean 1.87  median 1.80
+  second 1-2 ms after the first: n= 187  mean 2.17  median 1.81
+  second 2-4 ms after the first: n= 469  mean 2.51  median 2.35
+  second 4- ms after the first: n= 286  mean 2.98  median 2.11
+  correlation 0.24; installation after the second LSP's arrival in 1049 of 1050
+
+(E from the router logs of the episodes in outputs/hold_events.csv, under hold/)
