@@ -119,9 +119,18 @@ fi
 """
 
 
-def test_the_wrapper_keeps_the_old_route_until_the_new_one_then_wraps_for_eta(tmp_path):
+@pytest.mark.parametrize("command_ms", [0, 12])
+def test_the_wrapper_keeps_the_old_route_until_the_new_one_then_wraps_for_eta(tmp_path, command_ms):
+    """Each prefix in its own order: copy and rule in, wrap on its new route,
+    rule out, then its route. Across the two prefixes the order depends on
+    timing: on a slow VM (27 October 2026) each `ip` call took long enough
+    that the second prefix was wrapped after the first was released, so the
+    test also runs with every stand-in call slowed by `command_ms`."""
     ip = tmp_path / "ip"
-    ip.write_text(FAKE_IP_WRAP)
+    fake = FAKE_IP_WRAP.replace('else\n  echo "$@" >> "$LOG"',
+                                f'else\n  sleep {command_ms / 1000:g}\n  echo "$@" >> "$LOG"')
+    assert command_ms == 0 or fake != FAKE_IP_WRAP
+    ip.write_text(fake)
     ip.chmod(ip.stat().st_mode | stat.S_IEXEC)
     log = tmp_path / "ip.log"
     env = dict(os.environ, PATH=f"{tmp_path}:{os.environ['PATH']}", LOG=str(log))
@@ -139,5 +148,10 @@ def test_the_wrapper_keeps_the_old_route_until_the_new_one_then_wraps_for_eta(tm
     starts = [l for l in lines if "rule add" in l or ("replace" in l and "via" in l)]
     assert starts == want
     assert lines.index("-6 route replace fc00:0:6::/48 table 101 " + wrap) > lines.index(want[-1])
-    assert lines[-4:] == ["-6 rule del pref 52", "-6 route del fc00:0:6::/48 table 101",
-                          "-6 rule del pref 53", "-6 route del fc00:aaaa::6/128 table 101"]
+    last = lambda s: len(lines) - 1 - lines[::-1].index(s)
+    for i, p in enumerate(("fc00:0:6::/48", "fc00:aaaa::6/128")):
+        wrapped = lines.index(f"-6 route replace {p} table 101 " + wrap)
+        released = last(f"-6 rule del pref {52 + i}")
+        removed = lines.index(f"-6 route del {p} table 101")
+        assert wrapped < released < removed
+    assert lines[-1].startswith("-6 route del ") and lines[-1].endswith(" table 101")
