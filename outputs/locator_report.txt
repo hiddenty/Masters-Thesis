@@ -1,0 +1,59 @@
+##!spec_sha256=c9731ff146e1990eb2f1ee6486b11af9126eb852dd55e7ba665b123b818eebc7
+##!code_commit=c9bb03a
+##!code_dirty=True
+##!seed=20260819
+##!python=3.14.4
+##!networkx=3.6.1
+##!generated_utc=2026-10-27T20:03:02+00:00
+Chapter 4's locator campaign against the predictions recorded before it (kappa 0.3761, mu 0.4349/ms)
+
+  SNVA advertises (28 kept episodes, 28 complete, 100%)
+    every other router           measured 3.71 ms (3.33-4.13), network chain 9.04 ms, difference +5.33 -> L1 not met
+    segment LOSA->SNVA           measured 1.83 ms (1.48-2.20), network chain 3.16 ms, difference +1.33 -> L1 met
+                                 path chain 3.16 ms -> L2 met
+    completeness 100% -> L3 met
+    mean receipt and installation by router, measured (model), ms:
+      ATLA  receipt  1.70 ( 2.16)  installation  2.90 ( 4.46)
+      CHIN  receipt  2.56 ( 2.92)  installation  3.03 ( 5.22)
+      DNVR  receipt  0.66 ( 0.86)  installation  1.66 ( 3.16)
+      HSTN  receipt  1.05 ( 1.51)  installation  2.03 ( 3.81)
+      IPLS  receipt  1.86 ( 2.16)  installation  2.72 ( 4.46)
+      KSCY  receipt  1.28 ( 1.51)  installation  2.03 ( 3.81)
+      LOSA  receipt  0.34 ( 0.86)  installation  1.83 ( 3.16)
+      NYCM  receipt  3.01 ( 3.24)  installation  3.41 ( 5.54)
+      STTL  receipt  0.39 ( 0.86)  installation  1.12 ( 3.16)
+      WASH  receipt  2.60 ( 2.92)  installation  3.20 ( 5.22)
+  KSCY advertises (30 kept episodes, 30 complete, 100%)
+    every other router           measured 3.20 ms (2.97-3.47), network chain 8.46 ms, difference +5.26 -> L1 not met
+    segment SNVA->KSCY           measured 2.35 ms (2.05-2.71), network chain 4.76 ms, difference +2.41 -> L1 not met
+                                 path chain 6.33 ms -> L2 met
+    completeness 100% -> L3 met
+    mean receipt and installation by router, measured (model), ms:
+      ATLA  receipt  1.05 ( 1.30)  installation  2.28 ( 3.60)
+      CHIN  receipt  1.53 ( 1.68)  installation  2.37 ( 3.97)
+      DNVR  receipt  0.29 ( 0.86)  installation  1.39 ( 3.16)
+      HSTN  receipt  0.68 ( 0.86)  installation  1.64 ( 3.16)
+      IPLS  receipt  0.33 ( 0.86)  installation  2.07 ( 3.16)
+      LOSA  receipt  1.55 ( 1.51)  installation  2.29 ( 3.81)
+      NYCM  receipt  1.97 ( 2.16)  installation  2.64 ( 4.46)
+      SNVA  receipt  1.04 ( 1.51)  installation  2.16 ( 3.81)
+      STTL  receipt  1.21 ( 1.62)  installation  2.01 ( 3.92)
+      WASH  receipt  1.72 ( 2.00)  installation  2.57 ( 4.30)
+  CHIN advertises (30 kept episodes, 30 complete, 100%)
+    every other router           measured 3.49 ms (3.32-3.68), network chain 9.07 ms, difference +5.58 -> L1 not met
+    segment KSCY->CHIN           measured 2.35 ms (2.07-2.62), network chain 4.84 ms, difference +2.49 -> L1 not met
+                                 path chain 6.33 ms -> L2 met
+    completeness 100% -> L3 met
+    mean receipt and installation by router, measured (model), ms:
+      ATLA  receipt  0.96 ( 1.51)  installation  1.81 ( 3.81)
+      DNVR  receipt  1.74 ( 2.47)  installation  2.88 ( 4.77)
+      HSTN  receipt  1.51 ( 2.00)  installation  2.54 ( 4.30)
+      IPLS  receipt  0.29 ( 0.86)  installation  1.46 ( 3.16)
+      KSCY  receipt  1.17 ( 1.68)  installation  2.12 ( 3.97)
+      LOSA  receipt  2.30 ( 2.72)  installation  3.08 ( 5.02)
+      NYCM  receipt  0.35 ( 0.86)  installation  1.61 ( 3.16)
+      SNVA  receipt  2.30 ( 2.92)  installation  2.94 ( 5.22)
+      STTL  receipt  2.35 ( 3.13)  installation  2.77 ( 5.43)
+      WASH  receipt  1.05 ( 1.51)  installation  1.79 ( 3.81)
+
+  L1 not met, L2 met, L3 met
