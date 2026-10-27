@@ -124,3 +124,41 @@ def test_the_wrap_report_states_each_criterion(tmp_path):
     for k in ("W1", "W2", "W3", "W4"):
         assert k in text
     assert "W1: remote loops 0 of" in text and {r["arm"] for r in rows} == {"delayed", "control"}
+
+
+# --- the second run's repeat (hold2r, added 2026-10-27) -----------------------
+
+def test_the_repeat_is_the_second_runs_plan_on_a_vm_no_slower_than_the_limit():
+    text = HE.record2r_text()
+    assert ("python src/campaign.py --phase hold2r --counts LOSA-SNVA=20,IPLS-KSCY=20,CHIN-IPLS=20 "
+            "--controls 10 --bench-max 13.5") in text
+    for c in ("A'.", "B.", "C.", "would-be loop"):
+        assert c in text
+    assert HE.BENCH_MAX_MS < 15.49 and HE.BENCH_MAX_MS > 11.59
+
+
+def _as_repeat(tmp_path, bench="11.2"):
+    for src, dst in (("episodes-hold2.csv", "episodes-hold2r.csv"),
+                     ("hold2_events.csv", "hold2r_events.csv"),
+                     ("hold2_events_segments.csv", "hold2r_events_segments.csv"),
+                     ("hold2_timers.csv", "hold2r_timers.csv")):
+        shutil.copy(C.OUT / src, tmp_path / dst)
+    (tmp_path / "session-hold2r-20261028T100000Z.txt").write_text(
+        f"# header\ncpu benchmark at start: {bench} ms (episodes over 1.5 times this are flagged slow)\n")
+    return tmp_path
+
+
+def test_criterion_a_counts_would_be_loops_as_the_second_run_was_read(tmp_path):
+    """On the second run's own episodes: 1 of 28 would-be loops with a probe in
+    them caught one when held, 7 of 10 in the controls (claude/o3-live-run.md)."""
+    text, _ = HE.report(_as_repeat(tmp_path), "hold2r")
+    assert "A', held (44 episodes): would-be loops 34, a probe sent into 28, one caught 1" in text
+    assert "A', control (24 episodes): would-be loops 14, a probe sent into 10, one caught 7 -> met" in text
+    assert "B: criteria 1, 2 and 5 -> not met" in text          # none of its held episodes ran to time
+    assert "C: session benchmark 11.2 ms (limit 13.5) -> met" in text
+
+
+def test_a_slow_session_fails_criterion_c(tmp_path):
+    text, _ = HE.report(_as_repeat(tmp_path, "15.49"), "hold2r")
+    assert "C: session benchmark 15.49 ms (limit 13.5) -> not met" in text
+    assert HE.session_benchmarks(tmp_path, "hold2r") == [15.49]

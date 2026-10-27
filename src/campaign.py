@@ -42,6 +42,14 @@ episode clock-step, because its timeline then contains a jump.
                                                      Objective 3's live run: RFC 8333's delay
                                                      at the PLR (src/hold.py), with --controls
                                                      episodes per failure at eta = 0
+    python src/campaign.py --phase hold2r --counts LOSA-SNVA=20,... --controls 10 --bench-max 13.5
+                                                     the second hold run again (work plan D4,
+                                                     27 October 2026), on a VM no slower than
+                                                     --bench-max
+    python src/campaign.py --phase locator --counts SNVA=30,KSCY=30,CHIN=30 --bench-max 13.5
+                                                     Chapter 4's locator campaign (work plan D1):
+                                                     router d advertises a new /48 on its
+                                                     loopback (src/locator.py), no link fails
 
 Writes capture/<failure>/<trial>.log, .probe, and outputs/episodes.csv
 (outputs/episodes-from-NNN.csv for a resumed run).
@@ -60,6 +68,11 @@ out, unparsed monitor lines; since 12 October 2026 also a CPU benchmark over
 sleeps over 2 ms late (timer: the host was delivering the VM's timers on its
 15.6 ms tick) and one wait over 20 ms (stall). Three timer-flagged episodes
 in a row halt the session, as three aborted ones do.
+
+A SLOW VM IS NOT USED (added 2026-10-27). --bench-max MS stops a session
+before its first episode when the CPU benchmark exceeds MS: the second hold
+run (benchmark 15.49 ms against 11.13 ms for the first) took its rule out
+4.6-8.3 ms past eta in every held episode, so none ran to time.
 
 ROUTER LOGS ARE COPIED PER EPISODE (added 2026-10-11). Each router's FRR log
 is marked once the pre-check has passed and copied from the mark before the
@@ -80,6 +93,7 @@ from pathlib import Path
 
 import hold as H
 import instrument as I
+import locator as L
 import provenance as P
 import repairs as R
 import router_log as RL
@@ -95,8 +109,8 @@ OUT = ROOT / "outputs"
 LAB = TB.LAB_NAME
 
 TRIALS = 30
-PHASES = ("calibration", "evaluation", "hold", "hold2", "wrap")
-HOLD_PHASES = ("hold", "hold2", "wrap")
+PHASES = ("calibration", "evaluation", "hold", "hold2", "hold2r", "wrap", "locator")
+HOLD_PHASES = ("hold", "hold2", "hold2r", "wrap")
 CAL_TRIALS = {f: (30 if f in I.O1_CONTROLS else 60) for f in I.O1}
 BUSY_MAX_PCT = 50.0     # per-episode flags (trial protocol)
 STEAL_MAX_PCT = 5.0
@@ -552,7 +566,8 @@ def episodes_csv(start: int, phase: str | None = None) -> Path:
 
 def resume_command(only: str | None, trials: int, position: int,
                    phase: str | None = None, counts: str | None = None,
-                   eta_ms: float | None = None, controls: int | None = None) -> str:
+                   eta_ms: float | None = None, controls: int | None = None,
+                   bench_max: float | None = None) -> str:
     """The command that continues a halted run at `position`."""
     parts = ["python src/campaign.py"]
     if phase:
@@ -565,8 +580,15 @@ def resume_command(only: str | None, trials: int, position: int,
         parts.append(f"--failure {only}")
     if trials != TRIALS and not phase:
         parts.append(f"--trials {trials}")
+    if bench_max is not None:
+        parts.append(f"--bench-max {bench_max:g}")
     parts.append(f"--start {position}")
     return " ".join(parts)
+
+
+def bench_too_slow(bench_ms: float, bench_max: float | None) -> bool:
+    """True when a session's CPU benchmark is over its limit (--bench-max)."""
+    return bench_max is not None and bench_ms > bench_max
 
 
 # --- Step 23 ---------------------------------------------------------------
@@ -711,6 +733,114 @@ def run_episode(G, failure: str, trial: int, root: Path | None = None,
     return rec
 
 
+# --- Chapter 4's locator campaign (added 2026-10-27) -------------------------
+
+def installed_by(G, text: str, d: str, pfx: str) -> list[str]:
+    """The routers other than d whose capture shows the prefix installed in
+    the main table."""
+    import ipaddress
+    import capture_parse as CP
+    want = ipaddress.IPv6Network(pfx)
+    return sorted({ev.node for ev in CP.parse_lines(text.splitlines(keepends=True)).events
+                   if ev.node != d and not ev.deleted and ev.prefix == want and ev.table == "main"})
+
+
+def run_locator_episode(G, d: str, trial: int, root: Path | None = None,
+                        bench_base: float | None = None) -> dict:
+    """One advertisement: the same instruments as a failure episode (pre-check,
+    monitors confirmed running, router logs from a mark, the stall watch and
+    the CPU benchmark), with d's new address on its loopback as the event in
+    place of a link failure. The router logs are copied before the address is
+    removed; the episode then waits until no router routes the prefix, so the
+    next episode's LSP is not the withdrawal's."""
+    root = root or CAPTURE / "locator"
+    i = TB.node_index(G)[d]
+    pfx = L.prefix(i)
+    log = root / d / f"{trial:03d}.log"
+    rec = {"router": d, "trial": trial, "prefix": pfx, "status": "", "events": 0,
+           "included": 0, "unparsed": 0, "monitor": "", "log_lines": 0, "log_problems": "",
+           "load1": "", "cpu_busy_pct": "", "cpu_steal_pct": "", "duration_s": 0.0,
+           "clock_step_ms": "", "reason": "", "bench_ms": "", "stall_ms": "",
+           "stalls_over_2ms": "", "stall_sleeps": "", "flags": "", "event_us": "",
+           "missing": "", "withdrawn_s": ""}
+
+    problems = pre_check(G)
+    left = L.holders(G, d, i)
+    if left:
+        problems.append(f"{', '.join(left)} already route {pfx}")
+    if problems:
+        rec["status"] = "aborted"
+        rec["reason"] = problems[0][:120]
+        return rec
+
+    off0 = clock_offset()
+    t0 = time.time()
+    rec["load1"] = load_average()
+    cpu0 = cpu_times()
+    marks = RL.marks(G)
+    tried = False
+    try:
+        with Monitors(G, log) as mon:
+            late = getattr(mon, "not_ready", [])
+            if late:
+                rec["status"] = "aborted"
+                rec["reason"] = f"monitor not up within {MONITOR_READY_S:.0f} s: {', '.join(late)}"
+            else:
+                rec["bench_ms"] = cpu_bench_ms()
+                with StallWatch() as watch:
+                    time.sleep(PRE_FAILURE_S)
+                    rec["event_us"] = int(time.time() * 1e6)
+                    tried = True
+                    r = subprocess.run(L.advertise_command(d, i, add=True),
+                                       capture_output=True, text=True, timeout=20)
+                    if r.returncode != 0:
+                        rec["status"] = "aborted"
+                        rec["reason"] = f"vtysh at {d}: {(r.stderr or r.stdout).strip()}"[:120]
+                    time.sleep(L.CAPTURE_S)
+                rec["stall_ms"] = round(watch.max_late_ms, 2)
+                rec["stalls_over_2ms"] = watch.over_2ms
+                rec["stall_sleeps"] = watch.sleeps
+    finally:
+        try:
+            got = RL.collect(G, marks, root / d / f"{trial:03d}.frr")
+            rec["log_lines"] = got["lines"]
+            rec["log_problems"] = "; ".join(got["problems"])[:200]
+        finally:
+            if tried:
+                subprocess.run(L.advertise_command(d, i, add=False),
+                               capture_output=True, timeout=20)
+                left, rec["withdrawn_s"] = L.wait_withdrawn(G, d, i)
+    if rec["status"] == "aborted":
+        return rec
+
+    off1 = clock_offset()
+    rec["duration_s"] = round(time.time() - t0, 3)
+    rec["cpu_busy_pct"], rec["cpu_steal_pct"] = cpu_shares(cpu0, cpu_times())
+    text = log.read_text()
+    events = parse_capture(G, text)
+    got = installed_by(G, text, d, pfx)
+    rec["events"] = len(events)
+    rec["included"] = len(got)
+    rec["missing"] = " ".join(v for v in sorted(G) if v != d and v not in got)
+    rec["unparsed"] = sum(1 for e in events if not e["ok"] and not e.get("continuation"))
+    rec["monitor"] = monitor_modes(events)
+    rec["status"] = "ok"
+
+    if left:
+        rec["status"] = "no-recovery"
+        rec["reason"] = f"{', '.join(left)} still route {pfx} {L.WITHDRAW_S:.0f} s after its withdrawal"[:120]
+    else:
+        time.sleep(L.SETTLE_S)
+        post = pre_check(G)
+        if post:
+            rec["status"] = "no-recovery"
+            rec["reason"] = post[0][:120]
+    rec["status"], rec["reason"], rec["clock_step_ms"] = classify_clock_step(
+        rec["status"], rec["reason"], off0, off1)
+    rec["flags"] = episode_flags(rec, "", G.number_of_nodes(), bench_base)
+    return rec
+
+
 def main() -> int:
     import argparse
     ap = argparse.ArgumentParser(prog="campaign.py", description="Phase 3 measurement campaign.")
@@ -732,6 +862,8 @@ def main() -> int:
                     help=f"--phase hold: the PLR's delay after its installation (default {H.ETA_MS})")
     ap.add_argument("--controls", type=int, default=H.CONTROLS, metavar="N",
                     help=f"--phase hold: episodes per failure at eta = 0 (default {H.CONTROLS})")
+    ap.add_argument("--bench-max", type=float, metavar="MS",
+                    help="stop before the first episode if the session's CPU benchmark is over MS")
     args = ap.parse_args()
     trials, only, phase = args.trials, args.failure, args.phase
     G = T.load_graph()
@@ -752,13 +884,23 @@ def main() -> int:
                 ap.error("--phase wrap runs only where a remote pair loops: " + ", ".join(H.WRAPS))
             if args.eta <= 0 or args.controls < 0:
                 ap.error("--eta must be positive and --controls at least 0")
+    elif phase == "locator":
+        if not args.counts:
+            ap.error("--phase locator needs --counts, for example "
+                     + ",".join(f"{d}={n}" for d, n in L.COUNTS.items()))
+        try:
+            counts = L.parse_counts(args.counts)
+        except ValueError as exc:
+            ap.error(str(exc))
     elif phase == "calibration":
         if args.counts:
             ap.error("the calibration counts are the trial protocol's; --counts is for evaluation")
         counts = dict(CAL_TRIALS)
     else:
         counts = None
-    if phase is None and only in I.O1 and only not in I.SIX:
+    if phase == "locator":
+        plan = L.plan(counts, rng_for(f"campaign:{phase}:order"))
+    elif phase is None and only in I.O1 and only not in I.SIX:
         # a rehearsal at one of Objective 1's failures that Selection B lacks
         # (DNVR-SNVA), outside both phases
         plan = [(only, t) for t in range(trials)]
@@ -771,7 +913,8 @@ def main() -> int:
     if only:
         plan = [(f, t) for f, t in plan if f == only]
         if not plan:
-            ap.error(f"unknown failure location {only!r}")
+            ap.error(f"unknown failure location {only!r}" if phase != "locator"
+                     else f"{only!r} is not in this locator plan")
     start = args.start
     if not 1 <= start <= len(plan):
         ap.error(f"--start must be between 1 and {len(plan)}")
@@ -805,6 +948,9 @@ def main() -> int:
             per[f] = per.get(f, 0) + 1
         print(f"\n    episodes per location")
         for k, v in sorted(per.items()):
+            if phase == "locator":
+                print(f"      {k:12}{v:>4}   advertise {L.prefix(TB.node_index(G)[k])} on its loopback")
+                continue
             node, iface, peer = link_interface(G, k)
             print(f"      {k:12}{v:>4}   fail {node}:{iface} (peer {peer})")
         est = (until - start + 1) * (CONVERGE_S + SETTLE_S + 12) / 60
@@ -814,6 +960,11 @@ def main() -> int:
     root.mkdir(parents=True, exist_ok=True)
     bench_base = cpu_bench_ms()
     print(f"    cpu benchmark {bench_base} ms; an episode over {SLOW_FACTOR} times that is flagged slow")
+    if bench_too_slow(bench_base, args.bench_max):
+        print(f"\n  NOT STARTED: the benchmark is over --bench-max {args.bench_max:g} ms, so this VM is too\n"
+              f"  slow for the session. Close other programs on the host, or restart the VM, check\n"
+              f"  src/timer_check.py --quick, and run the same command again.\n")
+        return 4
     if phase is not None:
         header = session_header(phase, counts, len(plan), sys.argv, bench_base)
         print(f"    session header {header.relative_to(ROOT) if header.is_relative_to(ROOT) else header}")
@@ -824,7 +975,10 @@ def main() -> int:
         held = {"eta_ms": eta_of[(f, t)]} if phase in HOLD_PHASES else {}
         if phase == "wrap":
             held["wrap"] = True
-        rec = run_episode(G, f, t, root, bench_base, **held)
+        if phase == "locator":
+            rec = run_locator_episode(G, f, t, root, bench_base)
+        else:
+            rec = run_episode(G, f, t, root, bench_base, **held)
         rows.append(rec)
         if phase is not None:
             P.write_csv(csv_path, rows)         # a crash keeps what was done
@@ -842,6 +996,8 @@ def main() -> int:
               f"{rec['included']:>3} installs  {rec['duration_s']:>5.1f}s{load}{flag}")
         if rec["unparsed"]:
             print(f"          {rec['unparsed']} unparsed monitor lines")
+        if rec.get("missing"):
+            print(f"          no installation captured at {rec['missing']}")
         mon = rec.get("monitor", "")
         if rec["status"] != "aborted" and not (mon.startswith("fifo50 x") and "," not in mon):
             print(f"          monitors scheduled: {mon or 'not recorded'}")
@@ -868,15 +1024,18 @@ def main() -> int:
         print(f"    {flagged} flagged — recorded, not replaced")
     shown = csv_path.relative_to(ROOT) if csv_path.is_relative_to(ROOT) else csv_path
     where = "capture" if phase is None else f"capture/{phase}"
-    print(f"\n  written  {shown}  {where}/<failure>/<trial>.log, .probe, .frr"
-          + (", .hold" if phase in HOLD_PHASES else "") + (", .wrap" if phase == "wrap" else "") + "\n")
+    if phase == "locator":
+        print(f"\n  written  {shown}  {where}/<router>/<trial>.log, .frr\n")
+    else:
+        print(f"\n  written  {shown}  {where}/<failure>/<trial>.log, .probe, .frr"
+              + (", .hold" if phase in HOLD_PHASES else "") + (", .wrap" if phase == "wrap" else "") + "\n")
     if halted_at is not None:
         print(f"  HALTED at position {halted_at} of {len(plan)}: {HALT_AFTER} consecutive "
               f"episodes {why}.")
         if halted_at < len(plan):
             print(f"  Repair the lab or the VM's timers, confirm the pre-check and "
                   f"src/timer_check.py --quick pass, then resume with\n"
-                  f"    {resume_command(only, trials, halted_at + 1, phase, args.counts, args.eta, args.controls)}\n")
+                  f"    {resume_command(only, trials, halted_at + 1, phase, args.counts, args.eta, args.controls, args.bench_max)}\n")
         else:
             print("  The halt came on the last planned episode, so nothing remains.\n")
         return 3

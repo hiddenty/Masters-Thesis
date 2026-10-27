@@ -15,6 +15,9 @@ stamped after `ip rule del` returns).
     python src/hold_eval.py --session hold2 [--record]
                                        the second run, which also holds the loopback the
                                        probes use (src/hold.py), as a check on real packets
+    python src/hold_eval.py --session hold2r [--record]
+                                       the second run again, on a VM no slower than
+                                       BENCH_MAX_MS (work plan D4, 27 October 2026)
     python src/hold_eval.py --session wrap [--record]
                                        the remote pair: the PLR's delay plus the wrap at the
                                        remote pair's upstream router (SNVA at DNVR-KSCY)
@@ -41,6 +44,7 @@ OUT = C.OUT
 COUNTS = {"LOSA-SNVA": 60, "IPLS-KSCY": 60, "CHIN-IPLS": 60, "DNVR-KSCY": 30}
 COUNTS2 = {"LOSA-SNVA": 20, "IPLS-KSCY": 20, "CHIN-IPLS": 20}
 CONTROLS2 = 10
+BENCH_MAX_MS = 13.5     # the hold run 11.13 ms, the wrap run 11.59 ms; hold2, none to time, 15.49 ms
 COUNTS_W = {"DNVR-KSCY": 30}
 CONTROLS_W = 20
 
@@ -183,6 +187,53 @@ def record2_text() -> str:
             "5 ms, now meet the held loopback route.\n\n" + CRITERIA2 + "\n")
 
 
+CRITERIA2R = f"""Criteria for the second run's repeat (hold2r), fixed before it. In the second
+run the rule came out 15.4-19.1 ms after the PLR's installation, against eta and at
+most {LATE_MAX_MS:g} ms more, on a VM whose CPU benchmark was 15.49 ms (11.13 ms in the
+first run): none of its 44 held episodes ran to time, so criteria 1 and 2 could not
+be judged. This run uses the same plan and code, on a VM no
+slower than {BENCH_MAX_MS} ms. Criterion A counted probes; one would-be loop of the
+second run (IPLS-KSCY 007, a 106 ms window) took 17, so A' counts would-be loops,
+as the wrap run's W3 did.
+  A'. Probes. In held episodes at the three failures, at most one would-be loop
+      (from the route events without the delay) catches an expiring probe; in
+      the controls at least three do, so that the probes can see a loop at all.
+  B.  Criteria 1, 2 and 5 of the first run hold on this run's episodes.
+  C.  The session starts only if its CPU benchmark is at most {BENCH_MAX_MS} ms
+      (python src/campaign.py --bench-max)."""
+
+
+def record2r_text() -> str:
+    return (f"Objective 3's live run, second part repeated: RFC 8333's delay at the PLR on the locator\n"
+            f"and the destination's loopback, eta = {H.ETA_MS} ms\n"
+            "Plan: python src/campaign.py --phase hold2r --counts "
+            + ",".join(f"{f}={n}" for f, n in COUNTS2.items())
+            + f" --controls {CONTROLS2} --bench-max {BENCH_MAX_MS:g}\n"
+            f"  {sum(COUNTS2.values()) + CONTROLS2 * len(COUNTS2)} episodes\n\n"
+            "Predictions: as for the first run (outputs/hold_record.txt).\n\n" + CRITERIA2R + "\n")
+
+
+def session_benchmarks(outputs: Path, session: str) -> list[float]:
+    """The CPU benchmark at the start of each of a phase's sessions."""
+    out = []
+    for path in sorted(outputs.glob(f"session-{session}-*.txt")):
+        for line in path.read_text().splitlines():
+            if line.startswith("cpu benchmark at start:"):
+                try:
+                    out.append(float(line.split(":", 1)[1].split()[0]))
+                except ValueError:
+                    pass
+    return out
+
+
+def caught_loops(episodes) -> dict:
+    """Would-be loops (from the route events without the delay) over a set of
+    episodes: how many, how many a probe was sent into, how many caught an
+    expiring probe (evaluate.probes)."""
+    by = E.probes(episodes)["by_failure"]
+    return {k: sum(d.get(k, 0) for d in by.values()) for k in ("loops", "sent", "caught")}
+
+
 def record_text() -> str:
     rows = predictions()
     buf = io.StringIO()
@@ -223,6 +274,7 @@ def report(outputs: Path = OUT, session: str = "hold") -> tuple[str, list[dict]]
                   f"range {hs[0]:.2f}-{hs[-1]:.2f} (eta {H.ETA_MS})")
         print(f"  criterion 5: {len(valid)} of {len(held)} held episodes valid "
               f"({len(valid) / max(len(held), 1):.0%})\n")
+        met = {"1": False, "2": False, "5": bool(held) and len(valid) >= 0.95 * len(held)}
         print("  mean loop time, ms (95%); episodes with a loop, local / remote")
         for f in C.LOOPING:
             for arm, rs in (("held", [r for r in valid if r["failure"] == f]),
@@ -237,10 +289,12 @@ def report(outputs: Path = OUT, session: str = "hold") -> tuple[str, list[dict]]
         lc = [r for r in ctrl if r["failure"] in LOCAL_ONLY]
         k = sum(r["local"] > 0 for r in lh)
         ub = upper95(k, len(lh)) if lh else float("nan")
+        met["1"] = bool(lh) and ub < 0.05
         print(f"\n  criterion 1: {k} of {len(lh)} held episodes at the three local-only failures "
               f"loop; upper bound {ub:.1%} -> {'met' if ub < 0.05 else 'not met'}")
         if lh and lc:
             red = reduction([r["any"] for r in lh], [r["any"] for r in lc], rng)
+            met["2"] = red[0] >= 0.95
             print(f"  criterion 2: loop time reduced by {red[0]:.1%} (95% {red[1]:.1%} to {red[2]:.1%}) "
                   f"-> {'met' if red[0] >= 0.95 else 'not met'}")
         dh = [r for r in valid if r["failure"] == "DNVR-KSCY"]
@@ -287,6 +341,21 @@ def report(outputs: Path = OUT, session: str = "hold") -> tuple[str, list[dict]]
         if session == "hold":
             print("  (the first run held only the locator; the probes go to the destination's loopback,")
             print("   which it did not hold, so criterion 4 does not test this run's delay: see hold2)")
+        if session == "hold2r":
+            ch = caught_loops([by[(r["failure"], r["trial"])] for r in la])
+            cc = caught_loops([by[(r["failure"], r["trial"])] for r in lc])
+            ok = ch["caught"] <= 1 and cc["caught"] >= 3
+            print(f"  A', held ({len(la)} episodes): would-be loops {ch['loops']}, a probe sent into "
+                  f"{ch['sent']}, one caught {ch['caught']}")
+            print(f"  A', control ({len(lc)} episodes): would-be loops {cc['loops']}, a probe sent into "
+                  f"{cc['sent']}, one caught {cc['caught']} -> {'met' if ok else 'not met'}")
+            print(f"  B: criteria 1, 2 and 5 -> {'met' if all(met.values()) else 'not met'} ("
+                  + ", ".join(f"{k} {'met' if v else 'not met'}" for k, v in met.items()) + ")")
+            bs = session_benchmarks(outputs, session)
+            okc = bool(bs) and max(bs) <= BENCH_MAX_MS
+            print(f"  C: session benchmark{'s' if len(bs) > 1 else ''} "
+                  + (", ".join(f"{b:g}" for b in bs) + " ms" if bs else "not found")
+                  + f" (limit {BENCH_MAX_MS:g}) -> {'met' if okc else 'not met'}")
         both = [r for r in held if r["valid"] and r.get("hold1_ms", "") != ""]
         if both:
             h1 = sorted(r["hold1_ms"] for r in both)
@@ -451,7 +520,7 @@ def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--record", action="store_true", help="write the predictions before the run")
     ap.add_argument("--no-write", action="store_true")
-    ap.add_argument("--session", choices=("hold", "hold2", "wrap"), default="hold")
+    ap.add_argument("--session", choices=("hold", "hold2", "hold2r", "wrap"), default="hold")
     ap.add_argument("--process", action="store_true",
                     help="first turn the session's captures into its events and timers files")
     a = ap.parse_args(argv)
@@ -474,7 +543,8 @@ def main(argv=None) -> int:
                 print(r.stderr[-2000:])
                 return r.returncode
     if a.record:
-        text = {"hold": record_text, "hold2": record2_text, "wrap": record_wrap_text}[name]()
+        text = {"hold": record_text, "hold2": record2_text, "hold2r": record2r_text,
+                "wrap": record_wrap_text}[name]()
         print(text, end="")
         if not a.no_write:
             P.write_text(OUT / f"{name}_record.txt", text, comment="#")
