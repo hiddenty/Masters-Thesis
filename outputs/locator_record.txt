@@ -1,0 +1,33 @@
+##!spec_sha256=c9731ff146e1990eb2f1ee6486b11af9126eb852dd55e7ba665b123b818eebc7
+##!code_commit=5e99299
+##!code_dirty=False
+##!seed=20260819
+##!python=3.13.17
+##!networkx=3.6.1
+##!generated_utc=2026-10-27T18:31:05+00:00
+Chapter 4's locator campaign (work plan D1, 27 October 2026): router d advertises
+a /48 in fc00:1::/32 on its loopback; every other router installs its route to it.
+Plan: python src/campaign.py --phase locator --counts SNVA=30,KSCY=30,CHIN=30 --bench-max 13.5
+  90 episodes
+
+Predictions at kappa 0.3761, mu 0.4349/ms (1/mu 2.30 ms), node clock;
+ms from d's origination, installations less delta:
+  SNVA: every other router, network chain 9.04 | segment LOSA->SNVA (path LOSA, N = 1): network chain 3.16, path chain 3.16 (sd 2.46)
+      mean receipt / installation: ATLA 2.16/4.46, CHIN 2.92/5.22, DNVR 0.86/3.16, HSTN 1.51/3.81, IPLS 2.16/4.46, KSCY 1.51/3.81, LOSA 0.86/3.16, NYCM 3.24/5.54, STTL 0.86/3.16, WASH 2.92/5.22
+  KSCY: every other router, network chain 8.46 | segment SNVA->KSCY (path SNVA DNVR, N = 2): network chain 4.76, path chain 6.33 (sd 3.47)
+      mean receipt / installation: ATLA 1.30/3.60, CHIN 1.68/3.97, DNVR 0.86/3.16, HSTN 0.86/3.16, IPLS 0.86/3.16, LOSA 1.51/3.81, NYCM 2.16/4.46, SNVA 1.51/3.81, STTL 1.62/3.92, WASH 2.00/4.30
+  CHIN: every other router, network chain 9.07 | segment KSCY->CHIN (path KSCY IPLS, N = 2): network chain 4.84, path chain 6.33 (sd 3.47)
+      mean receipt / installation: ATLA 1.51/3.81, DNVR 2.47/4.77, HSTN 2.00/4.30, IPLS 0.86/3.16, KSCY 1.68/3.97, LOSA 2.72/5.02, NYCM 0.86/3.16, SNVA 2.92/5.22, STTL 3.13/5.43, WASH 1.51/3.81
+
+Criteria, fixed before the run (kept episodes: completed and not flagged):
+  L1. Network chain. For each advertising router, the network chain's mean time
+      to the last installation, over every other router and over the segment's
+      routers, lies between the lower end of the measured mean's 95% interval
+      and 2.0 ms above the measured mean (after failures the model
+      was 0.0 to 1.6 ms above the mean in nine of ten comparisons).
+  L2. Path chain (Proposition 3.1). For each segment, the path chain's mean
+      N(1 + kappa)/mu is at or above the lower end of the measured mean's 95%
+      interval of T_seg.
+  L3. Completeness. In at least 95% of the kept episodes at each router,
+      every other router's installation and d's origination are found.
+  The session starts only if its CPU benchmark is at most 13.5 ms.

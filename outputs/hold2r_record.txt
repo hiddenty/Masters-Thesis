@@ -1,0 +1,28 @@
+##!spec_sha256=c9731ff146e1990eb2f1ee6486b11af9126eb852dd55e7ba665b123b818eebc7
+##!code_commit=5e99299
+##!code_dirty=True
+##!seed=20260819
+##!python=3.13.17
+##!networkx=3.6.1
+##!generated_utc=2026-10-27T18:31:06+00:00
+Objective 3's live run, second part repeated: RFC 8333's delay at the PLR on the locator
+and the destination's loopback, eta = 10.77 ms
+Plan: python src/campaign.py --phase hold2r --counts LOSA-SNVA=20,IPLS-KSCY=20,CHIN-IPLS=20 --controls 10 --bench-max 13.5
+  90 episodes
+
+Predictions: as for the first run (outputs/hold_record.txt).
+
+Criteria for the second run's repeat (hold2r), fixed before it. In the second
+run the rule came out 15.4-19.1 ms after the PLR's installation, against eta and at
+most 3 ms more, on a VM whose CPU benchmark was 15.49 ms (11.13 ms in the
+first run): none of its 44 held episodes ran to time, so criteria 1 and 2 could not
+be judged. This run uses the same plan and code, on a VM no
+slower than 13.5 ms. Criterion A counted probes; one would-be loop of the
+second run (IPLS-KSCY 007, a 106 ms window) took 17, so A' counts would-be loops,
+as the wrap run's W3 did.
+  A'. Probes. In held episodes at the three failures, at most one would-be loop
+      (from the route events without the delay) catches an expiring probe; in
+      the controls at least three do, so that the probes can see a loop at all.
+  B.  Criteria 1, 2 and 5 of the first run hold on this run's episodes.
+  C.  The session starts only if its CPU benchmark is at most 13.5 ms
+      (python src/campaign.py --bench-max).
