@@ -1,0 +1,30 @@
+##!spec_sha256=c9731ff146e1990eb2f1ee6486b11af9126eb852dd55e7ba665b123b818eebc7
+##!code_commit=b8728be
+##!code_dirty=True
+##!seed=20260819
+##!python=3.14.4
+##!networkx=3.6.1
+##!generated_utc=2026-10-27T20:35:45+00:00
+Objective 3's live run (hold2r): 90 episodes, 88 kept; held 59 (59 valid), controls 29
+
+  the hold, rule out after the PLR's installation: median 12.33 ms, range 12.06-13.29 (eta 10.77)
+  criterion 5: 59 of 59 held episodes valid (100%)
+
+  mean loop time, ms (95%); episodes with a loop, local / remote
+  LOSA-SNVA  held     n= 19  0.000 (0.000-0.000)  local 0, remote 0  [local upper bound 14.6%]
+  LOSA-SNVA  control  n= 10  0.820 (0.271-1.499)  local 6, remote 0  [local upper bound 85.0%]
+  IPLS-KSCY  held     n= 20  0.000 (0.000-0.000)  local 0, remote 0  [local upper bound 13.9%]
+  IPLS-KSCY  control  n=  9  1.310 (0.574-2.155)  local 7, remote 0  [local upper bound 95.9%]
+  CHIN-IPLS  held     n= 20  0.000 (0.000-0.000)  local 0, remote 0  [local upper bound 13.9%]
+  CHIN-IPLS  control  n= 10  1.310 (0.816-1.826)  local 10, remote 0  [local upper bound 100.0%]
+
+  criterion 1: 0 of 59 held episodes at the three local-only failures loop; upper bound 5.0% -> met
+  criterion 2: loop time reduced by 100.0% (95% 100.0% to 100.0%) -> met
+  criterion 4, held (59 episodes): probes expired in a predicted cycle 0, elsewhere 0; came back from a predicted loop 18; lost on a repair 1
+  criterion 4, control (29 episodes): probes expired in a predicted cycle 3, elsewhere 1; came back from a predicted loop 7; lost on a repair 0
+    held, lost in a would-be loop: 2 with the reply's own path looping, 0 without
+  A', held (59 episodes): would-be loops 34, a probe sent into 20, one caught 0
+  A', control (29 episodes): would-be loops 22, a probe sent into 12, one caught 3 -> met
+  B: criteria 1, 2 and 5 -> met (1 met, 2 met, 5 met)
+  C: session benchmark 11.51 ms (limit 13.5) -> met
+  the loopback's hold: median 13.43 ms, range 12.91-15.14
