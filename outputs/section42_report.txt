@@ -1,0 +1,103 @@
+##!spec_sha256=c9731ff146e1990eb2f1ee6486b11af9126eb852dd55e7ba665b123b818eebc7
+##!code_commit=b72baa0
+##!code_dirty=False
+##!seed=20260819
+##!python=3.13.17
+##!networkx=3.6.1
+##!generated_utc=2026-10-28T07:35:48+00:00
+Section 4.2: Chapter 3's convergence and reconvergence results on the testbed (kept episodes: calibration 353, evaluation 341)
+
+R. The rates (calibration) and the timer Algorithm 3.4 takes (epsilon 1%)
+  lambda 1.156/ms (1.078-1.244), mean hop 0.86 ms; mu 0.435/ms (0.408-0.470), 1/mu 2.30 ms; kappa 0.376 (0.346-0.417)  [intervals as recorded, outputs/calibration_parameters.csv]
+  delta 10.76 ms; l (PLR's origination after its detection) mean 106.70 ms, median 106.17 ms (n=236)
+  installation excess: gamma shape 1.66, scale 1.39 ms (cv 0.78); within-episode ICC 0.297
+  timer: local rule 10.77 ms, remote rule 10.75 ms; eta 10.77 ms (9.98-11.40), configured at 1 ms resolution 11 ms
+  (eta's 95% interval: stratified bootstrap of the calibration episodes by failure, 2000 draws, each re-fitting lambda and mu; their kappa 0.344-0.418, mu 0.410-0.471)
+
+P. Convergence
+  P1. Reconvergence after each failure that changes the chain, against the network chain started at both endpoints
+      (ms from the earlier origination to the last mover's installation, less delta; mean (95%), median)
+    LOSA-SNVA  model 4.00 | calibration 2.89 (2.39-3.43) 2.78, n=60 | evaluation 2.61 (2.30-2.93) 2.38, n=85
+    DNVR-KSCY  model 5.75 | calibration 4.80 (4.11-5.56) 4.07, n=59 | evaluation 4.16 (3.61-4.73) 3.99, n=29
+    IPLS-KSCY  model 6.00 | calibration 6.91 (6.00-7.87) 6.00, n=58 * | evaluation 5.13 (4.78-5.49) 4.79, n=89
+    CHIN-IPLS  model 6.11 | calibration 5.22 (4.60-5.90) 4.46, n=59 | evaluation 4.95 (4.51-5.44) 4.52, n=78
+    DNVR-SNVA  model 4.00 | calibration 3.99 (3.44-4.56) 3.90, n=57 * | evaluation 3.25 (2.42-4.17) 2.82, n=20 *
+      model minus mean: -0.91 to +1.59 ms; above the mean in 9 of 10; inside the interval (*) in 3 of 10
+
+  P2. The locator campaign against its record (outputs/locator_record.txt; Propositions 3.1 and 3.2)
+    SNVA advertises (28 kept episodes, 28 complete, 100%)
+    every other router           measured 3.71 ms (3.33-4.13), network chain 9.04 ms, difference +5.33 -> L1 not met
+    segment LOSA->SNVA           measured 1.83 ms (1.48-2.20), network chain 3.16 ms, difference +1.33 -> L1 met
+    path chain 3.16 ms -> L2 met
+    completeness 100% -> L3 met
+    KSCY advertises (30 kept episodes, 30 complete, 100%)
+    every other router           measured 3.20 ms (2.97-3.47), network chain 8.46 ms, difference +5.26 -> L1 not met
+    segment SNVA->KSCY           measured 2.35 ms (2.05-2.71), network chain 4.76 ms, difference +2.41 -> L1 not met
+    path chain 6.33 ms -> L2 met
+    completeness 100% -> L3 met
+    CHIN advertises (30 kept episodes, 30 complete, 100%)
+    every other router           measured 3.49 ms (3.32-3.68), network chain 9.07 ms, difference +5.58 -> L1 not met
+    segment KSCY->CHIN           measured 2.35 ms (2.07-2.62), network chain 4.84 ms, difference +2.49 -> L1 not met
+    path chain 6.33 ms -> L2 met
+    completeness 100% -> L3 met
+    L1 not met, L2 met, L3 met
+    (per-router receipts and installations: outputs/locator_report.txt)
+
+  P3. Where the locator's error lies (descriptive; outputs/locator_explain.txt)
+    receipts 0.77 of the model's E[R_v] (1 hop 0.41 against 0.86 ms)
+    installation after receipt, less delta: mean 0.92 ms against 1/mu = 2.30
+      after failures (calibration): mean 2.52 ms, cv 0.75 (locator cv 0.83)
+      after failures (evaluation): mean 2.15 ms, cv 0.77 (locator cv 0.83)
+    the network chain with the locator's own installation mean: SNVA T_all 5.52, T_seg 1.78; KSCY T_all 4.85, T_seg 2.78; CHIN T_all 5.52, T_seg 2.86
+    the receipt clock (T1) on the locator campaign, and the second endpoint's LSP after a failure: outputs/locator_explain.txt, parts E and F
+
+D. The drop without TI-LFA: the PLR's installation after its own detection, ms, mean (95%), median
+   model l + delta + 1/mu = 106.70 + 10.76 + 2.30 = 119.76 ms
+   LOSA-SNVA  | calibration PLR LOSA 118.9 (118.3-119.6) 118.2; lost with the loop 120.0, n=60 | evaluation PLR LOSA 118.7 (118.3-119.1) 118.1; lost with the loop 119.6, n=85
+   DNVR-KSCY  | calibration PLR DNVR 119.9 (119.0-120.8) 119.2; lost with the loop 121.1, n=59 | evaluation PLR DNVR 119.2 (118.4-119.9) 118.8; lost with the loop 120.2, n=29
+   IPLS-KSCY  | calibration PLR KSCY 119.5 (118.6-120.6) 118.4; lost with the loop 121.4, n=58 | evaluation PLR KSCY 118.7 (118.3-119.1) 118.3; lost with the loop 120.2, n=89
+   CHIN-IPLS  | calibration PLR IPLS 118.6 (117.9-119.3) 118.0; lost with the loop 119.9, n=59 | evaluation PLR IPLS 117.9 (117.6-118.3) 117.5; lost with the loop 119.7, n=78
+
+L. Loops under TI-LFA
+  L1. calibration: loops on a pair of Table 3.4: CHIN-IPLS ATLA-IPLS (local) 45, DNVR-KSCY DNVR-SNVA (local) 44, DNVR-KSCY LOSA-SNVA (remote) 35, IPLS-KSCY HSTN-KSCY (local) 46, LOSA-SNVA HSTN-LOSA (local) 43; on any other cycle: 0
+      failures with no pair: DNVR-SNVA 0 of 57 (bound 5.1%), ATLA-WASH 0 of 30 (bound 9.5%), NYCM-WASH 0 of 30 (bound 9.5%)
+  L1. evaluation: loops on a pair of Table 3.4: CHIN-IPLS ATLA-IPLS (local) 57, DNVR-KSCY DNVR-SNVA (local) 22, DNVR-KSCY LOSA-SNVA (remote) 16, IPLS-KSCY HSTN-KSCY (local) 72, LOSA-SNVA HSTN-LOSA (local) 56; on any other cycle: 0
+      failures with no pair: DNVR-SNVA 0 of 20 (bound 13.9%), ATLA-WASH 0 of 20 (bound 13.9%), NYCM-WASH 0 of 20 (bound 13.9%)
+      Lemma 3.1, calibration: the walk's loop time equals the pairs' max(theta_v - theta_u, 0) within 1 us in 236 of 236 episodes (largest difference 0.0 us)
+      Lemma 3.1, evaluation: the walk's loop time equals the pairs' max(theta_v - theta_u, 0) within 1 us in 281 of 281 episodes (largest difference 0.0 us)
+  L2. How often a pair loops (Wilson 95%), against P_loc 0.637 and P_rem 0.568; * model inside
+      LOSA-SNVA  local  calibration  43 of  60  0.717 (0.592-0.815) *
+      LOSA-SNVA  local  evaluation   56 of  85  0.659 (0.553-0.751) *
+      DNVR-KSCY  local  calibration  44 of  59  0.746 (0.622-0.839) *
+      DNVR-KSCY  local  evaluation   22 of  29  0.759 (0.579-0.878) *
+      DNVR-KSCY  remote calibration  35 of  59  0.593 (0.466-0.709) *
+      DNVR-KSCY  remote evaluation   16 of  29  0.552 (0.375-0.716) *
+      IPLS-KSCY  local  calibration  46 of  58  0.793 (0.672-0.877)
+      IPLS-KSCY  local  evaluation   72 of  89  0.809 (0.715-0.877)
+      CHIN-IPLS  local  calibration  45 of  59  0.763 (0.640-0.853)
+      CHIN-IPLS  local  evaluation   57 of  78  0.731 (0.623-0.817) *
+      four local pairs, calibration: 178 of 236, 0.754 (0.696-0.805), model 0.637
+      four local pairs, evaluation: 207 of 281, 0.737 (0.682-0.785), model 0.637
+  L3. Mean loop time, ms (95%), against E[X]; * model inside
+      LOSA-SNVA  local  calibration 1.104 (0.791-1.440) model 1.700
+      LOSA-SNVA  local  evaluation  0.974 (0.744-1.228) model 1.700
+      DNVR-KSCY  local  calibration 1.198 (0.907-1.489) model 1.700
+      DNVR-KSCY  local  evaluation  1.031 (0.712-1.351) model 1.700
+      DNVR-KSCY  remote calibration 0.770 (0.489-1.101) model 1.484
+      DNVR-KSCY  remote evaluation  0.646 (0.323-1.021) model 1.484
+      IPLS-KSCY  local  calibration 1.891 (1.376-2.533) model 1.700 *
+      IPLS-KSCY  local  evaluation  1.492 (1.218-1.779) model 1.700 *
+      CHIN-IPLS  local  calibration 1.312 (0.956-1.696) model 1.700
+      CHIN-IPLS  local  evaluation  1.742 (1.347-2.122) model 1.700 *
+  L4. Mean length of a loop that forms, ms (95%), against E[X]/P (Eq. 3.8); * model inside
+      LOSA-SNVA  local  calibration 1.540 (1.184-1.958) model 2.670
+      LOSA-SNVA  local  evaluation  1.479 (1.205-1.790) model 2.670
+      DNVR-KSCY  local  calibration 1.607 (1.306-1.925) model 2.670
+      DNVR-KSCY  local  evaluation  1.359 (1.029-1.674) model 2.670
+      DNVR-KSCY  remote calibration 1.297 (0.899-1.778) model 2.611
+      DNVR-KSCY  remote evaluation  1.170 (0.700-1.668) model 2.611
+      IPLS-KSCY  local  calibration 2.384 (1.770-3.101) model 2.670 *
+      IPLS-KSCY  local  evaluation  1.844 (1.558-2.144) model 2.670
+      CHIN-IPLS  local  calibration 1.720 (1.302-2.164) model 2.670
+      CHIN-IPLS  local  evaluation  2.383 (1.967-2.809) model 2.670 *
+  L5. Probes, evaluation: predicted loops 210, a probe sent into 127, one expired in the cycle in 84; probes in predicted loops 129: expired in the cycle 85, came back 38; expired outside a predicted cycle 0
