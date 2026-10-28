@@ -1,0 +1,109 @@
+##!spec_sha256=c9731ff146e1990eb2f1ee6486b11af9126eb852dd55e7ba665b123b818eebc7
+##!code_commit=34da8aa
+##!code_dirty=False
+##!seed=20260819
+##!python=3.13.17
+##!networkx=3.6.1
+##!generated_utc=2026-10-28T11:02:15+00:00
+Section 4.3: the mitigation on the testbed (kappa 0.3761, mu 0.4349/ms; kept episodes: calibration 353, evaluation 341, run 1 289, run 2 68, run 2r 88, run 3 50)
+
+T. The timer and what the race leaves (Propositions 3.5-3.7, Eq. 3.13)
+  rules: local c 1.0838, 10.77 ms; remote c_r 1.0720, 10.75 ms; eta 10.77 ms (9.98-11.40, outputs/section42.csv)
+                     timer, ms  local left   bound  E[X_loc]  P(loop)  remote left  DNVR-KSCY: RFC 8333  with wrap
+                      0 (0.00)    100.00% 108.38%     1.700   63.67%     100.00%              100.00%    100.00%
+                      2 (2.00)     44.58%  45.41%     0.758   31.95%      44.21%               70.41%     44.41%
+                      4 (4.00)     18.95%  19.03%     0.322   13.91%      18.75%               56.72%     18.86%
+                5% rule (7.07)      5.00%   5.00%     0.085    3.69%       4.94%               49.27%      4.97%
+         eta, lower 95% (9.98)      1.41%   1.41%     0.024    1.05%       1.40%               47.36%      1.41%
+                   eta (10.77)      1.00%   1.00%     0.017    0.74%       0.99%               47.14%      0.99%
+  11 (1 ms resolution) (11.00)      0.91%   0.91%     0.015    0.67%       0.90%               47.09%      0.90%
+        eta, upper 95% (11.40)      0.76%   0.76%     0.013    0.56%       0.75%               47.01%      0.76%
+                    12 (12.00)      0.59%   0.59%     0.010    0.43%       0.58%               46.92%      0.58%
+
+G. The gap a timer must cover: theta_v - theta_u, ms, every kept episode
+  campaign     pair                            n looped  largest  > 2.00  > 4.00  > 7.07  > 9.98  > 10.77  > 11.00  > 11.40  > 12.00
+  calibration  LOSA-SNVA LOSA->HSTN (local)   60     43     4.67      13       2       0       0       0       0       0       0
+  calibration  DNVR-KSCY DNVR->SNVA (local)   59     44     4.49      11       1       0       0       0       0       0       0
+  calibration  DNVR-KSCY SNVA->LOSA (remote)   59     35     6.23       7       2       0       0       0       0       0       0
+  calibration  IPLS-KSCY KSCY->HSTN (local)   58     46    11.93      20       4       3       1       1       1       1       0
+  calibration  CHIN-IPLS IPLS->ATLA (local)   59     45     5.73      15       3       0       0       0       0       0       0
+  evaluation   LOSA-SNVA LOSA->HSTN (local)   85     56     5.44      14       1       0       0       0       0       0       0
+  evaluation   DNVR-KSCY DNVR->SNVA (local)   29     22     2.60       5       0       0       0       0       0       0       0
+  evaluation   DNVR-KSCY SNVA->LOSA (remote)   29     16     4.10       3       1       0       0       0       0       0       0
+  evaluation   IPLS-KSCY KSCY->HSTN (local)   89     72     5.36      26       6       0       0       0       0       0       0
+  evaluation   CHIN-IPLS IPLS->ATLA (local)   78     57     6.22      28      10       0       0       0       0       0       0
+  run 1        LOSA-SNVA LOSA->HSTN (local)   79     50     7.22      16       5       1       0       0       0       0       0
+  run 1        DNVR-KSCY DNVR->SNVA (local)   50     37     4.94      11       3       0       0       0       0       0       0
+  run 1        DNVR-KSCY SNVA->LOSA (remote)   50     33     5.05       7       2       0       0       0       0       0       0
+  run 1        IPLS-KSCY KSCY->HSTN (local)   80     63     8.49      25       4       1       0       0       0       0       0
+  run 1        CHIN-IPLS IPLS->ATLA (local)   80     55     6.90      25       8       0       0       0       0       0       0
+  run 2        LOSA-SNVA LOSA->HSTN (local)   22     17    13.33      12       7       3       3       2       2       1       1
+  run 2        IPLS-KSCY KSCY->HSTN (local)   23     17   105.96      16      13       8       5       5       5       5       4
+  run 2        CHIN-IPLS IPLS->ATLA (local)   23     15     8.96      10       5       1       0       0       0       0       0
+  run 2r       LOSA-SNVA LOSA->HSTN (local)   29     19     4.15       6       1       0       0       0       0       0       0
+  run 2r       IPLS-KSCY KSCY->HSTN (local)   29     18     4.82       6       1       0       0       0       0       0       0
+  run 2r       CHIN-IPLS IPLS->ATLA (local)   30     22     3.70       4       0       0       0       0       0       0       0
+  run 3        DNVR-KSCY DNVR->SNVA (local)   50     34    12.93      16       3       1       1       1       1       1       1
+  run 3        DNVR-KSCY SNVA->LOSA (remote)   50     30     4.98      11       4       0       0       0       0       0       0
+  Local races pooled, against Eq. 3.13's chance that a loop survives the timer:
+    normal-speed campaigns: 944 races, largest 12.93 ms; > 7.07: 6 (0.64%, model 3.69%); > 9.98: 2 (0.21%, model 1.05%); > 10.77: 2 (0.21%, model 0.74%); > 11.00: 2 (0.21%, model 0.67%); > 11.40: 2 (0.21%, model 0.56%); > 12.00: 1 (0.11%, model 0.43%)
+    run 2 (slow VM, benchmark 15.5 ms): 68 races, largest 105.96 ms; > 7.07: 12 (17.65%, model 3.69%); > 9.98: 8 (11.76%, model 1.05%); > 10.77: 7 (10.29%, model 0.74%); > 11.00: 7 (10.29%, model 0.67%); > 11.40: 6 (8.82%, model 0.56%); > 12.00: 5 (7.35%, model 0.43%)
+
+R. The replay: loop time left as a share of the loop time with no delay (episodes still looping)
+  R1. The three local-only failures, the delay at the PLR
+                     timer, ms        calibration         evaluation              run 1              run 2             run 2r              run 3
+                      0 (0.00)   100.0% (134/177)   100.0% (185/252)   100.0% (168/239)   100.0% ( 49/ 68)   100.0% ( 59/ 88)                  -
+                      2 (2.00)    31.2% ( 48/177)    27.6% ( 68/252)    30.1% ( 66/239)    75.7% ( 38/ 68)    18.0% ( 16/ 88)                  -
+                      4 (4.00)     9.3% (  9/177)     4.4% ( 17/252)     7.0% ( 17/239)    58.9% ( 25/ 68)     1.0% (  2/ 88)                  -
+                5% rule (7.07)     3.5% (  3/177)     0.0% (  0/252)     0.5% (  2/239)    43.1% ( 12/ 68)     0.0% (  0/ 88)                  -
+         eta, lower 95% (9.98)     0.8% (  1/177)     0.0% (  0/252)     0.0% (  0/239)    34.7% (  8/ 68)     0.0% (  0/ 88)                  -
+                   eta (10.77)     0.5% (  1/177)     0.0% (  0/252)     0.0% (  0/239)    33.1% (  7/ 68)     0.0% (  0/ 88)                  -
+  11 (1 ms resolution) (11.00)     0.4% (  1/177)     0.0% (  0/252)     0.0% (  0/239)    32.7% (  7/ 68)     0.0% (  0/ 88)                  -
+        eta, upper 95% (11.40)     0.2% (  1/177)     0.0% (  0/252)     0.0% (  0/239)    32.0% (  6/ 68)     0.0% (  0/ 88)                  -
+                    12 (12.00)     0.0% (  0/177)     0.0% (  0/252)     0.0% (  0/239)    31.1% (  5/ 68)     0.0% (  0/ 88)                  -
+  R2. DNVR-KSCY, local and remote together: the delay alone (RFC 8333) | with the wrap (Algorithm 3.3)
+                     timer, ms                      calibration                       evaluation                            run 1                            run 3
+                      0 (0.00)    100.0% (57) | 100.0% (57) /59    100.0% (26) | 100.0% (26) /29    100.0% (49) | 100.0% (49) /50    100.0% (49) | 100.0% (49) /50
+                      2 (2.00)     49.1% (42) |  19.0% (18) /59     42.0% (18) |   8.3% ( 8) /29     58.1% (40) |  23.8% (17) /50     61.1% (42) |  31.3% (27) /50
+                      4 (4.00)     39.5% (36) |   2.8% ( 3) /59     38.5% (16) |   0.2% ( 1) /29     46.5% (35) |   3.2% ( 5) /50     51.0% (32) |   9.7% ( 7) /50
+                5% rule (7.07)     39.1% (35) |   0.0% ( 0) /59     38.5% (16) |   0.0% ( 0) /29     44.7% (33) |   0.0% ( 0) /50     47.5% (30) |   4.5% ( 1) /50
+         eta, lower 95% (9.98)     39.1% (35) |   0.0% ( 0) /59     38.5% (16) |   0.0% ( 0) /29     44.7% (33) |   0.0% ( 0) /50     45.3% (30) |   2.3% ( 1) /50
+                   eta (10.77)     39.1% (35) |   0.0% ( 0) /59     38.5% (16) |   0.0% ( 0) /29     44.7% (33) |   0.0% ( 0) /50     44.7% (30) |   1.7% ( 1) /50
+  11 (1 ms resolution) (11.00)     39.1% (35) |   0.0% ( 0) /59     38.5% (16) |   0.0% ( 0) /29     44.7% (33) |   0.0% ( 0) /50     44.5% (30) |   1.5% ( 1) /50
+        eta, upper 95% (11.40)     39.1% (35) |   0.0% ( 0) /59     38.5% (16) |   0.0% ( 0) /29     44.7% (33) |   0.0% ( 0) /50     44.2% (30) |   1.2% ( 1) /50
+                    12 (12.00)     39.1% (35) |   0.0% ( 0) /59     38.5% (16) |   0.0% ( 0) /29     44.7% (33) |   0.0% ( 0) /50     43.7% (30) |   0.7% ( 1) /50
+
+L. The live runs against their records (recomputed)
+  run 1 (hold):
+    Objective 3's live run (hold): 290 episodes, 289 kept; held 210 (204 valid), controls 79
+    the hold, rule out after the PLR's installation: median 12.67 ms, range 12.06-28.75 (eta 10.77)
+    criterion 5: 204 of 210 held episodes valid (97%)
+    criterion 1: 0 of 175 held episodes at the three local-only failures loop; upper bound 1.7% -> met
+    criterion 2: loop time reduced by 100.0% (95% 100.0% to 100.0%) -> met
+    criterion 3: DNVR-KSCY local loops 0 of 29 (upper bound 9.8%); remote 0.987 ms against the controls' 1.067 (0.512-1.723) -> met
+  run 2 (hold2):
+    Objective 3's live run (hold2): 72 episodes, 68 kept; held 44 (0 valid), controls 24
+    the hold, rule out after the PLR's installation: median 17.33 ms, range 15.42-19.11 (eta 10.77)
+    criterion 5: 0 of 44 held episodes valid (0%)
+    criterion 1: 0 of 0 held episodes at the three local-only failures loop; upper bound nan% -> not met
+  run 2r (hold2r):
+    Objective 3's live run (hold2r): 90 episodes, 88 kept; held 59 (59 valid), controls 29
+    the hold, rule out after the PLR's installation: median 12.33 ms, range 12.06-13.29 (eta 10.77)
+    criterion 5: 59 of 59 held episodes valid (100%)
+    criterion 1: 0 of 59 held episodes at the three local-only failures loop; upper bound 5.0% -> met
+    criterion 2: loop time reduced by 100.0% (95% 100.0% to 100.0%) -> met
+    A', held (59 episodes): would-be loops 34, a probe sent into 20, one caught 0
+    A', control (29 episodes): would-be loops 22, a probe sent into 12, one caught 3 -> met
+    B: criteria 1, 2 and 5 -> met (1 met, 2 met, 5 met)
+    C: session benchmark 11.51 ms (limit 13.5) -> met
+    the loopback's hold: median 13.43 ms, range 12.91-15.14
+  run 3 (wrap):
+    Objective 3's live run, remote pair (wrap): 50 episodes, 50 kept; delayed 30 (26 to time), controls 20
+    the PLR's rule out after its installation: median 12.46 ms, range 11.95-13.92
+    the wrap in after SNVA's installation: median 2.10 ms, range 1.55-3.55
+    the wrap's rule out after SNVA's installation: median 12.52 ms, range 11.71-13.76
+    W1: remote loops 0 of 30; upper bound 9.5% -> met
+    W2: local loops 0 of 30; upper bound 9.5% -> met
+    W3, delayed (30 episodes): episodes in which a would-be loop caught a probe 0; probes expired in a predicted cycle 0, came back from one 19, lost on a repair 0 -> met
+    W3, control (20 episodes): episodes in which a would-be loop caught a probe 11; probes expired in a predicted cycle 13, came back from one 3, lost on a repair 0
+    W4: 26 of 30 delayed episodes to time (87%) -> not met
