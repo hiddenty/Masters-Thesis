@@ -1,10 +1,10 @@
 ##!spec_sha256=c9731ff146e1990eb2f1ee6486b11af9126eb852dd55e7ba665b123b818eebc7
-##!code_commit=92e19f0
+##!code_commit=eee2e3e
 ##!code_dirty=False
 ##!seed=20260819
 ##!python=3.13.17
 ##!networkx=3.6.1
-##!generated_utc=2026-10-27T21:25:47+00:00
+##!generated_utc=2026-10-28T07:30:28+00:00
 Why the network chain over-predicts the locator campaign (descriptive; kappa 0.3761, mu 0.4349/ms, delta 10.76 ms)
 
 A. Receipts by hop distance from d, ms: measured (model E[R_v]), measured/model
@@ -43,5 +43,16 @@ E. After a failure: installation excess against the gap between a router's first
   second 2-4 ms after the first: n= 469  mean 2.51  median 2.35
   second 4- ms after the first: n= 286  mean 2.98  median 2.11
   correlation 0.24; installation after the second LSP's arrival in 1049 of 1050
+
+F. The receipt clock on the locator advertisements (88 kept episodes; each router sends from its reflood)
+  678 receipts with two or more frontier routers
+    1 sending neighbour(s): won 531, node form expects 544.8, link form 503.6
+    2 sending neighbour(s): won 144, node form expects 131.1, link form 171.4
+    3 sending neighbour(s): won 3, node form expects 2.0, link form 3.0
+    chi-square against the node form 2.1, p 0.35
+    chi-square against the link form 5.9, p 0.053
+  deliverer: the first sending neighbour 119, a later one 115
+  lambda, node form 1.785/ms (1.669-1.907); link form 1.431/ms (1.338-1.529); calibration, node form, 1.156/ms
+  median hop (receipt after the delivering neighbour's reflood) 0.303 ms; median reflood after receipt 0.151 ms
 
 (E from the router logs of the episodes in outputs/hold_events.csv, under hold/)
