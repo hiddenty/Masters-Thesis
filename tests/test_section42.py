@@ -68,3 +68,9 @@ def test_the_report_has_every_part():
                  "D. The drop", "L1.", "L2.", "L3.", "L4.", "L5."):
         assert part in text
     assert {r["part"] for r in rows} >= {"R", "P1", "D", "L"}
+
+
+def test_lemma_3_1_holds_on_the_measured_episodes(sets):
+    for eps in sets.values():
+        lc = S.lemma_check(eps)
+        assert lc["n"] > 200 and lc["within_1us"] == lc["n"]

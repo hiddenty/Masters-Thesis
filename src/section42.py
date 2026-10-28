@@ -184,6 +184,28 @@ def pooled_local(sets: dict, kappa: float) -> list[dict]:
     return rows
 
 
+def lemma_check(eps) -> dict:
+    """Lemma 3.1 on the testbed: each episode's loop time from the forwarding
+    walk over the route events, against max(theta_v - theta_u, 0) summed over
+    the pairs, from the movers' installation times alone."""
+    diffs, n = [], 0
+    for f in C.LOOPING:
+        w = C.walk_for(f)
+        for e in eps:
+            if e.failure != f:
+                continue
+            th = {v: C._ms(e.rows[v].get(f"install_{w.dst}_us")) if v in e.rows else None for v in w.movers}
+            if any(x is None for x in th.values()):
+                continue
+            race = RC.episode_exposure(f, "none", 0, th)
+            walk = e.exposure()
+            n += 1
+            diffs.append(max(abs(race[k] - walk[k]) for k in ("local", "remote", "any")))
+    d = np.array(diffs)
+    return {"n": n, "max_ms": float(d.max()) if n else float("nan"),
+            "within_1us": int((d <= 0.001).sum())}
+
+
 def cycles(sets: dict) -> dict:
     """Every loop's cycle against the cycles Algorithm 3.1 allows; and the
     failures with no pair, with the one-sided 95% bound on a loop there."""
@@ -308,6 +330,10 @@ def report(boot: int = BOOT) -> tuple[str, list[dict]]:
                   + f"; on any other cycle: {c['off']}")
             print("      failures with no pair: " + ", ".join(
                 f"{x['failure']} {x['with_loop']} of {x['n']} (bound {x['loop_probability_95']:.1%})" for x in c["none"]))
+        for name, eps in sets.items():
+            lc = lemma_check(eps)
+            print(f"      Lemma 3.1, {name}: the walk's loop time equals the pairs' max(theta_v - theta_u, 0) within "
+                  f"1 us in {lc['within_1us']} of {lc['n']} episodes (largest difference {lc['max_ms'] * 1000:.1f} us)")
         lr = loop_rows(sets, k, mu, rng)
         print(f"  L2. How often a pair loops (Wilson 95%), against P_loc {RC.p_local(k):.3f} and P_rem "
               f"{RC.p_remote(k):.3f}; * model inside")
