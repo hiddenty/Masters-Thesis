@@ -1,0 +1,97 @@
+##!spec_sha256=c9731ff146e1990eb2f1ee6486b11af9126eb852dd55e7ba665b123b818eebc7
+##!code_commit=c4c05bb
+##!code_dirty=False
+##!seed=20260819
+##!python=3.13.17
+##!networkx=3.6.1
+##!generated_utc=2026-10-28T11:10:15+00:00
+Section 4.4: the proposed algorithm against existing ones (kappa 0.3761, mu 0.4349/ms; eta 10.77 ms, 95% 9.98-11.40; kept episodes at normal speed: calibration 353, evaluation 341, run 1 289, run 2r 88, run 3 50)
+
+A. Local loops only: LOSA-SNVA, IPLS-KSCY, CHIN-IPLS
+                                                    no algorithm    RFC 8333, vendor default    RFC 8333, proposed timer
+  race: loop time per local pair, ms                       1.700                       0.000                       0.017
+  race: share of the loop time left                      100.00%                       0.00%                       1.00%
+  race: chance a loop forms (3.13)                        63.67%                       0.00%                       0.74%
+  replay, calibration, LOSA-SNVA            1.104 ms (43/60)        0.000 ms ( 0/60)        0.000 ms ( 0/60)
+  replay, calibration, IPLS-KSCY            1.891 ms (46/58)        0.000 ms ( 0/58)        0.020 ms ( 1/58)
+  replay, calibration, CHIN-IPLS            1.312 ms (45/59)        0.000 ms ( 0/59)        0.000 ms ( 0/59)
+  replay, evaluation, LOSA-SNVA             0.974 ms (56/85)        0.000 ms ( 0/85)        0.000 ms ( 0/85)
+  replay, evaluation, IPLS-KSCY             1.492 ms (72/89)        0.000 ms ( 0/89)        0.000 ms ( 0/89)
+  replay, evaluation, CHIN-IPLS             1.742 ms (57/78)        0.000 ms ( 0/78)        0.000 ms ( 0/78)
+  replay, run 1, LOSA-SNVA                  1.125 ms (50/79)        0.000 ms ( 0/79)        0.000 ms ( 0/79)
+  replay, run 1, IPLS-KSCY                  1.628 ms (63/80)        0.000 ms ( 0/80)        0.000 ms ( 0/80)
+  replay, run 1, CHIN-IPLS                  1.442 ms (55/80)        0.000 ms ( 0/80)        0.000 ms ( 0/80)
+  replay, run 2r, LOSA-SNVA                 0.952 ms (19/29)        0.000 ms ( 0/29)        0.000 ms ( 0/29)
+  replay, run 2r, IPLS-KSCY                 1.107 ms (18/29)        0.000 ms ( 0/29)        0.000 ms ( 0/29)
+  replay, run 2r, CHIN-IPLS                 1.128 ms (22/30)        0.000 ms ( 0/30)        0.000 ms ( 0/30)
+  live, run 1: local loops                           43 of 59                        not run                  0 of 175  
+  live, run 2r: local loops                          23 of 29                        not run                  0 of 59   
+  PLR: extra time on its repair, ms                         0.00                     5000.00                       10.77
+  delay before its final route, ms                          0.00                     5000.00                       10.77
+  routers that act                                          none                     the PLR                     the PLR
+  RFC 8333's own rule, the longest IGP convergence observed (calibration): 138.11 ms; race share left 8.8e-27; replay: 0 looping of 756; PLR + 138.11 ms
+  the proposed timer at 1 ms resolution, 11 ms: race share left 0.91%; the live runs' rule came out 1.6-1.9 ms after eta (the emulation's command)
+
+B. Local and remote loops: the four looping failures, each algorithm at the race's timer
+  race's timer (99% of what each acts on): RFC 8333 chained delays 10.77 ms, SR micro-loop avoidance 10.77 ms, oFIB (RFC 6976) 10.77 ms, proposed algorithm 10.77 ms, RFC 8333 10.77 ms
+  algorithm                                    LOSA-SNVA                   DNVR-KSCY                   IPLS-KSCY                   CHIN-IPLS
+  RFC 8333 chained delays          1.0% left, PLR + 10.8       1.0% left, PLR + 21.5       1.0% left, PLR + 10.8       1.0% left, PLR + 10.8
+  SR micro-loop avoidance          1.0% left, PLR + 10.8       1.0% left, PLR + 10.8       1.0% left, PLR + 10.8       1.0% left, PLR + 10.8
+  oFIB (RFC 6976)                  1.0% left, PLR + 10.8       1.0% left, PLR + 21.5       0.0% left, PLR + 32.3       0.0% left, PLR + 43.1
+  proposed algorithm               1.0% left, PLR + 10.8       1.0% left, PLR + 10.8       1.0% left, PLR + 10.8       1.0% left, PLR + 10.8
+  RFC 8333                         1.0% left, PLR + 10.8      47.1% left, PLR + 10.8       1.0% left, PLR + 10.8       1.0% left, PLR + 10.8
+  standard settings:
+    SR micro-loop avoidance, OcNOS default (1500 ms)      0.0% left, PLR +  1500  0.0% left, PLR +  1500  0.0% left, PLR +  1500  0.0% left, PLR +  1500
+    SR micro-loop avoidance, Cisco IOS XR default (5000 ms)  0.0% left, PLR +  5000  0.0% left, PLR +  5000  0.0% left, PLR +  5000  0.0% left, PLR +  5000
+    oFIB, MAX_FIB the longest FIB update (28.224 ms)      0.0% left, PLR +    28  0.0% left, PLR +    56  0.0% left, PLR +    85  0.0% left, PLR +   113
+    RFC 8333, vendor default (5000 ms)                    0.0% left, PLR +  5000 46.6% left, PLR +  5000  0.0% left, PLR +  5000  0.0% left, PLR +  5000
+  replay at the race's timer, mean loop time left, ms (episodes looping / episodes):
+    calibration  no algorithm                   1.104 (43/60)     1.968 (57/59)     1.891 (46/58)     1.312 (45/59)
+    calibration  RFC 8333 chained delays         0.000 (0/60)      0.000 (0/59)      0.020 (1/58)      0.000 (0/59)
+    calibration  SR micro-loop avoidance         0.000 (0/60)      0.000 (0/59)      0.020 (1/58)      0.000 (0/59)
+    calibration  oFIB (RFC 6976)                 0.000 (0/60)      0.000 (0/59)      0.000 (0/58)      0.000 (0/59)
+    calibration  proposed algorithm              0.000 (0/60)      0.000 (0/59)      0.020 (1/58)      0.000 (0/59)
+    evaluation   no algorithm                   0.974 (56/85)     1.677 (26/29)     1.492 (72/89)     1.742 (57/78)
+    evaluation   RFC 8333 chained delays         0.000 (0/85)      0.000 (0/29)      0.000 (0/89)      0.000 (0/78)
+    evaluation   SR micro-loop avoidance         0.000 (0/85)      0.000 (0/29)      0.000 (0/89)      0.000 (0/78)
+    evaluation   oFIB (RFC 6976)                 0.000 (0/85)      0.000 (0/29)      0.000 (0/89)      0.000 (0/78)
+    evaluation   proposed algorithm              0.000 (0/85)      0.000 (0/29)      0.000 (0/89)      0.000 (0/78)
+    run 1        no algorithm                   1.125 (50/79)     2.273 (49/50)     1.628 (63/80)     1.442 (55/80)
+    run 1        RFC 8333 chained delays         0.000 (0/79)      0.000 (0/50)      0.000 (0/80)      0.000 (0/80)
+    run 1        SR micro-loop avoidance         0.000 (0/79)      0.000 (0/50)      0.000 (0/80)      0.000 (0/80)
+    run 1        oFIB (RFC 6976)                 0.000 (0/79)      0.000 (0/50)      0.000 (0/80)      0.000 (0/80)
+    run 1        proposed algorithm              0.000 (0/79)      0.000 (0/50)      0.000 (0/80)      0.000 (0/80)
+    run 2r       no algorithm                   0.952 (19/29)                 -     1.107 (18/29)     1.128 (22/30)
+    run 2r       RFC 8333 chained delays         0.000 (0/29)                 -      0.000 (0/29)      0.000 (0/30)
+    run 2r       SR micro-loop avoidance         0.000 (0/29)                 -      0.000 (0/29)      0.000 (0/30)
+    run 2r       oFIB (RFC 6976)                 0.000 (0/29)                 -      0.000 (0/29)      0.000 (0/30)
+    run 2r       proposed algorithm              0.000 (0/29)                 -      0.000 (0/29)      0.000 (0/30)
+    run 3        no algorithm                               -     2.591 (49/50)                 -                 -
+    run 3        RFC 8333 chained delays                    -      0.043 (1/50)                 -                 -
+    run 3        SR micro-loop avoidance                    -      0.043 (1/50)                 -                 -
+    run 3        oFIB (RFC 6976)                            -      0.043 (1/50)                 -                 -
+    run 3        proposed algorithm                         -      0.043 (1/50)                 -                 -
+  costs at the race's timer:
+    RFC 8333 chained delays    routers that act 1/2/1/1; PLR + 10.8/21.5/10.8/10.8 ms; last router on its final route later by 10.8/21.5/10.8/10.8 ms; headers: none beyond the repair's / none beyond the repair's / none beyond the repair's / none beyond the repair's; shared values: the pair routers' delays, set together
+    SR micro-loop avoidance    routers that act 2/4/4/4; PLR + 10.8/10.8/10.8/10.8 ms; last router on its final route later by 10.8/10.8/10.8/10.8 ms; headers: up to 3 segments at 2 routers / up to 3 segments at 4 routers / up to 3 segments at 4 routers / up to 2 segments at 4 routers; shared values: none
+    oFIB (RFC 6976)            routers that act 11/11/11/11; PLR + 10.8/21.5/32.3/43.1 ms; last router on its final route later by 10.8/21.5/32.3/43.1 ms plus H; headers: none beyond the repair's / none beyond the repair's / none beyond the repair's / none beyond the repair's; shared values: MAX_FIB and H, network-wide
+    proposed algorithm         routers that act 1/2/1/1; PLR + 10.8/10.8/10.8/10.8 ms; last router on its final route later by 10.8/10.8/10.8/10.8 ms; headers: none beyond the repair's / 1 segment at the upstream router / none beyond the repair's / none beyond the repair's; shared values: none
+    (per failure in the order LOSA-SNVA, DNVR-KSCY, IPLS-KSCY, CHIN-IPLS)
+  live: the proposed algorithm at DNVR-KSCY (run 3) and RFC 8333 alone there (run 1):
+    run 1: DNVR-KSCY  held     n= 29  0.987 (0.604-1.428)  local 0, remote 20  [local upper bound 9.8%]
+    run 1: DNVR-KSCY  control  n= 20  2.010 (1.467-2.584)  local 15, remote 12  [local upper bound 89.6%]
+    run 1: criterion 3: DNVR-KSCY local loops 0 of 29 (upper bound 9.8%); remote 0.987 ms against the controls' 1.067 (0.512-1.723) -> met
+    run 3: W1: remote loops 0 of 30; upper bound 9.5% -> met
+    run 3: W2: local loops 0 of 30; upper bound 9.5% -> met
+
+C. Equal cost at DNVR-KSCY: each algorithm at the same extra time d on the PLR's repair
+   (proposed and SR avoidance at a timer d; chained delays and oFIB at d / 2, since the PLR waits for two pairs or has rank 2; RFC 8333 alone at d)
+    d, ms   race: proposed, SR  chained, oFIB  RFC 8333   replay calibration and evaluation: proposed, SR | chained, oFIB | RFC 8333   replay runs 1 and 3: proposed, SR | chained, oFIB | RFC 8333
+      0.0                3.184          3.184     3.184   1.872 (83) | 1.872 (83) | 1.872 (83) of 88   2.432 (98) | 2.432 (98) | 2.432 (98) of 100
+      1.0                2.144          2.623     2.632   0.842 (62) | 1.288 (75) | 1.247 (77) of 88   1.322 (77) | 1.819 (92) | 1.817 (90) of 100
+      2.0                1.414          2.144     2.242   0.297 (26) | 0.842 (62) | 0.880 (60) of 88   0.676 (44) | 1.322 (77) | 1.452 (82) of 100
+      4.0                0.600          1.414     1.806   0.039 ( 4) | 0.297 (26) | 0.734 (52) of 88   0.162 (12) | 0.676 (44) | 1.190 (67) of 100
+      6.0                0.252          0.924     1.619   0.003 ( 1) | 0.122 (10) | 0.729 (51) of 88   0.069 ( 1) | 0.339 (26) | 1.134 (63) of 100
+      8.0                0.106          0.600     1.541   0.000 ( 0) | 0.039 ( 4) | 0.729 (51) of 88   0.049 ( 1) | 0.162 (12) | 1.114 (63) of 100
+     10.0                0.044          0.389     1.508   0.000 ( 0) | 0.014 ( 1) | 0.729 (51) of 88   0.029 ( 1) | 0.082 ( 3) | 1.094 (63) of 100
+     12.0                0.019          0.252     1.494   0.000 ( 0) | 0.003 ( 1) | 0.729 (51) of 88   0.009 ( 1) | 0.069 ( 1) | 1.074 (63) of 100
