@@ -107,3 +107,28 @@ def test_the_report_names_every_part(G, tmp_path):
     text = X.report(G, rows_const(G), {"kappa_node": K, "mu": MU}, {}, [(0.2, 1.0, 12.0), (3.0, 2.5, 14.0)])
     for part in ("A. Receipts", "B. Installation", "C. Mean time", "D. The network chain", "E. After a failure"):
         assert part in text
+
+
+def test_the_flooding_of_a_locator_advertisement_is_read_from_the_router_log(G):
+    from test_locator import synthetic
+    cap, frr, want = synthetic(G, "KSCY")
+    fl = X.flooding(G, "KSCY", frr, T0)
+    assert set(fl["receipt"]) == set(want)
+    for v, w in want.items():
+        assert fl["receipt"][v] == pytest.approx(w["receipt"])
+        assert fl["reflood"][v] is None and fl["iface"][v] == "eth2"
+    assert X.flooding(G, "KSCY", frr, T0 + 10_000_000) is None
+
+
+def test_the_clock_tests_run_on_complete_floods(G):
+    import networkx as nx
+    floods = []
+    for d in L.TARGETS:
+        h = nx.single_source_shortest_path_length(G, d)
+        rec = {v: 0.5 * h[v] + 0.01 * i for i, v in enumerate(sorted(G)) if v != d}
+        floods.append({"d": d, "receipt": rec, "reflood": {v: x + 0.1 for v, x in rec.items()},
+                       "iface": {v: "eth1" for v in rec}})
+    c = X.clock_tests(G, floods)
+    assert c["episodes"] == 3 and c["steps"] > 0
+    assert set(c["chi2"]) == {"node", "link"}
+    assert c["lambda"]["node"][0] > 0 and c["reflood_median"] == pytest.approx(0.1)
