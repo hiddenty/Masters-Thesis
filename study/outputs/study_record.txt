@@ -1,0 +1,51 @@
+##!spec_sha256=c9731ff146e1990eb2f1ee6486b11af9126eb852dd55e7ba665b123b818eebc7
+##!code_commit=9eda274
+##!code_dirty=False
+##!seed=20260819
+##!python=3.13.16
+##!networkx=3.6.1
+##!generated_utc=2026-10-31T02:22:53+00:00
+Main study record (study/protocol.md, agreed 31 October 2026)
+
+protocol  study/protocol.md
+          sha256 cc16c9fdfd988c95664fc3d282d711f5a6ea09942b4a321f9e6677fad09ef622
+data      main study (study/outputs, study/capture)
+bench     every session runs with --bench-max 13.5
+timer     <eta> is the timer fitted on this study's calibration, written in the
+          predictions record before campaign 3; both live campaigns use it
+
+Campaign 1: Calibration (calibration), 360 episodes
+  counts    LOSA-SNVA 60, DNVR-KSCY 60, IPLS-KSCY 60, CHIN-IPLS 60, DNVR-SNVA 60, ATLA-WASH 30, NYCM-WASH 30
+  order     seed stream study:campaign:calibration:order; sha256 of the order 58139709b28f94b5
+  first     IPLS-KSCY#42, DNVR-KSCY#13, IPLS-KSCY#44, DNVR-KSCY#10, IPLS-KSCY#20, IPLS-KSCY#46, DNVR-SNVA#41, LOSA-SNVA#15, DNVR-SNVA#3, LOSA-SNVA#50
+  session 1 python src/campaign.py --phase calibration --until 180 --bench-max 13.5
+  session 2 python src/campaign.py --phase calibration --start 181 --bench-max 13.5
+
+Campaign 3: Evaluation (evaluation), 410 episodes
+  counts    LOSA-SNVA 80, DNVR-KSCY 80, IPLS-KSCY 80, CHIN-IPLS 80, DNVR-SNVA 30, ATLA-WASH 30, NYCM-WASH 30
+  order     seed stream study:campaign:evaluation:order; sha256 of the order 05ea0d4900fcaafa
+  first     CHIN-IPLS#25, DNVR-SNVA#0, LOSA-SNVA#2, ATLA-WASH#21, CHIN-IPLS#52, CHIN-IPLS#24, DNVR-KSCY#9, CHIN-IPLS#58, DNVR-KSCY#37, DNVR-KSCY#54
+  session 1 python src/campaign.py --phase evaluation --counts LOSA-SNVA=80,DNVR-KSCY=80,IPLS-KSCY=80,CHIN-IPLS=80,DNVR-SNVA=30,ATLA-WASH=30,NYCM-WASH=30 --until 205 --bench-max 13.5
+  session 2 python src/campaign.py --phase evaluation --counts LOSA-SNVA=80,DNVR-KSCY=80,IPLS-KSCY=80,CHIN-IPLS=80,DNVR-SNVA=30,ATLA-WASH=30,NYCM-WASH=30 --start 206 --bench-max 13.5
+
+Campaign 4: Locator (locator), 90 episodes
+  counts    SNVA 30, KSCY 30, CHIN 30
+  order     seed stream study:campaign:locator:order; sha256 of the order 0e5b4275ccae1607
+  first     KSCY#8, KSCY#12, SNVA#6, SNVA#1, SNVA#18, SNVA#19, SNVA#29, SNVA#4, CHIN#13, CHIN#12
+  session 1 python src/campaign.py --phase locator --counts SNVA=30,KSCY=30,CHIN=30 --bench-max 13.5
+
+Campaign 5: Live, delay at the PLR (hold2r), 330 episodes
+  counts    LOSA-SNVA 60 delayed + 30 controls, IPLS-KSCY 60 delayed + 30 controls, CHIN-IPLS 60 delayed + 30 controls, DNVR-KSCY 30 delayed + 30 controls
+  order     seed stream study:campaign:hold2r:order; sha256 of the order 4e1e8542f65eefff
+  first     LOSA-SNVA#8d, LOSA-SNVA#32d, IPLS-KSCY#73c, LOSA-SNVA#85c, DNVR-KSCY#49c, IPLS-KSCY#35d, CHIN-IPLS#54d, LOSA-SNVA#71c, IPLS-KSCY#24d, LOSA-SNVA#83c
+  session 1 python src/campaign.py --phase hold2r --counts LOSA-SNVA=60,IPLS-KSCY=60,CHIN-IPLS=60,DNVR-KSCY=30 --controls 30 --eta <eta> --until 165 --bench-max 13.5
+  session 2 python src/campaign.py --phase hold2r --counts LOSA-SNVA=60,IPLS-KSCY=60,CHIN-IPLS=60,DNVR-KSCY=30 --controls 30 --eta <eta> --start 166 --bench-max 13.5
+
+Campaign 6: Live, delay and wrap (wrap), 150 episodes
+  counts    DNVR-KSCY 100 delayed + 50 controls
+  order     seed stream study:campaign:wrap:order; sha256 of the order cb19b1a76e1676bf
+  first     DNVR-KSCY#4d, DNVR-KSCY#56d, DNVR-KSCY#137c, DNVR-KSCY#57d, DNVR-KSCY#14d, DNVR-KSCY#94d, DNVR-KSCY#84d, DNVR-KSCY#99d, DNVR-KSCY#33d, DNVR-KSCY#87d
+  session 1 python src/campaign.py --phase wrap --counts DNVR-KSCY=100 --controls 50 --eta <eta> --bench-max 13.5
+
+Total 1340 episodes. Campaign 2 is the fit: the rates, eta and the predictions,
+committed before the first evaluation episode.
