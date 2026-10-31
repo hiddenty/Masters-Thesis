@@ -1,0 +1,25 @@
+# Objective 1 campaign session, calibration, started 20261031T060943Z
+command: src/campaign.py --phase calibration --start 181 --bench-max 13.5
+plan: 360 episodes; LOSA-SNVA 60, DNVR-KSCY 60, IPLS-KSCY 60, CHIN-IPLS 60, DNVR-SNVA 60, ATLA-WASH 30, NYCM-WASH 30
+data: main study (study/outputs, study/capture)
+seed stream: study:campaign:calibration:order
+spec_sha256: c9731ff146e1990eb2f1ee6486b11af9126eb852dd55e7ba665b123b818eebc7
+code_commit: db87bff  dirty: False
+kernel: 7.0.0-38-generic  cpus: 6  memory: 5489212 kB
+load average at start: 0.0
+cpu benchmark at start: 8.87 ms (episodes over 1.5 times this are flagged slow)
+
+testbed_versions.txt:
+
+ ⣴⡾⠛⠛⠖ ⢠⣶⠟⠛⢷⣦ ⢸⣿⣧  ⣿ ⠘⠛⢻⡟⠛⠛  ⣾⣿⡀  ⣿⡇ ⣿⣿⡄ ⢸⡇ ⣿⡟⠛⠛⠃⢸⣿⠛⠛⣷⡄ [38;2;0;201;255m⣿⡇[0m      [38;2;0;201;255m⣿⡇[0m    
+⢸⣿     ⣿⡇   ⣿⡇⢸⣿⠹⣧⡀⣿   ⢸⡇   ⣸⡏⢹⣧  ⣿⡇ ⣿⡏⢿⣄⢸⡇ ⣿⣧⣤⣤ ⢸⣿⣀⣀⣾⠇ [38;2;0;201;255m⣿⡇⠐⠟⠛⢿⡆[0m [38;2;0;201;255m⣿⡷⠛⢿⣆[0m 
+⠘⣿⣄  ⡀ ⢻⣧⡀ ⣠⣿⠃⢸⣿ ⠘⣷⣿   ⢸⡇  ⢠⣿⠷⠶⢿⡆ ⣿⡇ ⣿⡇ ⢻⣾⡇ ⣿⡇   ⢸⣿⠉⢻⣧⡀ [38;2;0;201;255m⣿⡇⢰⡟⠛⣻⡇[0m [38;2;0;201;255m⣿⡇[0m [38;2;0;201;255m⣸⡿[0m 
+ ⠈⠙⠛⠛⠉  ⠉⠛⠛⠋⠁ ⠘⠛  ⠈⠛   ⠘⠃  ⠚⠃  ⠘⠛ ⠛⠃ ⠛⠃  ⠙⠃ ⠛⠛⠛⠛⠃⠘⠛  ⠙⠓ [38;2;0;201;255m⠛⠃⠈⠛⠛⠙⠃[0m [38;2;0;201;255m⠛⠛⠛⠛⠁[0m 
+
+    version: 0.78.2
+     commit: 8e6596157
+       date: 2026-08-13T17:03:19Z
+     source: https://github.com/srl-labs/containerlab
+ rel. notes: https://containerlab.dev/rn/0.78/#0782
+quay.io/frrouting/frr   10.2.1    sha256:e47e67bd612030cb1bedee2bde85b73913f2ea021573b749deb21d94940f03c1   e47e67bd6120   21 months ago   279MB
+6
