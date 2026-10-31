@@ -96,3 +96,24 @@ def test_a_study_session_runs_in_the_study_order_and_says_so(monkeypatch, tmp_pa
     assert ran == S.plan_of("calibration", {}, None)[:10]
     header = next((tmp_path / "study" / "outputs").glob("session-calibration-*.txt")).read_text()
     assert "data: main study" in header and "seed stream: study:campaign:calibration:order" in header
+
+
+def test_phase_sessions_finds_every_session_in_plan_order(tmp_path):
+    import calibrate as C
+    for name in ("episodes-evaluation.csv", "episodes-evaluation-from-206.csv",
+                 "episodes-evaluation-from-031.csv", "episodes-evaluation2-from-5.csv"):
+        (tmp_path / name).write_text("")
+    got = C.phase_sessions("evaluation", tmp_path)
+    assert [(s[0], s[1], s[2]) for s in got] == [
+        (1, 1, "episodes-evaluation.csv"), (2, 31, "episodes-evaluation-from-031.csv"),
+        (3, 206, "episodes-evaluation-from-206.csv")]
+    assert all(s[3:] == ("evaluation_events.csv", "evaluation_events_segments.csv",
+                         "evaluation_timers.csv") for s in got)
+    assert C.load.__defaults__[1] is None and C.SESSIONS[1][2] == "episodes-calibration-from-181.csv"
+
+
+def test_the_predictions_record_quotes_the_protocols_criteria():
+    text = S.criteria_text()
+    assert text.startswith("### Evaluation") and "### Comparison" not in text
+    for c in ("E1.", "E5.", "L4.", "H1.", "H3.", "H5.", "W1.", "W5."):
+        assert c in text

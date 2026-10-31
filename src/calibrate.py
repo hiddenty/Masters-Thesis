@@ -54,6 +54,7 @@ All times in the CSVs are integer microseconds after t0; here milliseconds.
 from __future__ import annotations
 
 import csv
+import re
 import math
 import sys
 from collections import Counter, defaultdict
@@ -68,15 +69,17 @@ from scipy import stats
 import capture_parse as CP
 import episode_events as EE
 import install_race as IR
+import paths
 import provenance as P
 import testbed as TB
 import topology as T
 import two_set as TS
 
 ROOT = Path(__file__).resolve().parent.parent
-OUT = ROOT / "outputs"
+OUT = paths.OUT            # study/outputs under THESIS_DATA=study (src/paths.py)
+CAPTURE = paths.CAPTURE
 
-SESSIONS = (
+SESSIONS = (                # the pilot's calibration; the study's are found by phase_sessions()
     # (session, first position, episode log, events, segments, timers)
     (1, 1, "episodes-calibration.csv", "calibration_events.csv",
      "calibration_events_segments.csv", "calibration_timers.csv"),
@@ -91,11 +94,13 @@ T0_LATE_US = EE.T0_LATE_US
 PROBE_LATE_MS = 5.0
 STALL_DISTURBED_MS = 8.0
 WIFI_POSITIONS = frozenset(range(29, 36)) | {70, 71}
+if paths.STUDY:             # the pilot's Wi-Fi changes below are the pilot's own
+    WIFI_POSITIONS = frozenset()
 # The host's Wi-Fi changes during the calibration (WLAN-AutoConfig 8003 and
 # 8001, 13 Oct 2026 00:09:08 and 00:22:19 WAT), in UTC epoch seconds; an
 # episode whose t0 lies within WIFI_WINDOW_S of one is disturbed when the
 # CSVs carry t0's clock time (t0_epoch_us), and by position otherwise.
-WIFI_CHANGES_S = (1791846548, 1791847339)
+WIFI_CHANGES_S = () if paths.STUDY else (1791846548, 1791847339)
 WIFI_WINDOW_S = 60
 EVAL_REL, EVAL_Z, EVAL_CAP, EVAL_OTHER = 0.25, 1.96, 100, 20
 SEED = 20261014
@@ -171,7 +176,26 @@ class Episode:
         return out
 
 
-def load(outputs: Path = OUT, sessions=SESSIONS) -> list[Episode]:
+def phase_sessions(phase: str, outputs: Path = OUT) -> tuple:
+    """A study phase's sessions in plan order: episodes-<phase>.csv, then each
+    resumed run's episodes-<phase>-from-NNN.csv. They share the phase's events,
+    segments and timers files, which are made from every capture of the phase
+    and looked up by (failure, trial)."""
+    found = []
+    first = outputs / f"episodes-{phase}.csv"
+    if first.exists():
+        found.append((1, first.name))
+    for path in outputs.glob(f"episodes-{phase}-from-*.csv"):
+        m = re.fullmatch(rf"episodes-{re.escape(phase)}-from-(\d+)\.csv", path.name)
+        if m:
+            found.append((int(m.group(1)), path.name))
+    return tuple((i, start, name, f"{phase}_events.csv", f"{phase}_events_segments.csv",
+                  f"{phase}_timers.csv") for i, (start, name) in enumerate(sorted(found), 1))
+
+
+def load(outputs: Path = OUT, sessions=None) -> list[Episode]:
+    if sessions is None:
+        sessions = phase_sessions("calibration", outputs) if paths.STUDY else SESSIONS
     episodes = []
     for session, first, ep_csv, ev_csv, sg_csv, tm_csv in sessions:
         timers = {(r["failure"], int(r["trial"])): r for r in _rows(outputs / tm_csv)}
@@ -940,7 +964,8 @@ def main(argv=None) -> int:
     sets = subsets(episodes)
     kept = sets["kept"]
     exact = all("info_us" in r for e in kept for r in e.rows.values())
-    _p(f"Calibration attempt 2: {len(episodes)} episodes, {len(kept)} kept, "
+    _p(f"{'Study calibration' if paths.STUDY else 'Calibration attempt 2'}: "
+       f"{len(episodes)} episodes, {len(kept)} kept, "
        f"{len(sets['undisturbed'])} of them undisturbed; endpoint information times "
        f"{'logged' if exact else 'bounded from the neighbours'}")
     c = constants(kept)
@@ -1063,7 +1088,8 @@ def main(argv=None) -> int:
                           **{n: 0.0 for n in ("P1 node", "P1 link", "P2g", "P2t")}})
 
     plan = evaluation_plan(kept)
-    _p("\n   evaluation: " + ", ".join(f"{r['failure']} {r['trials']}" for r in plan)
+    _p("\n   evaluation " + ("sized by the pilot's rule (the study's counts are the protocol's): "
+                            if paths.STUDY else "") + ", ".join(f"{r['failure']} {r['trials']}" for r in plan)
        + f"; {sum(r['trials'] for r in plan)} episodes")
 
     holds = (0.0, 1.0, 2.0, 3.0, 5.0, 8.0)
