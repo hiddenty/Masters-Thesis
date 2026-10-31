@@ -1,0 +1,103 @@
+##!spec_sha256=c9731ff146e1990eb2f1ee6486b11af9126eb852dd55e7ba665b123b818eebc7
+##!code_commit=b8f3d7f
+##!code_dirty=True
+##!seed=20260819
+##!python=3.13.16
+##!networkx=3.6.1
+##!generated_utc=2026-10-31T07:29:50+00:00
+Study calibration: 360 episodes, 360 kept, 359 of them undisturbed; endpoint information times logged
+
+1  gamma and the detection skew (ms)
+   gamma, failing endpoint, after t0                median 106.29 (IQR 105.54-107.23, range 101.18-128.06), mean 106.70, n=360
+   gamma, peer endpoint, after t0                   median 106.38 (IQR 105.69-107.44, range 101.70-123.06), mean 106.87, n=360
+   skew: peer's detection after t0                  median 0.42 (IQR 0.30-0.77, range 0.18-2.71), mean 0.58, n=360
+   gamma, peer endpoint, after its own detection    median 105.82 (IQR 105.13-106.89, range 101.48-121.93), mean 106.29, n=360
+   gap between the endpoints' transmissions         median 0.29 (IQR 0.03-2.19, range 0.00-11.96), mean 1.20, n=360
+   transmission after LSP regeneration              median 0.02 (IQR 0.02-0.03, range 0.02-1.27), mean 0.04, n=720
+
+2  receipt and installation
+   hop 0.295 ms, reflood 0.128 ms (medians); 3240 receipts
+   lambda, node form  1.821/ms (95% 1.759-1.884); 1/lambda 0.549 ms
+   lambda, link form  1.369/ms (95% 1.323-1.417); 1/lambda 0.730 ms
+   delta 10.680 ms; mu 0.588/ms (95% 0.553-0.623), mean excess 1.702 ms over 1080 delays
+   kappa = mu/lambda: node 0.323, link 0.429
+   rescaled receipt gaps, node form: mean 1.000, KS D 0.050
+   rescaled receipt gaps, link form: mean 1.000, KS D 0.052
+
+3  receipt delay of the PLR's new next hop (ms)
+   IPLS-KSCY  KSCY->HSTN  after the PLR's transmission   median 0.24 (IQR 0.15-0.36, range -3.45-2.07), mean 0.02, n=60
+   IPLS-KSCY  KSCY->HSTN  after the PLR's information    median 0.24 (IQR 0.15-0.36, range -2.08-2.07), mean 0.27, n=60
+   DNVR-KSCY  DNVR->SNVA  after the PLR's transmission   median 0.24 (IQR 0.20-0.33, range -1.88-3.14), mean 0.24, n=60
+   DNVR-KSCY  DNVR->SNVA  after the PLR's information    median 0.24 (IQR 0.20-0.33, range -0.31-3.14), mean 0.36, n=60
+   DNVR-SNVA  SNVA->STTL  after the PLR's transmission   median 0.30 (IQR 0.22-0.48, range -5.97-1.18), mean 0.14, n=60
+   DNVR-SNVA  SNVA->STTL  after the PLR's information    median 0.30 (IQR 0.22-0.48, range -0.75-1.18), mean 0.34, n=60
+   LOSA-SNVA  LOSA->HSTN  after the PLR's transmission   median 0.25 (IQR 0.19-0.29, range -5.13-0.68), mean -0.07, n=60
+   LOSA-SNVA  LOSA->HSTN  after the PLR's information    median 0.25 (IQR 0.19-0.29, range -1.33-0.68), mean 0.17, n=60
+   CHIN-IPLS  IPLS->ATLA  after the PLR's transmission   median 0.22 (IQR 0.03-0.29, range -4.31-1.12), mean -0.20, n=60
+   CHIN-IPLS  IPLS->ATLA  after the PLR's information    median 0.22 (IQR 0.03-0.29, range -0.93-1.12), mean 0.17, n=60
+
+4  receipt clock
+   winner: 2354 receipts with two or more frontier routers (1079 with unequal sending neighbours); log-likelihood node -2141.9, link -2178.4
+     1 sending neighbour(s): won 1778, node form expects 1815.6, link form 1640.9
+     2 sending neighbour(s): won 556, node form expects 518.9, link form 684.2
+     3 sending neighbour(s): won 20, node form expects 19.4, link form 28.9
+     chi-square against the node form 3.4, p 0.18
+     chi-square against the link form 38.2, p 5e-09
+   deliverer: informed by the first sending neighbour 487, by a later one 447
+
+5  installation-delay law (routers outside the endpoints)
+   exponential  AIC 3307.5, KS p 2.8e-15, params (0.0, 1.702)
+   gamma        AIC 3065.2, KS p 0.53, params (1.981, 0.0, 0.859)
+   weibull      AIC 3083.6, KS p 0.57, params (1.465, 0.0, 1.886)
+   lognormal    AIC 3145.7, KS p 7.6e-05, params (0.801, 0.0, 1.295)
+   endpoints median 11.73 (IQR 11.23-12.46, range 10.74-15.09), mean 11.97, n=600; others median 12.15 (IQR 11.46-13.04, range 10.68-25.82), mean 12.38, n=1080; KS p 1e-09
+   A12: intra-class correlation of the excess within a trial 0.098 (F 1.46, p 8.1e-05, 240 trials); trial mean against the stall watch: Spearman -0.082, p 0.16
+   shared trial factor: variance 0.051, within-trial gamma shape 2.224, scale 0.765 ms
+     CHIN-IPLS  median 12.07 (IQR 11.31-13.11, range 10.75-16.48), mean 12.30, n=240
+     DNVR-KSCY  median 12.20 (IQR 11.50-13.02, range 10.79-15.21), mean 12.34, n=300
+     DNVR-SNVA  median 11.93 (IQR 11.34-12.84, range 10.68-19.14), mean 12.26, n=180
+     IPLS-KSCY  median 12.30 (IQR 11.60-13.23, range 10.74-25.82), mean 12.56, n=300
+     LOSA-SNVA  median 12.24 (IQR 11.18-13.04, range 10.74-17.22), mean 12.37, n=60
+
+6  delta by router, and atomic installation
+   ATLA 10.68/11.00; HSTN 10.74/10.98; LOSA 10.74/10.94; NYCM 10.72/11.01; SNVA 10.87/11.15; STTL 10.89/10.99  (smallest / 5th percentile, ms)
+   per-route spread median 0.030 (IQR 0.016-0.064, range 0.004-1.273), mean 0.061, n=750; over 0.1 ms 107, over 1 ms 1
+   atomic against per-route installation, 240 looping episodes: loop status differs in 5, loop time in 98; difference median 0.000 (IQR 0.000-0.016, range -0.270-0.774), mean 0.019, n=240
+
+7  held-out prediction (fitted on even trials, predicting odd ones), ms
+   fitted half: kappa node 0.333, link 0.450, mu 0.593, delta 10.68
+   failure    kind   observed (95%)               P3  P1 node  P1 link      P2e      P2g      P2t
+   LOSA-SNVA  any     1.033 (0.649-1.426)    0.849*   1.194*   1.252*   0.916*   0.723*   0.698*
+   LOSA-SNVA  local   1.033 (0.654-1.435)    0.849*   1.194*   1.252*   0.916*   0.723*   0.698*
+   DNVR-KSCY  any     1.553 (1.230-1.903)    1.549*   2.247    2.230    2.367    1.879*   1.929 
+   DNVR-KSCY  local   0.880 (0.581-1.202)    0.663*   1.194*   1.167*   1.077*   0.846*   0.886*
+   DNVR-KSCY  remote  0.673 (0.337-1.058)    0.886*   1.054*   1.062    1.290    1.033*   1.043*
+   IPLS-KSCY  any     1.098 (0.787-1.445)    0.506    1.194*   1.181*   1.081*   0.889*   0.889*
+   IPLS-KSCY  local   1.098 (0.772-1.437)    0.506    1.194*   1.181*   1.081*   0.889*   0.889*
+   CHIN-IPLS  any     0.893 (0.577-1.268)    1.419    1.194*   1.221*   0.929*   0.688*   0.726*
+   CHIN-IPLS  local   0.893 (0.568-1.272)    1.419    1.194*   1.221*   0.929*   0.688*   0.726*
+   * inside the observed 95% interval
+
+   bootstrap: 200 replicates (simulation 500 episodes per failure each)
+   protocol check: 120 comparisons, 0 material
+
+   predictions recorded for the evaluation (fitted on all kept trials), ms
+   LOSA-SNVA  any    calibration 0.941 | P1 node 1.193 (1.140-1.222) | P1 link 1.241 (1.189-1.269) | P2g 0.731 (0.660-0.844) | P2t 0.743 (0.560-0.765)
+   LOSA-SNVA  local  calibration 0.941 | P1 node 1.193 (1.140-1.222) | P1 link 1.241 (1.189-1.269) | P2g 0.731 (0.660-0.844) | P2t 0.743 (0.560-0.765)
+   DNVR-KSCY  any    calibration 1.551 | P1 node 2.248 (2.144-2.308) | P1 link 2.220 (2.119-2.281) | P2g 1.784 (1.649-1.998) | P2t 1.775 (1.491-1.899)
+   DNVR-KSCY  local  calibration 0.771 | P1 node 1.193 (1.140-1.222) | P1 link 1.160 (1.109-1.190) | P2g 0.871 (0.757-1.033) | P2t 0.868 (0.647-0.967)
+   DNVR-KSCY  remote calibration 0.779 | P1 node 1.055 (1.004-1.087) | P1 link 1.060 (1.009-1.091) | P2g 0.913 (0.791-1.139) | P2t 0.907 (0.720-1.078)
+   IPLS-KSCY  any    calibration 0.802 | P1 node 1.193 (1.140-1.222) | P1 link 1.174 (1.122-1.203) | P2g 0.817 (0.719-0.982) | P2t 0.821 (0.613-0.924)
+   IPLS-KSCY  local  calibration 0.802 | P1 node 1.193 (1.140-1.222) | P1 link 1.174 (1.122-1.203) | P2g 0.817 (0.719-0.982) | P2t 0.821 (0.613-0.924)
+   CHIN-IPLS  any    calibration 1.156 | P1 node 1.193 (1.140-1.222) | P1 link 1.211 (1.159-1.240) | P2g 0.730 (0.645-0.891) | P2t 0.728 (0.567-0.785)
+   CHIN-IPLS  local  calibration 1.156 | P1 node 1.193 (1.140-1.222) | P1 link 1.211 (1.159-1.240) | P2g 0.730 (0.645-0.891) | P2t 0.728 (0.567-0.785)
+
+   evaluation sized by the pilot's rule (the study's counts are the protocol's): LOSA-SNVA 97, DNVR-KSCY 21, IPLS-KSCY 75, CHIN-IPLS 64, DNVR-SNVA 20, ATLA-WASH 20, NYCM-WASH 20; 317 episodes
+
+   exposure left after a hold at the PLR (P1 node form / P2t), share of zero hold
+   LOSA-SNVA  0 ms 1.00/1.00  1 ms 0.58/0.42  2 ms 0.32/0.18  3 ms 0.18/0.07  5 ms 0.06/0.01  8 ms 0.01/0.00
+   DNVR-KSCY  0 ms 1.00/1.00  1 ms 0.78/0.71  2 ms 0.64/0.61  3 ms 0.57/0.55  5 ms 0.50/0.54  8 ms 0.47/0.51
+   IPLS-KSCY  0 ms 1.00/1.00  1 ms 0.58/0.43  2 ms 0.32/0.19  3 ms 0.18/0.07  5 ms 0.06/0.02  8 ms 0.01/0.00
+   CHIN-IPLS  0 ms 1.00/1.00  1 ms 0.58/0.45  2 ms 0.32/0.17  3 ms 0.18/0.06  5 ms 0.06/0.01  8 ms 0.01/0.00
+
+  written  outputs/calibration_{parameters,clock,heldout,check,predictions,hold}.csv  outputs/evaluation_plan.csv

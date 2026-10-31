@@ -1,0 +1,15 @@
+#!spec_sha256=c9731ff146e1990eb2f1ee6486b11af9126eb852dd55e7ba665b123b818eebc7
+#!code_commit=b8f3d7f
+#!code_dirty=True
+#!seed=20260819
+#!python=3.13.16
+#!networkx=3.6.1
+#!generated_utc=2026-10-31T07:29:50+00:00
+failure,role,calibration_trials,mean_ms,cv,trials
+LOSA-SNVA,looping,60,0.9409333333333333,1.2544822490647112,97
+DNVR-KSCY,looping,60,1.5507666666666666,0.5737855278767449,21
+IPLS-KSCY,looping,60,0.8021333333333334,1.0987164754442678,75
+CHIN-IPLS,looping,60,1.1557166666666667,1.0166242457052919,64
+DNVR-SNVA,no cycle,60,0.0,,20
+ATLA-WASH,control,30,0.0,,20
+NYCM-WASH,control,30,0.0,,20
