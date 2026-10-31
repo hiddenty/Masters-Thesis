@@ -14,9 +14,14 @@ A test marked real_outputs opts out and works on the real directory. Use
 it only for a test that exercises the real layout on purpose and puts
 everything back itself, such as test_gate's missing-input test.
 """
+import os
 import shutil
 import sys
 from pathlib import Path
+
+# The tests read the pilot's committed outputs. A shell set up for the main
+# study (THESIS_DATA=study) must not move them onto study/.
+os.environ.pop("THESIS_DATA", None)
 
 import pytest
 

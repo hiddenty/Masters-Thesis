@@ -23,3 +23,4 @@ testbed/clab-*/
 
 capture/
 outputs/episodes.csv
+study/outputs/episodes.csv

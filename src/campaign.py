@@ -94,6 +94,7 @@ from pathlib import Path
 import hold as H
 import instrument as I
 import locator as L
+import paths
 import provenance as P
 import repairs as R
 import router_log as RL
@@ -104,8 +105,8 @@ import topology as T
 from config import rng_for
 
 ROOT = Path(__file__).resolve().parent.parent
-CAPTURE = ROOT / "capture"
-OUT = ROOT / "outputs"
+CAPTURE = paths.CAPTURE       # study/capture under THESIS_DATA=study, else the pilot's
+OUT = paths.OUT
 LAB = TB.LAB_NAME
 
 TRIALS = 30
@@ -141,8 +142,15 @@ def phase_plan(phase: str, counts: dict[str, int]) -> list[tuple[str, int]]:
     """Objective 1's episodes for one phase, `counts` trials per failure, in
     an order drawn from that phase's own seed stream."""
     plan = [(f, t) for f in I.O1 if f in counts for t in range(counts[f])]
-    rng = rng_for(f"campaign:{phase}:order")
+    rng = rng_for(order_stream(phase))
     return [plan[i] for i in rng.permutation(len(plan))]
+
+
+def order_stream(phase: str) -> str:
+    """The seed stream a phase's order is drawn from. The main study draws
+    its own orders (study:campaign:<phase>:order), so that its calibration
+    does not repeat the pilot's sequence."""
+    return f"{paths.STREAM_PREFIX}campaign:{phase}:order"
 
 
 def parse_counts(text: str) -> dict[str, int]:
@@ -270,13 +278,16 @@ def session_header(phase: str, counts: dict[str, int], plan_len: int, argv: list
     lines = [f"# Objective 1 campaign session, {phase}, started {stamp}",
              f"command: {' '.join(argv)}",
              f"plan: {plan_len} episodes; " + ", ".join(f"{f} {n}" for f, n in counts.items()),
-             f"seed stream: campaign:{phase}:order",
+             f"data: {paths.name()}",
+             f"seed stream: {order_stream(phase)}",
              f"spec_sha256: {T.spec_hash()}",
              f"code_commit: {meta.get('code_commit')}  dirty: {meta.get('code_dirty')}",
              f"kernel: {platform.release()}  cpus: {os.cpu_count()}  memory: {mem}",
              f"load average at start: {load_average()}",
              f"cpu benchmark at start: {bench_ms} ms (episodes over {SLOW_FACTOR} times this are flagged slow)"]
     versions = OUT / "testbed_versions.txt"
+    if not versions.exists():
+        versions = paths.PILOT_OUT / "testbed_versions.txt"
     if versions.exists():
         lines += ["", "testbed_versions.txt:", versions.read_text().rstrip()]
     path = OUT / f"session-{phase}-{stamp}.txt"
@@ -866,6 +877,10 @@ def main() -> int:
                     help="stop before the first episode if the session's CPU benchmark is over MS")
     args = ap.parse_args()
     trials, only, phase = args.trials, args.failure, args.phase
+    if phase is not None and paths.is_pilot(OUT):
+        ap.error("outputs/ and capture/ hold the pilot's campaigns, which are closed. "
+                 "Set THESIS_DATA=study (for example in .venv/bin/activate) so that the "
+                 "main study writes to study/outputs and study/capture.")
     G = T.load_graph()
 
     root = CAPTURE if phase is None else CAPTURE / phase
@@ -899,7 +914,7 @@ def main() -> int:
     else:
         counts = None
     if phase == "locator":
-        plan = L.plan(counts, rng_for(f"campaign:{phase}:order"))
+        plan = L.plan(counts, rng_for(order_stream(phase)))
     elif phase is None and only in I.O1 and only not in I.SIX:
         # a rehearsal at one of Objective 1's failures that Selection B lacks
         # (DNVR-SNVA), outside both phases
@@ -907,7 +922,7 @@ def main() -> int:
     else:
         plan = episode_plan(trials) if phase is None else phase_plan(phase, counts)
     if phase in HOLD_PHASES:
-        items = H.plan(counts, args.controls, args.eta, rng_for(f"campaign:{phase}:order"))
+        items = H.plan(counts, args.controls, args.eta, rng_for(order_stream(phase)))
         plan = [(f, t) for f, t, _ in items]
         eta_of = {(f, t): e for f, t, e in items}
     if only:
@@ -923,6 +938,7 @@ def main() -> int:
         ap.error(f"--until must be between {start} and {len(plan)}")
 
     print(f"\n  Phase 3 — measurement campaign, spec {T.spec_hash()[:12]}\n")
+    print(f"    data: {paths.name()}")
     locs = sorted({f for f, _ in plan})
     if phase is None:
         print(f"    {len(locs)} location{'' if len(locs) == 1 else 's'} x {trials} "
