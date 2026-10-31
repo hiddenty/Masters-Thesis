@@ -324,8 +324,16 @@ def main(argv=None) -> int:
             return 2
         eta, rows, text = predictions()
         print(text, end="")
-        P.write_csv(PRED_CSV, rows)
-        P.write_text(PREDICTIONS, text + f"\nstudy_predictions.csv sha256 {sha256(PRED_CSV)}\n", comment="#")
+        # the table is written outside the tree first, so that both files'
+        # stamps see the clean tree the predictions came from
+        import shutil
+        import tempfile
+        with tempfile.TemporaryDirectory() as tmp:
+            staged = Path(tmp) / PRED_CSV.name
+            P.write_csv(staged, rows)
+            P.write_text(PREDICTIONS, text + f"\nstudy_predictions.csv sha256 {sha256(staged)}\n",
+                         comment="#")
+            shutil.move(str(staged), PRED_CSV)
         print(f"\n  written  {PREDICTIONS.relative_to(paths.ROOT)}  {PRED_CSV.relative_to(paths.ROOT)}")
         return 0
     text = record_text()
