@@ -1,0 +1,93 @@
+##!spec_sha256=c9731ff146e1990eb2f1ee6486b11af9126eb852dd55e7ba665b123b818eebc7
+##!code_commit=3764ac6
+##!code_dirty=False
+##!seed=20260819
+##!python=3.13.16
+##!networkx=3.6.1
+##!generated_utc=2026-10-31T07:34:54+00:00
+Main study, campaign 2: the timer and the predictions for campaigns 3 to 6
+
+From the study's calibration: 360 kept episodes (study/outputs/calibration_report.txt).
+  lambda 1.8207/ms (1.764-1.878), mu 0.5876/ms (0.565-0.627), kappa 0.3227 (0.306-0.348), delta 10.68 ms, l 106.44 ms (mean, 240 PLR originations)
+  95% intervals: stratified bootstrap by failure, 2000 draws
+
+Timer (Equations 3.16 and 3.17, 1% target): local rule 7.926 ms, remote rule 7.913 ms; eta = 7.93 ms (95% 7.44-8.24)
+Both live campaigns run with --eta 7.93.
+
+Campaign 3, evaluation. Mean loop time and chance of a loop, by pair (Propositions 3.3, 3.4):
+  LOSA-SNVA  local  E[X] 1.193 ms, P 0.622
+  DNVR-KSCY  local  E[X] 1.193 ms, P 0.622
+  DNVR-KSCY  remote E[X] 1.055 ms, P 0.561
+  IPLS-KSCY  local  E[X] 1.193 ms, P 0.622
+  CHIN-IPLS  local  E[X] 1.193 ms, P 0.622
+  DNVR-SNVA  no pair: no loop
+  ATLA-WASH  no pair: no loop
+  NYCM-WASH  no pair: no loop
+  Reconvergence, network chain from both endpoints (less delta and the origination lag):
+    LOSA-SNVA  2.89 ms
+    DNVR-KSCY  4.14 ms
+    IPLS-KSCY  4.30 ms
+    CHIN-IPLS  4.36 ms
+    DNVR-SNVA  2.89 ms
+  Drop without TI-LFA, l + delta + 1/mu: 118.82 ms
+
+Campaign 4, locator. ms from d's origination, installations less delta:
+  SNVA: every other router, network chain 6.41; segment LOSA->SNVA (path LOSA): network chain 2.25, path chain 2.25
+  KSCY: every other router, network chain 6.05; segment SNVA->KSCY (path SNVA DNVR): network chain 3.38, path chain 4.50
+  CHIN: every other router, network chain 6.43; segment KSCY->CHIN (path KSCY IPLS): network chain 3.43, path chain 4.50
+  L4 uses the campaign's own installation rate, so it has no number before the run.
+
+Campaign 5, the delay at the PLR at eta = 7.93 ms:
+  model: a local loop still forms in 0.70% of failures (Eq. 3.13)
+  LOSA-SNVA  race: local 0.012 of 1.193 ms, remote 0.000 of 0.000; replay on the calibration: local 0.000 of 0.941, remote 0.000 of 0.000 (n=60)
+  DNVR-KSCY  race: local 0.012 of 1.193 ms, remote 1.055 of 1.055; replay on the calibration: local 0.000 of 0.771, remote 0.779 of 0.779 (n=60)
+  IPLS-KSCY  race: local 0.012 of 1.193 ms, remote 0.000 of 0.000; replay on the calibration: local 0.000 of 0.802, remote 0.000 of 0.000 (n=60)
+  CHIN-IPLS  race: local 0.012 of 1.193 ms, remote 0.000 of 0.000; replay on the calibration: local 0.000 of 1.156, remote 0.000 of 0.000 (n=60)
+
+Campaign 6, the delay and the wrap at DNVR-KSCY at eta = 7.93 ms:
+  race: local 0.012, remote 0.010 ms; replay on the calibration: local 0.000, remote 0.000 ms (n=60)
+
+Commands, campaigns 3 to 6 (each session after the session checks):
+  3.1 python src/campaign.py --phase evaluation --counts LOSA-SNVA=80,DNVR-KSCY=80,IPLS-KSCY=80,CHIN-IPLS=80,DNVR-SNVA=30,ATLA-WASH=30,NYCM-WASH=30 --until 205 --bench-max 13.5
+  3.2 python src/campaign.py --phase evaluation --counts LOSA-SNVA=80,DNVR-KSCY=80,IPLS-KSCY=80,CHIN-IPLS=80,DNVR-SNVA=30,ATLA-WASH=30,NYCM-WASH=30 --start 206 --bench-max 13.5
+  4.1 python src/campaign.py --phase locator --counts SNVA=30,KSCY=30,CHIN=30 --bench-max 13.5
+  5.1 python src/campaign.py --phase hold2r --counts LOSA-SNVA=60,IPLS-KSCY=60,CHIN-IPLS=60,DNVR-KSCY=30 --controls 30 --eta 7.93 --until 165 --bench-max 13.5
+  5.2 python src/campaign.py --phase hold2r --counts LOSA-SNVA=60,IPLS-KSCY=60,CHIN-IPLS=60,DNVR-KSCY=30 --controls 30 --eta 7.93 --start 166 --bench-max 13.5
+  6.1 python src/campaign.py --phase wrap --counts DNVR-KSCY=100 --controls 50 --eta 7.93 --bench-max 13.5
+
+Criteria (study/protocol.md, Section 5, verbatim):
+
+### Evaluation (model fitted on the calibration only)
+
+- E1. Every loop is on a pair of Table 3.4, of the predicted kind, and no loop is on any other cycle.
+- E2. No loop at DNVR–SNVA, ATLA–WASH or NYCM–WASH: the one-sided 95% upper bound over their 90 episodes is below 5%.
+- E3. In every kept episode, the loop time found by walking the forwarding tables equals the sum of max(θᵥ − θᵤ, 0) over the pairs (Lemma 3.1).
+- E4. The model's mean loop time is not below the measured 95% interval at any pair.
+- E5. The network chain started at both endpoints lies between the lower end of the measured reconvergence time's 95% interval and 2.0 ms above its mean, at each of the five chain failures.
+- Reported without a criterion: the looping shares against Propositions 3.3 and 3.4, the drop without TI-LFA against ℓ + δ + 1/μ, and the node-clock test on the evaluation's receipts.
+
+### Locator
+
+- L1. The network chain lies between the lower end of the measured mean's 95% interval and 2.0 ms above the mean, for every other router and for each segment.
+- L2. The path chain is at or above the lower end of each segment's 95% interval (Proposition 3.1).
+- L3. At least 95% of kept episodes are complete at each router.
+- L4. With the installation rate measured in this campaign, the network chain is within 0.6 ms of each segment's measured mean. The pilot found that the failure rates overstate a locator's installation time; L4 tests that explanation on new data.
+
+### Live, delay at the PLR
+
+- H1. Local loops with the delay, LOSA–SNVA, IPLS–KSCY and CHIN–IPLS together: the one-sided 95% upper bound is below 5%. Each failure is also reported on its own.
+- H2. At each of these failures, the mean loop time is down by at least 95% against the session's controls.
+- H3. DNVR–KSCY with the delay alone: no local loop, or an upper bound below 10%. The remote pair still loops, with the lower end of its looping share's 95% interval above 25%.
+- H4. In delayed episodes, at most one would-be loop catches an expiring probe; in the controls, at least three do.
+- H5. In at least 95% of delayed episodes, the rule comes out between 0.2 ms before and 3.0 ms after η past the PLR's installation.
+
+### Live, delay and wrap
+
+- W1. Remote loops with the delay and wrap: the one-sided 95% upper bound is below 5%.
+- W2. Local loops: the same bound is below 5%.
+- W3. In delayed episodes, at most one would-be loop catches an expiring probe.
+- W4. In at least 90% of delayed episodes, the hold ran as in H5, the wrap went in within 3.0 ms of SNVA's installation, and the wrap's rule came out between 0.2 ms before and 3.0 ms after η past it.
+- W5. The mean loop time is down by at least 95% against the session's controls.
+
+
+study_predictions.csv sha256 3dcb62a58fabbf5fb5501c9e0344ccfebfc6fc0c6fea88b5f59e10eec1019de2
