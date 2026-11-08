@@ -1,0 +1,511 @@
+(.venv) ubuntuos@ubuntuos-VMware-Virtual-Platform:~/Masters-Thesis$ cd ~/Masters-Thesis && source .venv/bin/activate && export THESIS_DATA=study
+python src/timer_check.py --quick
+python src/testbed_verify.py
+python src/repairs.py --install && python src/repairs.py --check
+python src/instrument.py --probe-check KSCY CHIN
+python src/instrument.py --probe-check SNVA KSCY
+python src/campaign.py --failure DNVR-SNVA --trials 3
+git status --short
+python src/campaign.py --phase compare --failure DNVR-KSCY --bench-max 13.5
+  now        sleeps  11988  late by median   0.70  99th   1.54  max   2.71 ms;  over 2 ms     7  at 14-17.5 ms     0;  max per 5 s: 2.7 2.2 2.2 1.8
+  PRECISE: 0.1% of 1 ms sleeps woke more than 2 ms late (precise means 1% or fewer)
+
+  Phase 1 verification, spec c9731ff146e1
+
+  Step 7  IS-IS adjacencies Up                  ok
+  Step 8  LSDB metrics match the spec           ok
+  Step 9  TI-LFA repairs installed              ok
+  Step 11 microloop avoidance disabled          ok
+  Step 12 ICMPv6 rate limiting disabled         ok
+  Step 7  SRv6 forwarding and SRH processing    ok
+  Step 10 SPF delay in the running config       ok
+  Step 15 router logging to the microsecond     ok
+  Step 13 full mesh reachable                   ok
+  Step 14 forwarding matches the model          ok
+
+  Testbed verified against the model. Phase 2 may proceed.
+
+
+  repairs installed on 11 routers
+
+  TI-LFA repairs, spec c9731ff146e1
+
+  ok    table 100, decapsulation SIDs, rules and reject table on every router
+  ok    IS-IS routes use nexthop objects
+
+
+  TI-LFA repairs, spec c9731ff146e1
+
+  ok    table 100, decapsulation SIDs, rules and reject table on every router
+  ok    IS-IS routes use nexthop objects
+
+    hop limit 2: 40 probes: CHIN x40
+      round trip median 0.125 ms, max 0.331 ms
+      gap between sends 1.793..8.484 ms
+    hop limit 1: 40 probes: IPLS TE x40
+      round trip median 0.138 ms, max 0.184 ms
+      gap between sends 4.686..5.641 ms
+    hop limit 2: 40 probes: KSCY x40
+      round trip median 0.128 ms, max 0.269 ms
+      gap between sends 4.501..5.419 ms
+    hop limit 1: 40 probes: DNVR TE x40
+      round trip median 0.146 ms, max 0.291 ms
+      gap between sends 4.006..6.094 ms
+
+  Phase 3 — measurement campaign, spec c9731ff146e1
+
+    data: main study (study/outputs, study/capture)
+    1 location x 3 trials = 3 episodes
+    order randomised from the project seed
+    first eight: DNVR-SNVA#0, DNVR-SNVA#1, DNVR-SNVA#2
+    cpu benchmark 12.82 ms; an episode over 1.5 times that is flagged slow
+    [  1/3] DNVR-SNVA    #0    22 installs    9.7s  cpu 9%  stall 1.9 ms, 0.0% late
+    [  2/3] DNVR-SNVA    #1    22 installs    9.3s  cpu 10%  stall 2.2 ms, 0.0% late
+    [  3/3] DNVR-SNVA    #2    22 installs    9.2s  cpu 9%  stall 2.2 ms, 0.0% late
+
+    3 of 3 episodes completed
+
+  written  study/outputs/episodes.csv  capture/<failure>/<trial>.log, .probe, .frr
+
+
+  Phase 3 — measurement campaign, spec c9731ff146e1
+
+    data: main study (study/outputs, study/capture)
+    Objective 1, compare: 180 episodes (DNVR-KSCY 180)
+    arms mixed, every timer 7.93 ms: DNVR-KSCY sr 60, proposed 60, rfc8333 30, controls 30
+    order randomised from the project seed
+    first eight: DNVR-KSCY#32, DNVR-KSCY#111, DNVR-KSCY#113, DNVR-KSCY#131, DNVR-KSCY#87, DNVR-KSCY#170, DNVR-KSCY#13, DNVR-KSCY#0
+    cpu benchmark 11.95 ms; an episode over 1.5 times that is flagged slow
+    session header study/outputs/session-compare-20261108T162609Z.txt
+    [  1/180] DNVR-KSCY    #32  sr        54 installs   10.9s  cpu 11%  stall 6.2 ms, 0.1% late
+    [  2/180] DNVR-KSCY    #111 proposed  48 installs    9.6s  cpu 9%  stall 13.3 ms, 0.2% late
+    [  3/180] DNVR-KSCY    #113 proposed  48 installs    9.7s  cpu 10%  stall 2.2 ms, 0.0% late
+    [  4/180] DNVR-KSCY    #131 rfc8333   46 installs    9.4s  cpu 9%  stall 5.3 ms, 0.0% late
+    [  5/180] DNVR-KSCY    #87  proposed  48 installs    9.6s  cpu 9%  stall 2.2 ms, 0.0% late
+    [  6/180] DNVR-KSCY    #170 controls  46 installs    9.3s  cpu 8%  stall 2.5 ms, 0.0% late
+    [  7/180] DNVR-KSCY    #13  sr        54 installs   10.0s  cpu 10%  stall 2.4 ms, 0.0% late
+    [  8/180] DNVR-KSCY    #0   sr        54 installs   10.0s  cpu 10%  stall 7.5 ms, 0.1% late
+    [  9/180] DNVR-KSCY    #171 controls  46 installs    9.3s  cpu 8%  stall 1.9 ms, 0.0% late
+    [ 10/180] DNVR-KSCY    #69  proposed  48 installs    9.6s  cpu 9%  stall 2.0 ms, 0.0% late
+    [ 11/180] DNVR-KSCY    #68  proposed  48 installs    9.6s  cpu 9%  stall 2.1 ms, 0.0% late
+    [ 12/180] DNVR-KSCY    #115 proposed  48 installs    9.6s  cpu 9%  stall 2.0 ms, 0.0% late
+    [ 13/180] DNVR-KSCY    #49  sr        54 installs   10.0s  cpu 10%  stall 6.2 ms, 0.0% late
+    [ 14/180] DNVR-KSCY    #127 rfc8333   46 installs    9.4s  cpu 9%  stall 2.0 ms, 0.0% late
+    [ 15/180] DNVR-KSCY    #46  sr        54 installs   10.0s  cpu 10%  stall 3.1 ms, 0.0% late
+    [ 16/180] DNVR-KSCY    #88  proposed  48 installs    9.6s  cpu 9%  stall 2.0 ms, 0.0% late
+    [ 17/180] DNVR-KSCY    #177 controls  46 installs    9.3s  cpu 9%  stall 1.8 ms, 0.0% late
+    [ 18/180] DNVR-KSCY    #9   sr        54 installs   10.0s  cpu 10%  stall 9.6 ms, 0.0% late
+    [ 19/180] DNVR-KSCY    #36  sr        54 installs   10.0s  cpu 10%  stall 6.2 ms, 0.0% late
+    [ 20/180] DNVR-KSCY    #84  proposed  48 installs    9.6s  cpu 10%  stall 2.3 ms, 0.0% late
+    [ 21/180] DNVR-KSCY    #164 controls  46 installs    9.3s  cpu 9%  stall 2.0 ms, 0.0% late
+    [ 22/180] DNVR-KSCY    #81  proposed  48 installs    9.6s  cpu 10%  stall 3.5 ms, 0.0% late
+    [ 23/180] DNVR-KSCY    #176 controls  46 installs    9.3s  cpu 9%  stall 4.3 ms, 0.0% late
+    [ 24/180] DNVR-KSCY    #133 rfc8333   46 installs    9.4s  cpu 10%  stall 2.7 ms, 0.0% late
+    [ 25/180] DNVR-KSCY    #26  sr        54 installs   10.0s  cpu 10%  stall 1.9 ms, 0.0% late
+    [ 26/180] DNVR-KSCY    #129 rfc8333   46 installs    9.4s  cpu 9%  stall 1.9 ms, 0.0% late
+    [ 27/180] DNVR-KSCY    #57  sr        54 installs   10.0s  cpu 10%  stall 2.3 ms, 0.0% late
+    [ 28/180] DNVR-KSCY    #71  proposed  48 installs    9.6s  cpu 10%  stall 1.9 ms, 0.0% late
+    [ 29/180] DNVR-KSCY    #159 controls  46 installs    9.3s  cpu 10%  stall 2.0 ms, 0.0% late
+    [ 30/180] DNVR-KSCY    #173 controls  46 installs    9.2s  cpu 9%  stall 2.1 ms, 0.0% late
+    [ 31/180] DNVR-KSCY    #109 proposed  48 installs    9.6s  cpu 10%  stall 1.8 ms, 0.0% late
+    [ 32/180] DNVR-KSCY    #39  sr        54 installs   10.0s  cpu 9%  stall 2.7 ms, 0.0% late
+    [ 33/180] DNVR-KSCY    #29  sr        54 installs   10.0s  cpu 9%  stall 7.9 ms, 0.0% late
+    [ 34/180] DNVR-KSCY    #47  sr        54 installs   10.0s  cpu 10%  stall 7.2 ms, 0.1% late
+    [ 35/180] DNVR-KSCY    #175 controls  46 installs    9.3s  cpu 9%  stall 2.0 ms, 0.0% late
+    [ 36/180] DNVR-KSCY    #31  sr        54 installs   10.0s  cpu 11%  stall 5.0 ms, 0.0% late
+    [ 37/180] DNVR-KSCY    #43  sr        54 installs   10.0s  cpu 10%  stall 6.8 ms, 0.1% late
+    [ 38/180] DNVR-KSCY    #108 proposed  48 installs    9.6s  cpu 10%  stall 3.8 ms, 0.0% late
+    [ 39/180] DNVR-KSCY    #156 controls  46 installs    9.2s  cpu 10%  stall 2.1 ms, 0.0% late
+    [ 40/180] DNVR-KSCY    #42  sr        54 installs   10.0s  cpu 11%  stall 2.4 ms, 0.0% late
+    [ 41/180] DNVR-KSCY    #118 proposed  48 installs    9.6s  cpu 10%  stall 1.8 ms, 0.0% late
+    [ 42/180] DNVR-KSCY    #112 proposed  48 installs    9.8s  cpu 10%  stall 2.4 ms, 0.0% late
+    [ 43/180] DNVR-KSCY    #105 proposed  48 installs    9.5s  cpu 9%  stall 2.1 ms, 0.0% late
+    [ 44/180] DNVR-KSCY    #172 controls  46 installs    9.2s  cpu 8%  stall 2.0 ms, 0.0% late
+    [ 45/180] DNVR-KSCY    #178 controls  46 installs    9.2s  cpu 9%  stall 2.2 ms, 0.0% late
+    [ 46/180] DNVR-KSCY    #18  sr        54 installs    9.9s  cpu 8%  stall 5.4 ms, 0.0% late
+    [ 47/180] DNVR-KSCY    #144 rfc8333   46 installs    9.3s  cpu 8%  stall 2.0 ms, 0.0% late
+    [ 48/180] DNVR-KSCY    #126 rfc8333   46 installs    9.3s  cpu 9%  stall 2.2 ms, 0.0% late
+    [ 49/180] DNVR-KSCY    #122 rfc8333   46 installs    9.3s  cpu 9%  stall 1.8 ms, 0.0% late
+    [ 50/180] DNVR-KSCY    #179 controls  46 installs    9.1s  cpu 8%  stall 2.0 ms, 0.0% late
+    [ 51/180] DNVR-KSCY    #94  proposed  48 installs    9.5s  cpu 9%  stall 2.2 ms, 0.0% late
+    [ 52/180] DNVR-KSCY    #50  sr        54 installs    9.9s  cpu 10%  stall 4.0 ms, 0.0% late
+    [ 53/180] DNVR-KSCY    #119 proposed  48 installs    9.5s  cpu 8%  stall 1.9 ms, 0.0% late
+    [ 54/180] DNVR-KSCY    #93  proposed  48 installs    9.5s  cpu 8%  stall 1.9 ms, 0.0% late
+    [ 55/180] DNVR-KSCY    #6   sr        54 installs    9.9s  cpu 9%  stall 9.4 ms, 0.0% late
+    [ 56/180] DNVR-KSCY    #101 proposed  48 installs    9.5s  cpu 8%  stall 1.8 ms, 0.0% late
+    [ 57/180] DNVR-KSCY    #76  proposed  48 installs    9.5s  cpu 8%  stall 2.4 ms, 0.0% late
+    [ 58/180] DNVR-KSCY    #28  sr        54 installs    9.9s  cpu 9%  stall 5.0 ms, 0.0% late
+    [ 59/180] DNVR-KSCY    #149 rfc8333   46 installs    9.3s  cpu 8%  stall 1.8 ms, 0.0% late
+    [ 60/180] DNVR-KSCY    #48  sr        54 installs    9.9s  cpu 9%  stall 4.6 ms, 0.0% late
+    [ 61/180] DNVR-KSCY    #86  proposed  48 installs    9.5s  cpu 8%  stall 2.0 ms, 0.0% late
+    [ 62/180] DNVR-KSCY    #137 rfc8333   46 installs    9.4s  cpu 8%  stall 2.0 ms, 0.0% late
+    [ 63/180] DNVR-KSCY    #120 rfc8333   46 installs    9.3s  cpu 8%  stall 1.8 ms, 0.0% late
+    [ 64/180] DNVR-KSCY    #136 rfc8333   46 installs    9.3s  cpu 8%  stall 1.9 ms, 0.0% late
+    [ 65/180] DNVR-KSCY    #102 proposed  48 installs    9.5s  cpu 8%  stall 2.0 ms, 0.0% late
+    [ 66/180] DNVR-KSCY    #143 rfc8333   46 installs    9.3s  cpu 9%  stall 2.0 ms, 0.0% late
+    [ 67/180] DNVR-KSCY    #123 rfc8333   46 installs    9.3s  cpu 9%  stall 2.0 ms, 0.0% late
+    [ 68/180] DNVR-KSCY    #24  sr        54 installs    9.9s  cpu 9%  stall 2.0 ms, 0.0% late
+    [ 69/180] DNVR-KSCY    #37  sr        54 installs    9.9s  cpu 10%  stall 2.2 ms, 0.0% late
+    [ 70/180] DNVR-KSCY    #130 rfc8333   46 installs    9.3s  cpu 9%  stall 1.9 ms, 0.0% late
+    [ 71/180] DNVR-KSCY    #23  sr        54 installs    9.9s  cpu 9%  stall 8.0 ms, 0.1% late
+    [ 72/180] DNVR-KSCY    #33  sr        54 installs    9.9s  cpu 10%  stall 2.1 ms, 0.0% late
+    [ 73/180] DNVR-KSCY    #25  sr        54 installs    9.9s  cpu 9%  stall 2.0 ms, 0.0% late
+    [ 74/180] DNVR-KSCY    #14  sr        54 installs    9.9s  cpu 9%  stall 5.9 ms, 0.0% late
+    [ 75/180] DNVR-KSCY    #77  proposed  48 installs    9.5s  cpu 9%  stall 2.0 ms, 0.0% late
+    [ 76/180] DNVR-KSCY    #51  sr        54 installs    9.9s  cpu 9%  stall 6.0 ms, 0.1% late
+    [ 77/180] DNVR-KSCY    #161 controls  46 installs    9.2s  cpu 9%  stall 2.1 ms, 0.0% late
+    [ 78/180] DNVR-KSCY    #125 rfc8333   46 installs    9.3s  cpu 8%  stall 2.0 ms, 0.0% late
+    [ 79/180] DNVR-KSCY    #83  proposed  48 installs    9.5s  cpu 9%  stall 5.2 ms, 0.0% late
+    [ 80/180] DNVR-KSCY    #151 controls  46 installs    9.2s  cpu 9%  stall 2.1 ms, 0.0% late
+    [ 81/180] DNVR-KSCY    #85  proposed  48 installs    9.5s  cpu 8%  stall 1.9 ms, 0.0% late
+    [ 82/180] DNVR-KSCY    #58  sr        54 installs    9.9s  cpu 9%  stall 9.4 ms, 0.1% late
+    [ 83/180] DNVR-KSCY    #15  sr        54 installs    9.9s  cpu 9%  stall 2.9 ms, 0.0% late
+    [ 84/180] DNVR-KSCY    #162 controls  46 installs    9.2s  cpu 8%  stall 1.9 ms, 0.0% late
+    [ 85/180] DNVR-KSCY    #158 controls  46 installs    9.2s  cpu 8%  stall 1.9 ms, 0.0% late
+    [ 86/180] DNVR-KSCY    #64  proposed  48 installs    9.5s  cpu 9%  stall 9.0 ms, 0.0% late
+    [ 87/180] DNVR-KSCY    #116 proposed  48 installs    9.5s  cpu 8%  stall 2.1 ms, 0.0% late
+    [ 88/180] DNVR-KSCY    #12  sr        54 installs    9.8s  cpu 10%  stall 8.4 ms, 0.0% late
+    [ 89/180] DNVR-KSCY    #56  sr        54 installs    9.9s  cpu 9%  stall 8.3 ms, 0.1% late
+    [ 90/180] DNVR-KSCY    #21  sr        54 installs    9.9s  cpu 9%  stall 3.1 ms, 0.0% late
+    [ 91/180] DNVR-KSCY    #35  sr        54 installs    9.9s  cpu 9%  stall 7.6 ms, 0.0% late
+    [ 92/180] DNVR-KSCY    #104 proposed  48 installs    9.5s  cpu 9%  stall 1.9 ms, 0.0% late
+    [ 93/180] DNVR-KSCY    #147 rfc8333   46 installs    9.3s  cpu 8%  stall 1.8 ms, 0.0% late
+    [ 94/180] DNVR-KSCY    #107 proposed  48 installs    9.5s  cpu 9%  stall 1.9 ms, 0.0% late
+    [ 95/180] DNVR-KSCY    #41  sr        54 installs    9.9s  cpu 9%  stall 10.8 ms, 0.0% late
+    [ 96/180] DNVR-KSCY    #168 controls  46 installs    9.2s  cpu 8%  stall 1.9 ms, 0.0% late
+    [ 97/180] DNVR-KSCY    #52  sr        54 installs    9.9s  cpu 12%  stall 9.6 ms, 0.0% late
+    [ 98/180] DNVR-KSCY    #134 rfc8333   46 installs    9.3s  cpu 8%  stall 1.9 ms, 0.0% late
+    [ 99/180] DNVR-KSCY    #132 rfc8333   46 installs    9.3s  cpu 8%  stall 2.1 ms, 0.0% late
+    [100/180] DNVR-KSCY    #30  sr        54 installs    9.9s  cpu 9%  stall 7.9 ms, 0.1% late
+    [101/180] DNVR-KSCY    #135 rfc8333   46 installs    9.3s  cpu 9%  stall 1.9 ms, 0.0% late
+    [102/180] DNVR-KSCY    #19  sr        54 installs    9.9s  cpu 9%  stall 2.0 ms, 0.0% late
+    [103/180] DNVR-KSCY    #106 proposed  48 installs    9.5s  cpu 9%  stall 1.9 ms, 0.0% late
+    [104/180] DNVR-KSCY    #139 rfc8333   46 installs    9.3s  cpu 9%  stall 2.2 ms, 0.0% late
+    [105/180] DNVR-KSCY    #17  sr        54 installs    9.9s  cpu 9%  stall 2.7 ms, 0.0% late
+    [106/180] DNVR-KSCY    #145 rfc8333   46 installs    9.3s  cpu 8%  stall 1.8 ms, 0.0% late
+    [107/180] DNVR-KSCY    #27  sr        54 installs    9.8s  cpu 9%  stall 1.9 ms, 0.0% late
+    [108/180] DNVR-KSCY    #141 rfc8333   46 installs    9.3s  cpu 8%  stall 2.0 ms, 0.0% late
+    [109/180] DNVR-KSCY    #92  proposed  48 installs    9.5s  cpu 9%  stall 2.1 ms, 0.0% late
+    [110/180] DNVR-KSCY    #16  sr        54 installs    9.9s  cpu 9%  stall 4.2 ms, 0.0% late
+    [111/180] DNVR-KSCY    #167 controls  46 installs    9.2s  cpu 8%  stall 1.9 ms, 0.0% late
+    [112/180] DNVR-KSCY    #5   sr        54 installs    9.9s  cpu 10%  stall 2.0 ms, 0.0% late
+    [113/180] DNVR-KSCY    #166 controls  46 installs    9.2s  cpu 9%  stall 10.9 ms, 0.0% late
+    [114/180] DNVR-KSCY    #89  proposed  48 installs    9.5s  cpu 9%  stall 2.1 ms, 0.0% late
+    [115/180] DNVR-KSCY    #90  proposed  48 installs    9.5s  cpu 9%  stall 2.3 ms, 0.0% late
+    [116/180] DNVR-KSCY    #150 controls  46 installs    9.2s  cpu 8%  stall 1.9 ms, 0.0% late
+    [117/180] DNVR-KSCY    #96  proposed  48 installs    9.5s  cpu 9%  stall 1.9 ms, 0.0% late
+    [118/180] DNVR-KSCY    #73  proposed  48 installs    9.5s  cpu 9%  stall 1.9 ms, 0.0% late
+    [119/180] DNVR-KSCY    #138 rfc8333   46 installs    9.3s  cpu 8%  stall 1.9 ms, 0.0% late
+    [120/180] DNVR-KSCY    #95  proposed  48 installs    9.5s  cpu 9%  stall 1.9 ms, 0.0% late
+    [121/180] DNVR-KSCY    #7   sr        54 installs    9.9s  cpu 9%  stall 8.1 ms, 0.1% late
+    [122/180] DNVR-KSCY    #22  sr        54 installs    9.9s  cpu 9%  stall 8.3 ms, 0.0% late
+    [123/180] DNVR-KSCY    #59  sr        54 installs    9.9s  cpu 9%  stall 2.0 ms, 0.0% late
+    [124/180] DNVR-KSCY    #160 controls  46 installs    9.2s  cpu 8%  stall 2.4 ms, 0.0% late
+    [125/180] DNVR-KSCY    #97  proposed  48 installs    9.5s  cpu 9%  stall 2.7 ms, 0.0% late
+    [126/180] DNVR-KSCY    #4   sr        54 installs    9.9s  cpu 8%  stall 2.1 ms, 0.0% late
+    [127/180] DNVR-KSCY    #54  sr        54 installs    9.9s  cpu 9%  stall 11.4 ms, 0.0% late
+    [128/180] DNVR-KSCY    #55  sr        54 installs    9.9s  cpu 9%  stall 2.1 ms, 0.0% late
+    [129/180] DNVR-KSCY    #63  proposed  48 installs    9.5s  cpu 8%  stall 7.8 ms, 0.0% late
+    [130/180] DNVR-KSCY    #53  sr        54 installs    9.9s  cpu 10%  stall 5.2 ms, 0.0% late
+    [131/180] DNVR-KSCY    #174 controls  46 installs    9.2s  cpu 9%  stall 2.2 ms, 0.0% late
+    [132/180] DNVR-KSCY    #114 proposed  48 installs    9.5s  cpu 9%  stall 2.0 ms, 0.0% late
+    [133/180] DNVR-KSCY    #98  proposed  48 installs    9.5s  cpu 8%  stall 2.2 ms, 0.0% late
+    [134/180] DNVR-KSCY    #40  sr        54 installs    9.9s  cpu 9%  stall 2.1 ms, 0.0% late
+    [135/180] DNVR-KSCY    #91  proposed  48 installs    9.5s  cpu 9%  stall 2.0 ms, 0.0% late
+    [136/180] DNVR-KSCY    #38  sr        54 installs    9.9s  cpu 9%  stall 9.2 ms, 0.1% late
+    [137/180] DNVR-KSCY    #165 controls  46 installs    9.2s  cpu 8%  stall 2.1 ms, 0.0% late
+    [138/180] DNVR-KSCY    #82  proposed  48 installs    9.5s  cpu 9%  stall 2.0 ms, 0.0% late
+    [139/180] DNVR-KSCY    #3   sr        54 installs    9.9s  cpu 9%  stall 1.9 ms, 0.0% late
+    [140/180] DNVR-KSCY    #78  proposed  48 installs    9.5s  cpu 9%  stall 1.8 ms, 0.0% late
+    [141/180] DNVR-KSCY    #66  proposed  48 installs    9.5s  cpu 9%  stall 2.0 ms, 0.0% late
+    [142/180] DNVR-KSCY    #1   sr        54 installs    9.9s  cpu 10%  stall 2.0 ms, 0.0% late
+    [143/180] DNVR-KSCY    #100 proposed  48 installs    9.5s  cpu 8%  stall 2.2 ms, 0.0% late
+    [144/180] DNVR-KSCY    #60  proposed  48 installs    9.5s  cpu 9%  stall 1.9 ms, 0.0% late
+    [145/180] DNVR-KSCY    #75  proposed  48 installs    9.5s  cpu 8%  stall 1.9 ms, 0.0% late
+    [146/180] DNVR-KSCY    #2   sr        54 installs   10.0s  cpu 43%  stall 3679.4 ms, 0.3% late
+          flagged: stall
+    [147/180] DNVR-KSCY    #65  proposed  48 installs    9.5s  cpu 8%  stall 2.0 ms, 0.0% late
+    [148/180] DNVR-KSCY    #140 rfc8333   46 installs    9.3s  cpu 8%  stall 1.8 ms, 0.0% late
+    [149/180] DNVR-KSCY    #124 rfc8333   46 installs    9.3s  cpu 9%  stall 1.9 ms, 0.0% late
+    [150/180] DNVR-KSCY    #99  proposed  48 installs    9.5s  cpu 8%  stall 2.1 ms, 0.0% late
+    [151/180] DNVR-KSCY    #128 rfc8333   46 installs    9.3s  cpu 9%  stall 1.9 ms, 0.0% late
+    [152/180] DNVR-KSCY    #45  sr        54 installs    9.9s  cpu 9%  stall 3.8 ms, 0.0% late
+    [153/180] DNVR-KSCY    #121 rfc8333   46 installs    9.3s  cpu 8%  stall 2.4 ms, 0.0% late
+    [154/180] DNVR-KSCY    #148 rfc8333   46 installs    9.3s  cpu 8%  stall 2.2 ms, 0.0% late
+    [155/180] DNVR-KSCY    #155 controls  46 installs    9.2s  cpu 8%  stall 2.2 ms, 0.0% late
+    [156/180] DNVR-KSCY    #117 proposed  48 installs    9.5s  cpu 8%  stall 2.1 ms, 0.0% late
+    [157/180] DNVR-KSCY    #74  proposed  48 installs    9.5s  cpu 8%  stall 2.1 ms, 0.0% late
+    [158/180] DNVR-KSCY    #11  sr        54 installs    9.9s  cpu 9%  stall 2.3 ms, 0.0% late
+    [159/180] DNVR-KSCY    #61  proposed  48 installs    9.5s  cpu 9%  stall 2.0 ms, 0.0% late
+    [160/180] DNVR-KSCY    #70  proposed  48 installs    9.5s  cpu 8%  stall 3.9 ms, 0.0% late
+    [161/180] DNVR-KSCY    #169 controls  46 installs    9.2s  cpu 9%  stall 2.0 ms, 0.0% late
+    [162/180] DNVR-KSCY    #152 controls  46 installs    9.2s  cpu 8%  stall 2.2 ms, 0.0% late
+    [163/180] DNVR-KSCY    #44  sr        54 installs    9.9s  cpu 10%  stall 5.5 ms, 0.0% late
+    [164/180] DNVR-KSCY    #8   sr        54 installs    9.9s  cpu 9%  stall 1.8 ms, 0.0% late
+    [165/180] DNVR-KSCY    #146 rfc8333   46 installs    9.3s  cpu 8%  stall 2.0 ms, 0.0% late
+    [166/180] DNVR-KSCY    #142 rfc8333   46 installs    9.3s  cpu 8%  stall 2.1 ms, 0.0% late
+    [167/180] DNVR-KSCY    #34  sr        54 installs    9.9s  cpu 9%  stall 13.6 ms, 0.0% late
+    [168/180] DNVR-KSCY    #80  proposed  48 installs    9.5s  cpu 9%  stall 1.9 ms, 0.0% late
+    [169/180] DNVR-KSCY    #103 proposed  48 installs    9.5s  cpu 9%  stall 2.0 ms, 0.0% late
+    [170/180] DNVR-KSCY    #163 controls  46 installs    9.2s  cpu 9%  stall 2.1 ms, 0.0% late
+    [171/180] DNVR-KSCY    #110 proposed  48 installs    9.5s  cpu 9%  stall 2.2 ms, 0.0% late
+    [172/180] DNVR-KSCY    #62  proposed  48 installs    9.5s  cpu 9%  stall 2.1 ms, 0.0% late
+    [173/180] DNVR-KSCY    #67  proposed  48 installs    9.5s  cpu 9%  stall 2.0 ms, 0.0% late
+    [174/180] DNVR-KSCY    #154 controls  46 installs    9.2s  cpu 8%  stall 2.0 ms, 0.0% late
+    [175/180] DNVR-KSCY    #10  sr        54 installs    9.9s  cpu 10%  stall 5.4 ms, 0.0% late
+    [176/180] DNVR-KSCY    #157 controls  46 installs    9.2s  cpu 8%  stall 2.2 ms, 0.0% late
+    [177/180] DNVR-KSCY    #153 controls  46 installs    9.2s  cpu 8%  stall 1.9 ms, 0.0% late
+    [178/180] DNVR-KSCY    #20  sr        54 installs    9.9s  cpu 9%  stall 2.2 ms, 0.0% late
+    [179/180] DNVR-KSCY    #79  proposed  48 installs    9.5s  cpu 8%  stall 1.9 ms, 0.0% late
+    [180/180] DNVR-KSCY    #72  proposed  48 installs    9.5s  cpu 9%  stall 2.0 ms, 0.0% late
+
+    180 of 180 episodes completed
+    1 flagged — recorded, not replaced
+
+  written  study/outputs/episodes-compare.csv  capture/compare/<failure>/<trial>.log, .probe, .frr, .hold, .wrap, .sr
+
+(.venv) ubuntuos@ubuntuos-VMware-Virtual-Platform:~/Masters-Thesis$ python src/campaign.py --phase compare --failure LOSA-SNVA,IPLS-KSCY,CHIN-IPLS --bench-max 13.5
+
+  Phase 3 — measurement campaign, spec c9731ff146e1
+
+    data: main study (study/outputs, study/capture)
+    Objective 1, compare: 135 episodes (LOSA-SNVA 45, IPLS-KSCY 45, CHIN-IPLS 45)
+    arms mixed, every timer 7.93 ms: LOSA-SNVA sr 30, controls 15; IPLS-KSCY sr 30, controls 15; CHIN-IPLS sr 30, controls 15
+    order randomised from the project seed
+    first eight: IPLS-KSCY#31, CHIN-IPLS#4, IPLS-KSCY#13, CHIN-IPLS#5, CHIN-IPLS#25, LOSA-SNVA#1, LOSA-SNVA#10, LOSA-SNVA#9
+    cpu benchmark 9.87 ms; an episode over 1.5 times that is flagged slow
+    session header study/outputs/session-compare-20261108T173514Z.txt
+    [  1/135] IPLS-KSCY    #31  controls  48 installs    9.5s  cpu 9%  stall 1.9 ms, 0.0% late
+    [  2/135] CHIN-IPLS    #4   sr        34 installs   10.5s  cpu 11%  stall 1.9 ms, 0.0% late
+    [  3/135] IPLS-KSCY    #13  sr        56 installs    9.9s  cpu 10%  stall 7.0 ms, 0.0% late
+    [  4/135] CHIN-IPLS    #5   sr        34 installs   10.0s  cpu 10%  stall 2.0 ms, 0.0% late
+    [  5/135] CHIN-IPLS    #25  sr        34 installs   10.0s  cpu 10%  stall 5.6 ms, 0.0% late
+    [  6/135] LOSA-SNVA    #1   sr        18 installs    9.6s  cpu 10%  stall 2.0 ms, 0.0% late
+    [  7/135] LOSA-SNVA    #10  sr        18 installs    9.7s  cpu 9%  stall 2.0 ms, 0.0% late
+    [  8/135] LOSA-SNVA    #9   sr        18 installs    9.6s  cpu 10%  stall 2.1 ms, 0.0% late
+    [  9/135] LOSA-SNVA    #29  sr        18 installs    9.6s  cpu 10%  stall 1.9 ms, 0.0% late
+    [ 10/135] LOSA-SNVA    #12  sr        18 installs    9.6s  cpu 10%  stall 2.2 ms, 0.0% late
+    [ 11/135] LOSA-SNVA    #34  controls  14 installs    9.3s  cpu 10%  stall 1.9 ms, 0.0% late
+    [ 12/135] CHIN-IPLS    #6   sr        34 installs   10.1s  cpu 11%  stall 10.0 ms, 0.0% late
+    [ 13/135] LOSA-SNVA    #8   sr        18 installs    9.6s  cpu 10%  stall 2.3 ms, 0.0% late
+    [ 14/135] LOSA-SNVA    #35  controls  14 installs    9.2s  cpu 8%  stall 1.9 ms, 0.0% late
+    [ 15/135] CHIN-IPLS    #9   sr        34 installs   10.0s  cpu 10%  stall 2.0 ms, 0.0% late
+    [ 16/135] CHIN-IPLS    #44  controls  26 installs    9.2s  cpu 9%  stall 1.9 ms, 0.0% late
+    [ 17/135] IPLS-KSCY    #4   sr        56 installs   10.0s  cpu 10%  stall 1.9 ms, 0.0% late
+    [ 18/135] IPLS-KSCY    #5   sr        56 installs   10.0s  cpu 10%  stall 2.0 ms, 0.0% late
+    [ 19/135] LOSA-SNVA    #21  sr        18 installs    9.6s  cpu 9%  stall 2.2 ms, 0.0% late
+    [ 20/135] LOSA-SNVA    #5   sr        18 installs    9.6s  cpu 10%  stall 2.2 ms, 0.1% late
+    [ 21/135] IPLS-KSCY    #16  sr        56 installs    9.9s  cpu 9%  stall 2.1 ms, 0.0% late
+    [ 22/135] CHIN-IPLS    #27  sr        34 installs   10.0s  cpu 10%  stall 4.3 ms, 0.1% late
+    [ 23/135] LOSA-SNVA    #16  sr        18 installs    9.6s  cpu 9%  stall 1.9 ms, 0.0% late
+    [ 24/135] IPLS-KSCY    #24  sr        56 installs   10.0s  cpu 10%  stall 1.9 ms, 0.0% late
+    [ 25/135] CHIN-IPLS    #13  sr        34 installs   10.0s  cpu 10%  stall 5.8 ms, 0.0% late
+    [ 26/135] IPLS-KSCY    #27  sr        56 installs   10.0s  cpu 10%  stall 2.0 ms, 0.0% late
+    [ 27/135] CHIN-IPLS    #2   sr        34 installs    9.9s  cpu 10%  stall 9.1 ms, 0.0% late
+    [ 28/135] CHIN-IPLS    #30  controls  26 installs    9.2s  cpu 8%  stall 9.9 ms, 0.0% late
+    [ 29/135] LOSA-SNVA    #30  controls  14 installs    9.2s  cpu 9%  stall 2.0 ms, 0.0% late
+    [ 30/135] LOSA-SNVA    #42  controls  14 installs    9.3s  cpu 9%  stall 2.0 ms, 0.0% late
+    [ 31/135] IPLS-KSCY    #10  sr        56 installs    9.9s  cpu 10%  stall 2.6 ms, 0.0% late
+    [ 32/135] CHIN-IPLS    #18  sr        34 installs   10.0s  cpu 10%  stall 2.0 ms, 0.0% late
+    [ 33/135] CHIN-IPLS    #1   sr        34 installs    9.9s  cpu 10%  stall 2.0 ms, 0.0% late
+    [ 34/135] LOSA-SNVA    #14  sr        18 installs    9.6s  cpu 9%  stall 1.9 ms, 0.0% late
+    [ 35/135] IPLS-KSCY    #33  controls  48 installs    9.3s  cpu 8%  stall 2.2 ms, 0.1% late
+    [ 36/135] CHIN-IPLS    #16  sr        34 installs   10.0s  cpu 10%  stall 4.1 ms, 0.0% late
+    [ 37/135] LOSA-SNVA    #2   sr        18 installs    9.6s  cpu 9%  stall 2.0 ms, 0.0% late
+    [ 38/135] IPLS-KSCY    #29  sr        56 installs   10.0s  cpu 10%  stall 5.0 ms, 0.0% late
+    [ 39/135] IPLS-KSCY    #0   sr        56 installs   10.0s  cpu 10%  stall 10.7 ms, 0.0% late
+    [ 40/135] LOSA-SNVA    #7   sr        18 installs    9.6s  cpu 10%  stall 1.8 ms, 0.0% late
+    [ 41/135] LOSA-SNVA    #20  sr        18 installs    9.6s  cpu 9%  stall 1.9 ms, 0.0% late
+    [ 42/135] CHIN-IPLS    #3   sr        34 installs   10.0s  cpu 10%  stall 7.7 ms, 0.1% late
+    [ 43/135] LOSA-SNVA    #36  controls  14 installs    9.2s  cpu 9%  stall 2.2 ms, 0.0% late
+    [ 44/135] LOSA-SNVA    #18  sr        18 installs    9.6s  cpu 10%  stall 2.0 ms, 0.0% late
+    [ 45/135] CHIN-IPLS    #37  controls  26 installs    9.3s  cpu 8%  stall 1.9 ms, 0.0% late
+    [ 46/135] LOSA-SNVA    #40  controls  14 installs    9.3s  cpu 10%  stall 2.1 ms, 0.0% late
+    [ 47/135] CHIN-IPLS    #0   sr        34 installs   10.0s  cpu 10%  stall 3.4 ms, 0.0% late
+    [ 48/135] LOSA-SNVA    #33  controls  14 installs    9.2s  cpu 9%  stall 1.9 ms, 0.0% late
+    [ 49/135] LOSA-SNVA    #4   sr        18 installs    9.6s  cpu 10%  stall 2.2 ms, 0.0% late
+    [ 50/135] IPLS-KSCY    #7   sr        56 installs   10.0s  cpu 10%  stall 9.7 ms, 0.0% late
+    [ 51/135] IPLS-KSCY    #25  sr        56 installs    9.9s  cpu 10%  stall 2.1 ms, 0.0% late
+    [ 52/135] LOSA-SNVA    #24  sr        18 installs    9.6s  cpu 9%  stall 2.2 ms, 0.0% late
+    [ 53/135] CHIN-IPLS    #43  controls  26 installs    9.2s  cpu 9%  stall 1.9 ms, 0.0% late
+    [ 54/135] LOSA-SNVA    #25  sr        18 installs    9.6s  cpu 10%  stall 1.9 ms, 0.0% late
+    [ 55/135] CHIN-IPLS    #12  sr        34 installs    9.9s  cpu 10%  stall 7.5 ms, 0.1% late
+    [ 56/135] CHIN-IPLS    #34  controls  26 installs    9.2s  cpu 9%  stall 8.1 ms, 0.1% late
+    [ 57/135] IPLS-KSCY    #17  sr        56 installs   10.0s  cpu 10%  stall 5.3 ms, 0.0% late
+    [ 58/135] LOSA-SNVA    #27  sr        18 installs    9.6s  cpu 10%  stall 2.2 ms, 0.0% late
+    [ 59/135] CHIN-IPLS    #19  sr        34 installs    9.9s  cpu 10%  stall 1.9 ms, 0.0% late
+    [ 60/135] LOSA-SNVA    #28  sr        18 installs    9.6s  cpu 9%  stall 2.2 ms, 0.0% late
+    [ 61/135] CHIN-IPLS    #10  sr        34 installs   10.0s  cpu 10%  stall 5.0 ms, 0.0% late
+    [ 62/135] CHIN-IPLS    #28  sr        34 installs    9.9s  cpu 10%  stall 5.2 ms, 0.0% late
+    [ 63/135] LOSA-SNVA    #13  sr        18 installs    9.6s  cpu 10%  stall 1.9 ms, 0.0% late
+    [ 64/135] CHIN-IPLS    #35  controls  26 installs    9.2s  cpu 9%  stall 1.9 ms, 0.0% late
+    [ 65/135] IPLS-KSCY    #43  controls  48 installs    9.3s  cpu 9%  stall 2.0 ms, 0.0% late
+    [ 66/135] CHIN-IPLS    #32  controls  26 installs    9.3s  cpu 9%  stall 1.8 ms, 0.0% late
+    [ 67/135] IPLS-KSCY    #15  sr        56 installs   10.0s  cpu 10%  stall 2.2 ms, 0.1% late
+    [ 68/135] LOSA-SNVA    #6   sr        18 installs    9.6s  cpu 9%  stall 10.1 ms, 0.0% late
+    [ 69/135] IPLS-KSCY    #42  controls  48 installs    9.2s  cpu 9%  stall 1.9 ms, 0.0% late
+    [ 70/135] LOSA-SNVA    #22  sr        18 installs    9.6s  cpu 10%  stall 2.0 ms, 0.0% late
+    [ 71/135] CHIN-IPLS    #22  sr        34 installs   10.1s  cpu 10%  stall 7.3 ms, 0.0% late
+    [ 72/135] LOSA-SNVA    #38  controls  14 installs    9.2s  cpu 9%  stall 2.1 ms, 0.0% late
+    [ 73/135] CHIN-IPLS    #36  controls  26 installs    9.2s  cpu 9%  stall 2.2 ms, 0.0% late
+    [ 74/135] LOSA-SNVA    #44  controls  14 installs    9.3s  cpu 9%  stall 1.9 ms, 0.0% late
+    [ 75/135] CHIN-IPLS    #7   sr        34 installs   10.0s  cpu 9%  stall 9.2 ms, 0.0% late
+    [ 76/135] LOSA-SNVA    #31  controls  14 installs    9.2s  cpu 9%  stall 2.2 ms, 0.0% late
+    [ 77/135] IPLS-KSCY    #44  controls  48 installs    9.2s  cpu 8%  stall 2.6 ms, 0.0% late
+    [ 78/135] IPLS-KSCY    #30  controls  48 installs    9.2s  cpu 8%  stall 1.8 ms, 0.0% late
+    [ 79/135] IPLS-KSCY    #9   sr        56 installs   10.0s  cpu 10%  stall 3.6 ms, 0.1% late
+    [ 80/135] LOSA-SNVA    #15  sr        18 installs    9.6s  cpu 10%  stall 1.9 ms, 0.0% late
+    [ 81/135] CHIN-IPLS    #26  sr        34 installs    9.9s  cpu 10%  stall 9.7 ms, 0.1% late
+    [ 82/135] IPLS-KSCY    #40  controls  48 installs    9.3s  cpu 10%  stall 1.9 ms, 0.0% late
+    [ 83/135] IPLS-KSCY    #19  sr        56 installs    9.9s  cpu 10%  stall 1.9 ms, 0.0% late
+    [ 84/135] CHIN-IPLS    #41  controls  26 installs    9.2s  cpu 8%  stall 2.1 ms, 0.0% late
+    [ 85/135] IPLS-KSCY    #23  sr        56 installs    9.9s  cpu 9%  stall 2.2 ms, 0.0% late
+    [ 86/135] IPLS-KSCY    #41  controls  48 installs    9.2s  cpu 8%  stall 2.3 ms, 0.0% late
+    [ 87/135] CHIN-IPLS    #39  controls  26 installs    9.2s  cpu 8%  stall 2.0 ms, 0.0% late
+    [ 88/135] IPLS-KSCY    #38  controls  48 installs    9.3s  cpu 9%  stall 2.1 ms, 0.0% late
+    [ 89/135] LOSA-SNVA    #11  sr        18 installs    9.6s  cpu 9%  stall 2.1 ms, 0.0% late
+    [ 90/135] LOSA-SNVA    #32  controls  14 installs    9.3s  cpu 9%  stall 1.9 ms, 0.0% late
+    [ 91/135] IPLS-KSCY    #11  sr        56 installs    9.9s  cpu 10%  stall 1.9 ms, 0.0% late
+    [ 92/135] IPLS-KSCY    #18  sr        56 installs    9.9s  cpu 10%  stall 2.0 ms, 0.0% late
+    [ 93/135] CHIN-IPLS    #38  controls  26 installs    9.2s  cpu 9%  stall 2.5 ms, 0.0% late
+    [ 94/135] CHIN-IPLS    #33  controls  26 installs    9.2s  cpu 10%  stall 1.9 ms, 0.0% late
+    [ 95/135] IPLS-KSCY    #34  controls  48 installs    9.2s  cpu 9%  stall 1.9 ms, 0.0% late
+    [ 96/135] IPLS-KSCY    #3   sr        56 installs   10.0s  cpu 10%  stall 2.2 ms, 0.0% late
+    [ 97/135] LOSA-SNVA    #19  sr        18 installs    9.6s  cpu 10%  stall 5.4 ms, 0.0% late
+    [ 98/135] CHIN-IPLS    #31  controls  26 installs    9.2s  cpu 9%  stall 2.3 ms, 0.0% late
+    [ 99/135] LOSA-SNVA    #37  controls  14 installs    9.2s  cpu 9%  stall 2.0 ms, 0.0% late
+    [100/135] CHIN-IPLS    #23  sr        34 installs    9.9s  cpu 10%  stall 2.0 ms, 0.0% late
+    [101/135] IPLS-KSCY    #2   sr        56 installs    9.9s  cpu 10%  stall 2.0 ms, 0.0% late
+    [102/135] CHIN-IPLS    #40  controls  26 installs    9.2s  cpu 9%  stall 2.7 ms, 0.0% late
+    [103/135] IPLS-KSCY    #14  sr        56 installs    9.9s  cpu 10%  stall 2.2 ms, 0.0% late
+    [104/135] IPLS-KSCY    #37  controls  48 installs    9.3s  cpu 9%  stall 2.2 ms, 0.1% late
+    [105/135] LOSA-SNVA    #43  controls  14 installs    9.2s  cpu 9%  stall 1.9 ms, 0.0% late
+    [106/135] CHIN-IPLS    #14  sr        34 installs   10.0s  cpu 10%  stall 2.3 ms, 0.0% late
+    [107/135] LOSA-SNVA    #41  controls  14 installs    9.3s  cpu 9%  stall 2.1 ms, 0.0% late
+    [108/135] CHIN-IPLS    #42  controls  26 installs    9.2s  cpu 9%  stall 1.8 ms, 0.0% late
+    [109/135] LOSA-SNVA    #39  controls  14 installs    9.2s  cpu 9%  stall 2.2 ms, 0.0% late
+    [110/135] LOSA-SNVA    #3   sr        18 installs    9.6s  cpu 10%  stall 1.8 ms, 0.0% late
+    [111/135] IPLS-KSCY    #12  sr        56 installs   10.0s  cpu 10%  stall 2.9 ms, 0.1% late
+    [112/135] IPLS-KSCY    #22  sr        56 installs   10.0s  cpu 10%  stall 7.7 ms, 0.0% late
+    [113/135] CHIN-IPLS    #8   sr        34 installs    9.9s  cpu 10%  stall 5.3 ms, 0.0% late
+    [114/135] IPLS-KSCY    #26  sr        56 installs    9.9s  cpu 10%  stall 8.5 ms, 0.0% late
+    [115/135] IPLS-KSCY    #1   sr        56 installs    9.9s  cpu 10%  stall 2.2 ms, 0.0% late
+    [116/135] IPLS-KSCY    #36  controls  48 installs    9.2s  cpu 9%  stall 2.2 ms, 0.0% late
+    [117/135] IPLS-KSCY    #32  controls  48 installs    9.2s  cpu 9%  stall 1.8 ms, 0.0% late
+    [118/135] LOSA-SNVA    #23  sr        18 installs    9.6s  cpu 10%  stall 2.1 ms, 0.0% late
+    [119/135] IPLS-KSCY    #20  sr        56 installs   10.0s  cpu 10%  stall 2.9 ms, 0.0% late
+    [120/135] IPLS-KSCY    #39  controls  48 installs    9.2s  cpu 8%  stall 1.9 ms, 0.0% late
+    [121/135] CHIN-IPLS    #11  sr        34 installs    9.9s  cpu 10%  stall 7.1 ms, 0.1% late
+    [122/135] LOSA-SNVA    #17  sr        18 installs    9.6s  cpu 10%  stall 1.9 ms, 0.0% late
+    [123/135] IPLS-KSCY    #6   sr        56 installs   10.0s  cpu 10%  stall 7.4 ms, 0.0% late
+    [124/135] CHIN-IPLS    #24  sr        34 installs    9.9s  cpu 10%  stall 7.1 ms, 0.0% late
+    [125/135] CHIN-IPLS    #20  sr        34 installs    9.9s  cpu 10%  stall 2.0 ms, 0.0% late
+    [126/135] CHIN-IPLS    #15  sr        34 installs   10.0s  cpu 10%  stall 2.0 ms, 0.0% late
+    [127/135] IPLS-KSCY    #8   sr        56 installs   10.0s  cpu 9%  stall 5.3 ms, 0.0% late
+    [128/135] CHIN-IPLS    #29  sr        34 installs    9.9s  cpu 10%  stall 2.1 ms, 0.0% late
+    [129/135] CHIN-IPLS    #17  sr        34 installs   10.0s  cpu 10%  stall 2.0 ms, 0.0% late
+    [130/135] LOSA-SNVA    #0   sr        18 installs    9.6s  cpu 10%  stall 1.8 ms, 0.0% late
+    [131/135] IPLS-KSCY    #28  sr        56 installs   10.0s  cpu 10%  stall 7.7 ms, 0.0% late
+    [132/135] LOSA-SNVA    #26  sr        18 installs    9.6s  cpu 10%  stall 2.3 ms, 0.0% late
+    [133/135] IPLS-KSCY    #21  sr        56 installs   10.0s  cpu 10%  stall 2.2 ms, 0.1% late
+    [134/135] CHIN-IPLS    #21  sr        34 installs    9.9s  cpu 10%  stall 2.1 ms, 0.0% late
+    [135/135] IPLS-KSCY    #35  controls  48 installs    9.2s  cpu 9%  stall 2.0 ms, 0.0% late
+
+    135 of 135 episodes completed
+
+  written  study/outputs/episodes-compare.csv  capture/compare/<failure>/<trial>.log, .probe, .frr, .hold, .wrap, .sr
+
+(.venv) ubuntuos@ubuntuos-VMware-Virtual-Platform:~/Masters-Thesis$ python src/compare_eval.py --process
+python src/compare_eval.py
+
+315 of 315 episodes complete
+  written /home/ubuntuos/Masters-Thesis/study/outputs/compare_timers.csv
+  episodes with isisd over 2 ms late, or a probe over 5 ms late near the failure (70):   2 CHIN-IPLS 004 isisd 0.9 probe 8.1;   3 IPLS-KSCY 013 isisd 1.3 probe 5.7;   4 CHIN-IPLS 005 isisd 0.9 probe 5.1;   5 CHIN-IPLS 025 isisd 0.5 probe 8.5;  12 CHIN-IPLS 006 isisd 0.0 probe 6.1;  17 IPLS-KSCY 004 isisd 0.0 probe 6.7;  21 IPLS-KSCY 016 isisd 0.9 probe 5.1;  25 CHIN-IPLS 013 isisd 0.5 probe 10.6;  26 IPLS-KSCY 027 isisd 0.7 probe 5.8;  27 CHIN-IPLS 002 isisd 0.6 probe 7.8;  32 CHIN-IPLS 018 isisd 0.6 probe 5.3;  33 CHIN-IPLS 001 isisd 0.9 probe 8.0;  38 IPLS-KSCY 029 isisd 0.0 probe 8.9;  39 IPLS-KSCY 000 isisd 0.6 probe 8.1;  41 LOSA-SNVA 020 isisd 0.6 probe 7.5;  42 CHIN-IPLS 003 isisd 0.3 probe 11.6;  50 IPLS-KSCY 007 isisd 0.5 probe 11.0;  55 CHIN-IPLS 012 isisd 0.4 probe 7.9;  59 CHIN-IPLS 019 isisd 0.6 probe 6.4;  62 CHIN-IPLS 028 isisd 1.5 probe 6.9;  67 IPLS-KSCY 015 isisd 1.1 probe 5.4;  71 CHIN-IPLS 022 isisd 1.0 probe 8.8;  75 CHIN-IPLS 007 isisd 0.6 probe 7.2;  85 IPLS-KSCY 023 isisd 0.8 probe 7.3;  91 IPLS-KSCY 011 isisd 0.0 probe 5.3; 100 CHIN-IPLS 023 isisd 0.2 probe 5.3; 101 IPLS-KSCY 002 isisd 0.4 probe 5.0; 111 IPLS-KSCY 012 isisd 0.2 probe 5.2; 121 CHIN-IPLS 011 isisd 0.1 probe 5.6; 123 IPLS-KSCY 006 isisd 0.4 probe 6.4; 125 CHIN-IPLS 020 isisd 0.1 probe 6.9; 127 IPLS-KSCY 008 isisd 0.4 probe 7.3; 129 CHIN-IPLS 017 isisd 0.2 probe 6.7; DNVR-KSCY 003 isisd 0.4 probe 6.5; DNVR-KSCY 004 isisd 0.6 probe 5.7; DNVR-KSCY 005 isisd 0.0 probe 6.5; DNVR-KSCY 007 isisd 0.0 probe 8.5; DNVR-KSCY 009 isisd 0.0 probe 6.4; DNVR-KSCY 011 isisd 1.0 probe 6.7; DNVR-KSCY 012 isisd 0.2 probe 7.7 ...
+Campaign 7 (Exp. 6): 135 episodes, 135 kept; 0 without every mover's installation, 135 without a whole receiver log (not an exclusion, protocol 8.5); 135 evaluated
+
+  mean loop time per episode, ms (95%), and episodes with a loop
+  sr        LOSA-SNVA  n= 30  0.000 (0.000-0.000)  local 0, remote 0, any 0;
+  sr        IPLS-KSCY  n= 30  0.000 (0.000-0.000)  local 0, remote 0, any 0;
+  sr        CHIN-IPLS  n= 30  0.254 (0.000-0.726)  local 2, remote 0, any 2;
+  controls  LOSA-SNVA  n= 15  1.176 (0.573-1.844)  local 13, remote 0, any 13;
+  controls  IPLS-KSCY  n= 15  0.744 (0.376-1.153)  local 11, remote 0, any 11;
+  controls  CHIN-IPLS  n= 15  1.187 (0.427-2.175)  local 11, remote 0, any 11;
+
+  S1: SR avoidance, 2 of 90 episodes with a loop; upper bound 6.8% -> not met
+  S4: not measured (no receiver logs; withdrawn by protocol 8.5)
+  S5: 84 of 90 SR episodes with every locator path to time (93%) -> met; loopback paths to time in 0
+
+  reported without a criterion
+  sr        extra time before the final route, median 9.63 ms
+  controls  extra time before the final route, median 0.00 ms
+  SR helpers: latest path in after its router's installation, median 1.83 ms, max 11.72; out minus eta 0.94 to 11.25 ms
+
+  SR avoidance's helpers per failure (routers acting, SIDs per packet, header bytes)
+  DNVR-KSCY  4 routers, 8 temporary paths: DNVR 2 SID 80 B, LOSA 1 SID 64 B, SNVA 1 SID 64 B, STTL 2 SID 80 B
+  LOSA-SNVA  2 routers, 4 temporary paths: HSTN 1 SID 64 B, LOSA 2 SID 80 B
+  IPLS-KSCY  4 routers, 8 temporary paths: HSTN 1 SID 64 B, KSCY 2 SID 80 B, LOSA 1 SID 64 B, SNVA 2 SID 80 B
+  CHIN-IPLS  4 routers, 8 temporary paths: ATLA 1 SID 64 B, HSTN 1 SID 64 B, IPLS 1 SID 64 B, LOSA 1 SID 64 B
+
+  written  outputs/compare_results.csv, compare_report.txt
+(.venv) ubuntuos@ubuntuos-VMware-Virtual-Platform:~/Masters-Thesis$ cd ~/Masters-Thesis
+git status --short study/outputs
+?? study/outputs/compare_events.csv
+?? study/outputs/compare_events_segments.csv
+?? study/outputs/compare_report.txt
+?? study/outputs/compare_results.csv
+?? study/outputs/compare_timers.csv
+?? study/outputs/episodes-compare.csv
+?? study/outputs/session-compare-20261108T162609Z.txt
+?? study/outputs/session-compare-20261108T173514Z.txt
+(.venv) ubuntuos@ubuntuos-VMware-Virtual-Platform:~/Masters-Thesis$ git add study/outputs/episodes-compare*.csv
+git add study/outputs/session-compare-*.txt
+git add study/outputs/compare_*
+git commit -m "Campaign 7 (Exp. 6): episode logs, session headers, events, timers and results"
+git status --short study/outputs
+git log --oneline -1
+[o1-two-set 7e50a3a] Campaign 7 (Exp. 6): episode logs, session headers, events, timers and results
+ 8 files changed, 4987 insertions(+)
+ create mode 100644 study/outputs/compare_events.csv
+ create mode 100644 study/outputs/compare_events_segments.csv
+ create mode 100644 study/outputs/compare_report.txt
+ create mode 100644 study/outputs/compare_results.csv
+ create mode 100644 study/outputs/compare_timers.csv
+ create mode 100644 study/outputs/episodes-compare.csv
+ create mode 100644 study/outputs/session-compare-20261108T162609Z.txt
+ create mode 100644 study/outputs/session-compare-20261108T173514Z.txt
+7e50a3a (HEAD -> o1-two-set) Campaign 7 (Exp. 6): episode logs, session headers, events, timers and results
+(.venv) ubuntuos@ubuntuos-VMware-Virtual-Platform:~/Masters-Thesis$ tar czf ~/capture-compare.tgz study/capture/compare
+ls -lh ~/capture-compare.tgz
+-rw-rw-r-- 1 ubuntuos ubuntuos 38M Nov  8 19:32 /home/ubuntuos/capture-compare.tgz
+(.venv) ubuntuos@ubuntuos-VMware-Virtual-Platform:~/Masters-Thesis$ cat study/outputs/compare_report.txt
+##!spec_sha256=c9731ff146e1990eb2f1ee6486b11af9126eb852dd55e7ba665b123b818eebc7
+##!code_commit=22017e5
+##!code_dirty=True
+##!seed=20260819
+##!python=3.14.4
+##!networkx=3.6.1
+##!generated_utc=2026-11-08T18:29:36+00:00
+Campaign 7 (Exp. 6): 135 episodes, 135 kept; 0 without every mover's installation, 135 without a whole receiver log (not an exclusion, protocol 8.5); 135 evaluated
+
+  mean loop time per episode, ms (95%), and episodes with a loop
+  sr        LOSA-SNVA  n= 30  0.000 (0.000-0.000)  local 0, remote 0, any 0;
+  sr        IPLS-KSCY  n= 30  0.000 (0.000-0.000)  local 0, remote 0, any 0;
+  sr        CHIN-IPLS  n= 30  0.254 (0.000-0.726)  local 2, remote 0, any 2;
+  controls  LOSA-SNVA  n= 15  1.176 (0.573-1.844)  local 13, remote 0, any 13;
+  controls  IPLS-KSCY  n= 15  0.744 (0.376-1.153)  local 11, remote 0, any 11;
+  controls  CHIN-IPLS  n= 15  1.187 (0.427-2.175)  local 11, remote 0, any 11;
+
+  S1: SR avoidance, 2 of 90 episodes with a loop; upper bound 6.8% -> not met
+  S4: not measured (no receiver logs; withdrawn by protocol 8.5)
+  S5: 84 of 90 SR episodes with every locator path to time (93%) -> met; loopback paths to time in 0
+
+  reported without a criterion
+  sr        extra time before the final route, median 9.63 ms
+  controls  extra time before the final route, median 0.00 ms
+  SR helpers: latest path in after its router's installation, median 1.83 ms, max 11.72; out minus eta 0.94 to 11.25 ms
+
+  SR avoidance's helpers per failure (routers acting, SIDs per packet, header bytes)
+  DNVR-KSCY  4 routers, 8 temporary paths: DNVR 2 SID 80 B, LOSA 1 SID 64 B, SNVA 1 SID 64 B, STTL 2 SID 80 B
+  LOSA-SNVA  2 routers, 4 temporary paths: HSTN 1 SID 64 B, LOSA 2 SID 80 B
+  IPLS-KSCY  4 routers, 8 temporary paths: HSTN 1 SID 64 B, KSCY 2 SID 80 B, LOSA 1 SID 64 B, SNVA 2 SID 80 B
+  CHIN-IPLS  4 routers, 8 temporary paths: ATLA 1 SID 64 B, HSTN 1 SID 64 B, IPLS 1 SID 64 B, LOSA 1 SID 64 B

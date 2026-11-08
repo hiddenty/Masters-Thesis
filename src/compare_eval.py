@@ -59,6 +59,23 @@ BOOT = 4000
 # protocol 8.5 (8 Nov 2026): campaign 7 runs without the stream, so a missing
 # receiver log no longer excludes an episode and S4 is not measured
 STREAM_REQUIRED = False
+# Session 1's log was overwritten by session 2's (both started at position 1 of
+# episodes-compare.csv); analysis/exp6/rebuild_session1.py rebuilt it from the
+# session's terminal output, the seeded order and the captures.
+LOGS = ("episodes-compare-session1.csv", "episodes-compare.csv")
+
+
+def load(outputs: Path = OUT):
+    """Both sessions' episodes, with their log rows keyed (failure, trial)."""
+    ss = tuple((f"{SESSION}-{k}", 1, name, f"{SESSION}_events.csv", f"{SESSION}_events_segments.csv",
+                f"{SESSION}_timers.csv") for k, name in enumerate(LOGS, start=1) if (outputs / name).exists())
+    eps = [HE.E.Episode(**vars(e)) for e in C.load(outputs, ss)]
+    log = {}
+    for sess in ss:
+        _, rows = P.read_csv(outputs / sess[2])
+        for r in rows:
+            log[(r["failure"], int(r["trial"]))] = dict(r, session=sess[0])
+    return eps, log, [sess[2] for sess in ss]
 WINDOW_MS = 6000.0                  # campaign.CONVERGE_S: the helpers are cleaned up after it
 
 
@@ -321,7 +338,7 @@ def evaluate(rows: list[dict], rng) -> tuple[str, list[dict]]:
 
 
 def report(outputs: Path = OUT) -> tuple[str, list[dict]]:
-    eps, log = HE.load(outputs, SESSION)
+    eps, log, logs = load(outputs)
     kept = C.subsets(eps)["kept"]
     rows, no_stream, no_events = [], 0, 0
     for e in kept:
@@ -338,13 +355,15 @@ def report(outputs: Path = OUT) -> tuple[str, list[dict]]:
                 continue
             st = {"sent": "", "received": "", "lost": None, "dup": None, "reordered": None,
                   "delay_med_ms": "", "delay_max_ms": ""}
-        rows.append({**r, **st, "arm": arm, "failure": e.failure, "trial": e.trial})
+        rows.append({**r, **st, "arm": arm, "failure": e.failure, "trial": e.trial,
+                     "session": lr.get("session", "")})
     rng = np.random.default_rng(C.SEED)
     text, out = evaluate(rows, rng)
-    head = (f"Campaign 7 (Exp. 6): {len(eps)} episodes, {len(kept)} kept; {no_events} without every mover's "
+    head = (f"Episode logs: {', '.join(logs)}\n"
+            f"Campaign 7 (Exp. 6): {len(eps)} episodes, {len(kept)} kept; {no_events} without every mover's "
             f"installation, {no_stream} without a whole receiver log"
             f"{'' if STREAM_REQUIRED else ' (not an exclusion, protocol 8.5)'}; {len(rows)} evaluated\n\n")
-    return head + text, out
+    return head + text, out, rows
 
 
 def process() -> int:
@@ -391,12 +410,14 @@ def main(argv=None) -> int:
     if not rec.exists():
         print(f"{rec} is missing: the record must be written before the run")
         return 2
-    text, rows = report(OUT)
+    text, rows, per_episode = report(OUT)
     print(text, end="")
     if not a.no_write and rows:
         P.write_csv(OUT / "compare_results.csv", rows)
+        keys = list(dict.fromkeys(k for r in per_episode for k in r))
+        P.write_csv(OUT / "compare_episodes.csv", per_episode, fieldnames=keys)
         P.write_text(OUT / "compare_report.txt", text, comment="#")
-        print("\n  written  outputs/compare_results.csv, compare_report.txt")
+        print("\n  written  outputs/compare_results.csv, compare_episodes.csv, compare_report.txt")
     return 0
 
 

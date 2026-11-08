@@ -1,28 +1,37 @@
 ##!spec_sha256=c9731ff146e1990eb2f1ee6486b11af9126eb852dd55e7ba665b123b818eebc7
-##!code_commit=22017e5
+##!code_commit=925c0c3
 ##!code_dirty=True
 ##!seed=20260819
 ##!python=3.14.4
 ##!networkx=3.6.1
-##!generated_utc=2026-11-08T18:29:36+00:00
-Campaign 7 (Exp. 6): 135 episodes, 135 kept; 0 without every mover's installation, 135 without a whole receiver log (not an exclusion, protocol 8.5); 135 evaluated
+##!generated_utc=2026-11-08T19:10:23+00:00
+Episode logs: episodes-compare-session1.csv, episodes-compare.csv
+Campaign 7 (Exp. 6): 315 episodes, 314 kept; 0 without every mover's installation, 314 without a whole receiver log (not an exclusion, protocol 8.5); 314 evaluated
 
   mean loop time per episode, ms (95%), and episodes with a loop
+  sr        DNVR-KSCY  n= 59  0.085 (0.000-0.256)  local 0, remote 2, any 2;
   sr        LOSA-SNVA  n= 30  0.000 (0.000-0.000)  local 0, remote 0, any 0;
   sr        IPLS-KSCY  n= 30  0.000 (0.000-0.000)  local 0, remote 0, any 0;
   sr        CHIN-IPLS  n= 30  0.254 (0.000-0.726)  local 2, remote 0, any 2;
-  controls  LOSA-SNVA  n= 15  1.176 (0.573-1.844)  local 13, remote 0, any 13;
-  controls  IPLS-KSCY  n= 15  0.744 (0.376-1.153)  local 11, remote 0, any 11;
-  controls  CHIN-IPLS  n= 15  1.187 (0.427-2.175)  local 11, remote 0, any 11;
+  proposed  DNVR-KSCY  n= 60  0.000 (0.000-0.000)  local 0, remote 0, any 0;
+  rfc8333   DNVR-KSCY  n= 30  0.573 (0.338-0.839)  local 0, remote 17, any 17;
+  controls  DNVR-KSCY  n= 30  1.581 (1.251-1.914)  local 24, remote 16, any 29;
+  controls  LOSA-SNVA  n= 15  1.176 (0.601-1.819)  local 13, remote 0, any 13;
+  controls  IPLS-KSCY  n= 15  0.744 (0.380-1.166)  local 11, remote 0, any 11;
+  controls  CHIN-IPLS  n= 15  1.187 (0.421-2.187)  local 11, remote 0, any 11;
 
-  S1: SR avoidance, 2 of 90 episodes with a loop; upper bound 6.8% -> not met
+  S1: SR avoidance, 4 of 149 episodes with a loop; upper bound 6.0% -> not met
+  S2: proposed at DNVR-KSCY, 0 of 60 with a loop; upper bound 4.9% -> met
+  S3: RFC 8333 alone at DNVR-KSCY, remote pair looped in 17 of 30 (57%, 95% 37%-75%) -> met
   S4: not measured (no receiver logs; withdrawn by protocol 8.5)
-  S5: 84 of 90 SR episodes with every locator path to time (93%) -> met; loopback paths to time in 0
+  S5: 136 of 149 SR episodes with every locator path to time (91%) -> met; loopback paths to time in 0
 
   reported without a criterion
-  sr        extra time before the final route, median 9.63 ms
+  sr        extra time before the final route, median 9.61 ms
+  proposed  extra time before the final route, median 9.54 ms
+  rfc8333   extra time before the final route, median 9.49 ms
   controls  extra time before the final route, median 0.00 ms
-  SR helpers: latest path in after its router's installation, median 1.83 ms, max 11.72; out minus eta 0.94 to 11.25 ms
+  SR helpers: latest path in after its router's installation, median 1.80 ms, max 11.75; out minus eta 0.94 to 11.25 ms
 
   SR avoidance's helpers per failure (routers acting, SIDs per packet, header bytes)
   DNVR-KSCY  4 routers, 8 temporary paths: DNVR 2 SID 80 B, LOSA 1 SID 64 B, SNVA 1 SID 64 B, STTL 2 SID 80 B
