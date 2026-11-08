@@ -1,14 +1,14 @@
 ##!spec_sha256=c9731ff146e1990eb2f1ee6486b11af9126eb852dd55e7ba665b123b818eebc7
-##!code_commit=369d857
+##!code_commit=06974e1
 ##!code_dirty=True
 ##!seed=20260819
 ##!python=3.14.4
 ##!networkx=3.6.1
-##!generated_utc=2026-11-08T16:09:04+00:00
+##!generated_utc=2026-11-08T16:11:26+00:00
 Campaign 7 (Exp. 6), written before its first episode (study/protocol.md, Section 8.1)
 
-protocol sha256  3a3260a3253e5639190a378dc08c260833581d191dcde406d8b8db031f7d9d32
-code commit      369d8576bb2d57cd8e87201f4b18f94fd6f345a1
+protocol sha256  55cc5055699b6e71dccddc9f760734a02fb24802da7a0f5dbb5a92885259514b
+code commit      06974e1471f2ec368d40b6429413f2a3d29365ac
 uncommitted      none
 timer            7.93 ms in every arm
 order stream     study:campaign:7:order
