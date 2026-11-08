@@ -56,6 +56,9 @@ S3_LOWER = 0.25
 S4_CUT = 0.95
 S5_SHARE = 0.90
 BOOT = 4000
+# protocol 8.5 (8 Nov 2026): campaign 7 runs without the stream, so a missing
+# receiver log no longer excludes an episode and S4 is not measured
+STREAM_REQUIRED = False
 WINDOW_MS = 6000.0                  # campaign.CONVERGE_S: the helpers are cleaned up after it
 
 
@@ -240,13 +243,13 @@ def evaluate(rows: list[dict], rng) -> tuple[str, list[dict]]:
                     continue
                 sm = HE.summary(rs, rng)
                 k = sum(r["any"] > 0 for r in rs)
-                loss = [r["lost"] for r in rs]
+                loss = [r["lost"] for r in rs if r["lost"] is not None] or [float("nan")]
                 row = {"arm": a, "failure": f, **sm, "looped": k, "upper95": upper95(k, len(rs)),
                        "loss_mean": float(np.mean(loss)), "valid": sum(bool(r["valid"]) for r in rs)}
                 out.append(row)
                 print(f"  {a:9} {f:10} n={len(rs):3d}  {sm['any_ms']:.3f} ({sm['any_lo']:.3f}-{sm['any_hi']:.3f})"
                       f"  local {sm['local_looped']}, remote {sm['remote_looped']}, any {k};"
-                      f"  stream loss {np.mean(loss):.1f} packets")
+                      + (f"  stream loss {np.mean(loss):.1f} packets" if not np.isnan(loss).all() else ""))
         print()
         sr = by["sr"]
         if sr:
@@ -269,8 +272,8 @@ def evaluate(rows: list[dict], rng) -> tuple[str, list[dict]]:
         cuts = []
         for a in ("sr", "proposed"):
             for s in (1, 2):
-                arm = [r["lost"] for r in by[a] if session_of(r["failure"]) == s]
-                ctl = [r["lost"] for r in by["controls"] if session_of(r["failure"]) == s]
+                arm = [r["lost"] for r in by[a] if session_of(r["failure"]) == s and r["lost"] is not None]
+                ctl = [r["lost"] for r in by["controls"] if session_of(r["failure"]) == s and r["lost"] is not None]
                 if not arm or not ctl:
                     continue
                 if np.mean(ctl) == 0:
@@ -283,6 +286,8 @@ def evaluate(rows: list[dict], rng) -> tuple[str, list[dict]]:
                       f"down {point:.1%} (95% {lo:.1%}-{hi:.1%})")
         if cuts:
             print(f"  S4 -> {'met' if all(cuts) else 'not met'}")
+        elif not any(r["lost"] is not None for r in rows):
+            print("  S4: not measured (no receiver logs; withdrawn by protocol 8.5)")
         if sr:
             v = sum(bool(r["valid"]) for r in sr)
             v1 = sum(bool(r["valid1"]) for r in sr)
@@ -295,10 +300,11 @@ def evaluate(rows: list[dict], rng) -> tuple[str, list[dict]]:
                 continue
             ex = [r["extra_ms"] for r in rs if r.get("extra_ms") not in ("", None)]
             dl = [r["delay_max_ms"] for r in rs if r.get("delay_max_ms") not in ("", None)]
-            print(f"  {a:9} extra time before the final route, median {np.median(ex) if ex else float('nan'):.2f} ms;"
-                  f" stream: lost {sum(r['lost'] for r in rs)}, reordered {sum(r['reordered'] for r in rs)},"
-                  f" duplicated {sum(r['dup'] for r in rs)}, worst delay "
-                  f"{max(dl) if dl else float('nan'):.2f} ms")
+            st = [r for r in rs if r["lost"] is not None]
+            print(f"  {a:9} extra time before the final route, median {np.median(ex) if ex else float('nan'):.2f} ms"
+                  + (f"; stream: lost {sum(r['lost'] for r in st)}, reordered {sum(r['reordered'] for r in st)},"
+                     f" duplicated {sum(r['dup'] for r in st)}, worst delay "
+                     f"{max(dl) if dl else float('nan'):.2f} ms" if st else ""))
         lag = [r["lag_max_ms"] for r in sr if r["lag_max_ms"] != ""]
         if lag:
             print(f"  SR helpers: latest path in after its router's installation, median {np.median(lag):.2f} ms, "
@@ -328,12 +334,16 @@ def report(outputs: Path = OUT) -> tuple[str, list[dict]]:
         st = stream(CAPTURE / e.failure / f"{e.trial:03d}.stream")
         if st is None:
             no_stream += 1
-            continue
+            if STREAM_REQUIRED:
+                continue
+            st = {"sent": "", "received": "", "lost": None, "dup": None, "reordered": None,
+                  "delay_med_ms": "", "delay_max_ms": ""}
         rows.append({**r, **st, "arm": arm, "failure": e.failure, "trial": e.trial})
     rng = np.random.default_rng(C.SEED)
     text, out = evaluate(rows, rng)
     head = (f"Campaign 7 (Exp. 6): {len(eps)} episodes, {len(kept)} kept; {no_events} without every mover's "
-            f"installation, {no_stream} without a whole receiver log; {len(rows)} evaluated\n\n")
+            f"installation, {no_stream} without a whole receiver log"
+            f"{'' if STREAM_REQUIRED else ' (not an exclusion, protocol 8.5)'}; {len(rows)} evaluated\n\n")
     return head + text, out
 
 

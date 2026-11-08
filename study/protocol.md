@@ -236,3 +236,7 @@ GEANT runs:
 
 - oFIB is removed from the comparison.
 - The rest of Section 5's replay comparison stands.
+
+### 8.5 Amendment of 8 Nov 2026, before campaign 7's first episode
+
+The 0.5 ms stream and its receiver were not built in time, so campaign 7 runs without them. Withdrawn with them: S4, the exclusion for a missing or cut-short receiver log, the 10 s stream check before the first episode, and the stream measures in the list reported without a criterion. Loops are still judged as in 8.1, from the route events with every helper's stamps applied, and the probes of campaigns 5 and 6 still run in every episode. Each arm's stream loss is taken instead from Analysis L's model at zero background load, where G2a ties it to the loop time, and is reported as modelled.
