@@ -1,0 +1,355 @@
+##!spec_sha256=c9731ff146e1990eb2f1ee6486b11af9126eb852dd55e7ba665b123b818eebc7
+##!code_commit=369d857
+##!code_dirty=True
+##!seed=20260819
+##!python=3.14.4
+##!networkx=3.6.1
+##!generated_utc=2026-11-08T16:09:04+00:00
+Campaign 7 (Exp. 6), written before its first episode (study/protocol.md, Section 8.1)
+
+protocol sha256  3a3260a3253e5639190a378dc08c260833581d191dcde406d8b8db031f7d9d32
+code commit      369d8576bb2d57cd8e87201f4b18f94fd6f345a1
+uncommitted      none
+timer            7.93 ms in every arm
+order stream     study:campaign:7:order
+
+design (episodes)
+  DNVR-KSCY  sr 60, proposed 60, rfc8333 30, controls 30
+  LOSA-SNVA  sr 30, controls 15
+  IPLS-KSCY  sr 30, controls 15
+  CHIN-IPLS  sr 30, controls 15
+
+SR avoidance's helpers
+  DNVR-KSCY  DNVR  plr   segs LOSA HSTN  2 SID, 80 B
+  DNVR-KSCY  LOSA  mover segs HSTN       1 SID, 64 B
+  DNVR-KSCY  SNVA  mover segs HSTN       1 SID, 64 B
+  DNVR-KSCY  STTL  mover segs LOSA HSTN  2 SID, 80 B
+  LOSA-SNVA  HSTN  mover segs DNVR       1 SID, 64 B
+  LOSA-SNVA  LOSA  plr   segs HSTN DNVR  2 SID, 80 B
+  IPLS-KSCY  HSTN  mover segs ATLA       1 SID, 64 B
+  IPLS-KSCY  KSCY  plr   segs HSTN ATLA  2 SID, 80 B
+  IPLS-KSCY  LOSA  mover segs ATLA       1 SID, 64 B
+  IPLS-KSCY  SNVA  mover segs HSTN ATLA  2 SID, 80 B
+  CHIN-IPLS  ATLA  mover segs NYCM       1 SID, 64 B
+  CHIN-IPLS  HSTN  mover segs NYCM       1 SID, 64 B
+  CHIN-IPLS  IPLS  plr   segs WASH       1 SID, 64 B
+  CHIN-IPLS  LOSA  mover segs NYCM       1 SID, 64 B
+
+session 1: 180 episodes, in order (position failure#trial arm)
+    1 DNVR-KSCY#032 sr
+    2 DNVR-KSCY#111 proposed
+    3 DNVR-KSCY#113 proposed
+    4 DNVR-KSCY#131 rfc8333
+    5 DNVR-KSCY#087 proposed
+    6 DNVR-KSCY#170 controls
+    7 DNVR-KSCY#013 sr
+    8 DNVR-KSCY#000 sr
+    9 DNVR-KSCY#171 controls
+   10 DNVR-KSCY#069 proposed
+   11 DNVR-KSCY#068 proposed
+   12 DNVR-KSCY#115 proposed
+   13 DNVR-KSCY#049 sr
+   14 DNVR-KSCY#127 rfc8333
+   15 DNVR-KSCY#046 sr
+   16 DNVR-KSCY#088 proposed
+   17 DNVR-KSCY#177 controls
+   18 DNVR-KSCY#009 sr
+   19 DNVR-KSCY#036 sr
+   20 DNVR-KSCY#084 proposed
+   21 DNVR-KSCY#164 controls
+   22 DNVR-KSCY#081 proposed
+   23 DNVR-KSCY#176 controls
+   24 DNVR-KSCY#133 rfc8333
+   25 DNVR-KSCY#026 sr
+   26 DNVR-KSCY#129 rfc8333
+   27 DNVR-KSCY#057 sr
+   28 DNVR-KSCY#071 proposed
+   29 DNVR-KSCY#159 controls
+   30 DNVR-KSCY#173 controls
+   31 DNVR-KSCY#109 proposed
+   32 DNVR-KSCY#039 sr
+   33 DNVR-KSCY#029 sr
+   34 DNVR-KSCY#047 sr
+   35 DNVR-KSCY#175 controls
+   36 DNVR-KSCY#031 sr
+   37 DNVR-KSCY#043 sr
+   38 DNVR-KSCY#108 proposed
+   39 DNVR-KSCY#156 controls
+   40 DNVR-KSCY#042 sr
+   41 DNVR-KSCY#118 proposed
+   42 DNVR-KSCY#112 proposed
+   43 DNVR-KSCY#105 proposed
+   44 DNVR-KSCY#172 controls
+   45 DNVR-KSCY#178 controls
+   46 DNVR-KSCY#018 sr
+   47 DNVR-KSCY#144 rfc8333
+   48 DNVR-KSCY#126 rfc8333
+   49 DNVR-KSCY#122 rfc8333
+   50 DNVR-KSCY#179 controls
+   51 DNVR-KSCY#094 proposed
+   52 DNVR-KSCY#050 sr
+   53 DNVR-KSCY#119 proposed
+   54 DNVR-KSCY#093 proposed
+   55 DNVR-KSCY#006 sr
+   56 DNVR-KSCY#101 proposed
+   57 DNVR-KSCY#076 proposed
+   58 DNVR-KSCY#028 sr
+   59 DNVR-KSCY#149 rfc8333
+   60 DNVR-KSCY#048 sr
+   61 DNVR-KSCY#086 proposed
+   62 DNVR-KSCY#137 rfc8333
+   63 DNVR-KSCY#120 rfc8333
+   64 DNVR-KSCY#136 rfc8333
+   65 DNVR-KSCY#102 proposed
+   66 DNVR-KSCY#143 rfc8333
+   67 DNVR-KSCY#123 rfc8333
+   68 DNVR-KSCY#024 sr
+   69 DNVR-KSCY#037 sr
+   70 DNVR-KSCY#130 rfc8333
+   71 DNVR-KSCY#023 sr
+   72 DNVR-KSCY#033 sr
+   73 DNVR-KSCY#025 sr
+   74 DNVR-KSCY#014 sr
+   75 DNVR-KSCY#077 proposed
+   76 DNVR-KSCY#051 sr
+   77 DNVR-KSCY#161 controls
+   78 DNVR-KSCY#125 rfc8333
+   79 DNVR-KSCY#083 proposed
+   80 DNVR-KSCY#151 controls
+   81 DNVR-KSCY#085 proposed
+   82 DNVR-KSCY#058 sr
+   83 DNVR-KSCY#015 sr
+   84 DNVR-KSCY#162 controls
+   85 DNVR-KSCY#158 controls
+   86 DNVR-KSCY#064 proposed
+   87 DNVR-KSCY#116 proposed
+   88 DNVR-KSCY#012 sr
+   89 DNVR-KSCY#056 sr
+   90 DNVR-KSCY#021 sr
+   91 DNVR-KSCY#035 sr
+   92 DNVR-KSCY#104 proposed
+   93 DNVR-KSCY#147 rfc8333
+   94 DNVR-KSCY#107 proposed
+   95 DNVR-KSCY#041 sr
+   96 DNVR-KSCY#168 controls
+   97 DNVR-KSCY#052 sr
+   98 DNVR-KSCY#134 rfc8333
+   99 DNVR-KSCY#132 rfc8333
+  100 DNVR-KSCY#030 sr
+  101 DNVR-KSCY#135 rfc8333
+  102 DNVR-KSCY#019 sr
+  103 DNVR-KSCY#106 proposed
+  104 DNVR-KSCY#139 rfc8333
+  105 DNVR-KSCY#017 sr
+  106 DNVR-KSCY#145 rfc8333
+  107 DNVR-KSCY#027 sr
+  108 DNVR-KSCY#141 rfc8333
+  109 DNVR-KSCY#092 proposed
+  110 DNVR-KSCY#016 sr
+  111 DNVR-KSCY#167 controls
+  112 DNVR-KSCY#005 sr
+  113 DNVR-KSCY#166 controls
+  114 DNVR-KSCY#089 proposed
+  115 DNVR-KSCY#090 proposed
+  116 DNVR-KSCY#150 controls
+  117 DNVR-KSCY#096 proposed
+  118 DNVR-KSCY#073 proposed
+  119 DNVR-KSCY#138 rfc8333
+  120 DNVR-KSCY#095 proposed
+  121 DNVR-KSCY#007 sr
+  122 DNVR-KSCY#022 sr
+  123 DNVR-KSCY#059 sr
+  124 DNVR-KSCY#160 controls
+  125 DNVR-KSCY#097 proposed
+  126 DNVR-KSCY#004 sr
+  127 DNVR-KSCY#054 sr
+  128 DNVR-KSCY#055 sr
+  129 DNVR-KSCY#063 proposed
+  130 DNVR-KSCY#053 sr
+  131 DNVR-KSCY#174 controls
+  132 DNVR-KSCY#114 proposed
+  133 DNVR-KSCY#098 proposed
+  134 DNVR-KSCY#040 sr
+  135 DNVR-KSCY#091 proposed
+  136 DNVR-KSCY#038 sr
+  137 DNVR-KSCY#165 controls
+  138 DNVR-KSCY#082 proposed
+  139 DNVR-KSCY#003 sr
+  140 DNVR-KSCY#078 proposed
+  141 DNVR-KSCY#066 proposed
+  142 DNVR-KSCY#001 sr
+  143 DNVR-KSCY#100 proposed
+  144 DNVR-KSCY#060 proposed
+  145 DNVR-KSCY#075 proposed
+  146 DNVR-KSCY#002 sr
+  147 DNVR-KSCY#065 proposed
+  148 DNVR-KSCY#140 rfc8333
+  149 DNVR-KSCY#124 rfc8333
+  150 DNVR-KSCY#099 proposed
+  151 DNVR-KSCY#128 rfc8333
+  152 DNVR-KSCY#045 sr
+  153 DNVR-KSCY#121 rfc8333
+  154 DNVR-KSCY#148 rfc8333
+  155 DNVR-KSCY#155 controls
+  156 DNVR-KSCY#117 proposed
+  157 DNVR-KSCY#074 proposed
+  158 DNVR-KSCY#011 sr
+  159 DNVR-KSCY#061 proposed
+  160 DNVR-KSCY#070 proposed
+  161 DNVR-KSCY#169 controls
+  162 DNVR-KSCY#152 controls
+  163 DNVR-KSCY#044 sr
+  164 DNVR-KSCY#008 sr
+  165 DNVR-KSCY#146 rfc8333
+  166 DNVR-KSCY#142 rfc8333
+  167 DNVR-KSCY#034 sr
+  168 DNVR-KSCY#080 proposed
+  169 DNVR-KSCY#103 proposed
+  170 DNVR-KSCY#163 controls
+  171 DNVR-KSCY#110 proposed
+  172 DNVR-KSCY#062 proposed
+  173 DNVR-KSCY#067 proposed
+  174 DNVR-KSCY#154 controls
+  175 DNVR-KSCY#010 sr
+  176 DNVR-KSCY#157 controls
+  177 DNVR-KSCY#153 controls
+  178 DNVR-KSCY#020 sr
+  179 DNVR-KSCY#079 proposed
+  180 DNVR-KSCY#072 proposed
+
+session 2: 135 episodes, in order (position failure#trial arm)
+    1 IPLS-KSCY#031 controls
+    2 CHIN-IPLS#004 sr
+    3 IPLS-KSCY#013 sr
+    4 CHIN-IPLS#005 sr
+    5 CHIN-IPLS#025 sr
+    6 LOSA-SNVA#001 sr
+    7 LOSA-SNVA#010 sr
+    8 LOSA-SNVA#009 sr
+    9 LOSA-SNVA#029 sr
+   10 LOSA-SNVA#012 sr
+   11 LOSA-SNVA#034 controls
+   12 CHIN-IPLS#006 sr
+   13 LOSA-SNVA#008 sr
+   14 LOSA-SNVA#035 controls
+   15 CHIN-IPLS#009 sr
+   16 CHIN-IPLS#044 controls
+   17 IPLS-KSCY#004 sr
+   18 IPLS-KSCY#005 sr
+   19 LOSA-SNVA#021 sr
+   20 LOSA-SNVA#005 sr
+   21 IPLS-KSCY#016 sr
+   22 CHIN-IPLS#027 sr
+   23 LOSA-SNVA#016 sr
+   24 IPLS-KSCY#024 sr
+   25 CHIN-IPLS#013 sr
+   26 IPLS-KSCY#027 sr
+   27 CHIN-IPLS#002 sr
+   28 CHIN-IPLS#030 controls
+   29 LOSA-SNVA#030 controls
+   30 LOSA-SNVA#042 controls
+   31 IPLS-KSCY#010 sr
+   32 CHIN-IPLS#018 sr
+   33 CHIN-IPLS#001 sr
+   34 LOSA-SNVA#014 sr
+   35 IPLS-KSCY#033 controls
+   36 CHIN-IPLS#016 sr
+   37 LOSA-SNVA#002 sr
+   38 IPLS-KSCY#029 sr
+   39 IPLS-KSCY#000 sr
+   40 LOSA-SNVA#007 sr
+   41 LOSA-SNVA#020 sr
+   42 CHIN-IPLS#003 sr
+   43 LOSA-SNVA#036 controls
+   44 LOSA-SNVA#018 sr
+   45 CHIN-IPLS#037 controls
+   46 LOSA-SNVA#040 controls
+   47 CHIN-IPLS#000 sr
+   48 LOSA-SNVA#033 controls
+   49 LOSA-SNVA#004 sr
+   50 IPLS-KSCY#007 sr
+   51 IPLS-KSCY#025 sr
+   52 LOSA-SNVA#024 sr
+   53 CHIN-IPLS#043 controls
+   54 LOSA-SNVA#025 sr
+   55 CHIN-IPLS#012 sr
+   56 CHIN-IPLS#034 controls
+   57 IPLS-KSCY#017 sr
+   58 LOSA-SNVA#027 sr
+   59 CHIN-IPLS#019 sr
+   60 LOSA-SNVA#028 sr
+   61 CHIN-IPLS#010 sr
+   62 CHIN-IPLS#028 sr
+   63 LOSA-SNVA#013 sr
+   64 CHIN-IPLS#035 controls
+   65 IPLS-KSCY#043 controls
+   66 CHIN-IPLS#032 controls
+   67 IPLS-KSCY#015 sr
+   68 LOSA-SNVA#006 sr
+   69 IPLS-KSCY#042 controls
+   70 LOSA-SNVA#022 sr
+   71 CHIN-IPLS#022 sr
+   72 LOSA-SNVA#038 controls
+   73 CHIN-IPLS#036 controls
+   74 LOSA-SNVA#044 controls
+   75 CHIN-IPLS#007 sr
+   76 LOSA-SNVA#031 controls
+   77 IPLS-KSCY#044 controls
+   78 IPLS-KSCY#030 controls
+   79 IPLS-KSCY#009 sr
+   80 LOSA-SNVA#015 sr
+   81 CHIN-IPLS#026 sr
+   82 IPLS-KSCY#040 controls
+   83 IPLS-KSCY#019 sr
+   84 CHIN-IPLS#041 controls
+   85 IPLS-KSCY#023 sr
+   86 IPLS-KSCY#041 controls
+   87 CHIN-IPLS#039 controls
+   88 IPLS-KSCY#038 controls
+   89 LOSA-SNVA#011 sr
+   90 LOSA-SNVA#032 controls
+   91 IPLS-KSCY#011 sr
+   92 IPLS-KSCY#018 sr
+   93 CHIN-IPLS#038 controls
+   94 CHIN-IPLS#033 controls
+   95 IPLS-KSCY#034 controls
+   96 IPLS-KSCY#003 sr
+   97 LOSA-SNVA#019 sr
+   98 CHIN-IPLS#031 controls
+   99 LOSA-SNVA#037 controls
+  100 CHIN-IPLS#023 sr
+  101 IPLS-KSCY#002 sr
+  102 CHIN-IPLS#040 controls
+  103 IPLS-KSCY#014 sr
+  104 IPLS-KSCY#037 controls
+  105 LOSA-SNVA#043 controls
+  106 CHIN-IPLS#014 sr
+  107 LOSA-SNVA#041 controls
+  108 CHIN-IPLS#042 controls
+  109 LOSA-SNVA#039 controls
+  110 LOSA-SNVA#003 sr
+  111 IPLS-KSCY#012 sr
+  112 IPLS-KSCY#022 sr
+  113 CHIN-IPLS#008 sr
+  114 IPLS-KSCY#026 sr
+  115 IPLS-KSCY#001 sr
+  116 IPLS-KSCY#036 controls
+  117 IPLS-KSCY#032 controls
+  118 LOSA-SNVA#023 sr
+  119 IPLS-KSCY#020 sr
+  120 IPLS-KSCY#039 controls
+  121 CHIN-IPLS#011 sr
+  122 LOSA-SNVA#017 sr
+  123 IPLS-KSCY#006 sr
+  124 CHIN-IPLS#024 sr
+  125 CHIN-IPLS#020 sr
+  126 CHIN-IPLS#015 sr
+  127 IPLS-KSCY#008 sr
+  128 CHIN-IPLS#029 sr
+  129 CHIN-IPLS#017 sr
+  130 LOSA-SNVA#000 sr
+  131 IPLS-KSCY#028 sr
+  132 LOSA-SNVA#026 sr
+  133 IPLS-KSCY#021 sr
+  134 CHIN-IPLS#021 sr
+  135 IPLS-KSCY#035 controls
