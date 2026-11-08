@@ -282,3 +282,14 @@ def test_demo_refuses_a_router_off_the_link(G):
         R.demo_plan(G, "LOSA-SNVA", at="KSCY")
     with pytest.raises(ValueError):
         R.demo_plan(G, "LOSA-KSCY")
+
+
+# Campaign 7 (7 Nov 2026): repairs.py installs an End SID beside End.DT6 on
+# every router, and node_problems checks it, so a healthy router shows one.
+_healthy_state_before_end_sid = healthy_state
+
+
+def healthy_state(G, v):
+    i = R.TB.node_index(G)[v]
+    return (_healthy_state_before_end_sid(G, v).rstrip("\n")
+            + f"\n@@end\n{R.end_sid(i)} encap seg6local action End dev {R.DUMMY} metric 1024 pref medium\n")

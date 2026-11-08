@@ -9,6 +9,8 @@ ip link show rep0 >/dev/null 2>&1 || ip link add rep0 type dummy
 ip link set rep0 up
 # decapsulation SID, with per-SID counters where the kernel has them
 ip -6 route replace fc00:0:5:fff0::/128 encap seg6local action End.DT6 table 254 count dev rep0 2>/dev/null || ip -6 route replace fc00:0:5:fff0::/128 encap seg6local action End.DT6 table 254 dev rep0
+# End SID, for SR avoidance's two-SID temporary paths (campaign 7)
+ip -6 route replace fc00:0:5:fff1::/128 encap seg6local action End count dev rep0 2>/dev/null || ip -6 route replace fc00:0:5:fff1::/128 encap seg6local action End dev rep0
 ip sr tunsrc set fc00:aaaa::5
 # lookup order: main without its default route, repairs, reject, main
 while ip -6 rule del pref 100 2>/dev/null; do :; done
