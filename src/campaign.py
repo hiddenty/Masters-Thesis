@@ -47,6 +47,12 @@ episode clock-step, because its timeline then contains a jump.
                                                      27 October 2026), on a VM no slower than
                                                      --bench-max
     python src/campaign.py --phase locator --counts SNVA=30,KSCY=30,CHIN=30 --bench-max 13.5
+    python src/campaign.py --phase compare --failure DNVR-KSCY --bench-max 13.5
+    python src/campaign.py --phase compare --failure LOSA-SNVA,IPLS-KSCY,CHIN-IPLS --bench-max 13.5
+                                                     campaign 7 (Exp. 6, protocol Section 8.1):
+                                                     SR avoidance, the proposed algorithm,
+                                                     RFC 8333 and controls in one seeded order
+                                                     (src/srpaths.py); two sessions
                                                      Chapter 4's locator campaign (work plan D1):
                                                      router d advertises a new /48 on its
                                                      loopback (src/locator.py), no link fails
@@ -98,6 +104,7 @@ import paths
 import provenance as P
 import repairs as R
 import router_log as RL
+import srpaths as S
 import testbed as TB
 import testbed_verify as TV
 import timer_check as TC
@@ -110,7 +117,7 @@ OUT = paths.OUT
 LAB = TB.LAB_NAME
 
 TRIALS = 30
-PHASES = ("calibration", "evaluation", "hold", "hold2", "hold2r", "wrap", "locator")
+PHASES = ("calibration", "evaluation", "hold", "hold2", "hold2r", "wrap", "locator", "compare")
 HOLD_PHASES = ("hold", "hold2", "hold2r", "wrap")
 CAL_TRIALS = {f: (30 if f in I.O1_CONTROLS else 60) for f in I.O1}
 BUSY_MAX_PCT = 50.0     # per-episode flags (trial protocol)
@@ -149,7 +156,10 @@ def phase_plan(phase: str, counts: dict[str, int]) -> list[tuple[str, int]]:
 def order_stream(phase: str) -> str:
     """The seed stream a phase's order is drawn from. The main study draws
     its own orders (study:campaign:<phase>:order), so that its calibration
-    does not repeat the pilot's sequence."""
+    does not repeat the pilot's sequence. Campaign 7 (--phase compare)
+    draws from study:campaign:7:order, as protocol Section 8.1 fixes."""
+    if phase == "compare":
+        return f"{paths.STREAM_PREFIX}{S.ORDER_STREAM}"
     return f"{paths.STREAM_PREFIX}campaign:{phase}:order"
 
 
@@ -587,6 +597,8 @@ def resume_command(only: str | None, trials: int, position: int,
         parts.append(f"--counts {counts}")
     if phase in HOLD_PHASES:
         parts.append(f"--eta {eta_ms:g} --controls {controls}")
+    if phase == "compare":
+        parts.append(f"--eta {eta_ms:g}")
     if only:
         parts.append(f"--failure {only}")
     if trials != TRIALS and not phase:
@@ -606,11 +618,12 @@ def bench_too_slow(bench_ms: float, bench_max: float | None) -> bool:
 
 def run_episode(G, failure: str, trial: int, root: Path | None = None,
                 bench_base: float | None = None, eta_ms: float | None = None,
-                wrap: bool = False) -> dict:
+                wrap: bool = False, sr: bool = False, arm: str | None = None) -> dict:
     root = root or CAPTURE
     node, iface, peer = link_interface(G, failure)
     log = root / failure / f"{trial:03d}.log"
-    rec = {"failure": failure, "trial": trial, "node": node, "iface": iface,
+    rec = {"failure": failure, "trial": trial, **({"arm": arm} if arm else {}),
+           "node": node, "iface": iface,
            "status": "", "events": 0, "included": 0, "unparsed": 0, "monitor": "",
            "log_lines": 0, "log_problems": "",
            "load1": "", "cpu_busy_pct": "", "cpu_steal_pct": "",
@@ -619,11 +632,16 @@ def run_episode(G, failure: str, trial: int, root: Path | None = None,
            "eta_ms": "" if eta_ms is None else eta_ms, "hold_node": "", "hold_sched": "",
            "hold_add_us": "", "hold_new_us": "", "hold_del_us": "",
            "hold_add1_us": "", "hold_new1_us": "", "hold_del1_us": ""}
-    if wrap:
+    if wrap or arm:
         rec.update({"wrap_node": "", "wrap_sched": "",
                     **{f"wrap_{k}{i}_us": "" for i in ("", "1") for k in ("new", "wrap", "del")}})
-    holding = bool(eta_ms)
+    if sr or arm:
+        # campaign 7 writes every arm's row with the same columns
+        rec.update({"sr_nodes": "", "sr_sched": "", "sr_paths": "", "sr_complete": ""})
+    holding = bool(eta_ms) and not sr
     holder = wrapper = None
+    helpers: list[tuple[str, subprocess.Popen]] = []
+    sr_scheds: dict[str, str] = {}
 
     problems = pre_check(G)
     if problems:
@@ -671,6 +689,25 @@ def run_episode(G, failure: str, trial: int, root: Path | None = None,
                     if not rec["wrap_sched"]:
                         rec["status"] = "aborted"
                         rec["reason"] = f"wrapper not up within {MONITOR_READY_S:.0f} s at {w['node']}"
+                if sr and eta_ms and rec["status"] != "aborted":
+                    # SR avoidance (src/srpaths.py): a helper at every router whose
+                    # route to the segment's destination changes, the PLR included,
+                    # each confirmed running before the link fails
+                    targets = S.targets(failure, G)
+                    rec["sr_nodes"] = " ".join(f"{t['node']}:{len(t['sids'])}" for t in targets)
+                    rec["sr_paths"] = 2 * len(targets)
+                    for t in targets:
+                        proc = subprocess.Popen(
+                            S.helper_command(t, eta_ms),
+                            stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, bufsize=1)
+                        helpers.append((t["node"], proc))
+                        sr_scheds[t["node"]] = H.parse_wrap(first_line(
+                            proc, time.monotonic() + MONITOR_READY_S))["sched"]
+                        if not sr_scheds[t["node"]]:
+                            rec["status"] = "aborted"
+                            rec["reason"] = f"SR helper not up within {MONITOR_READY_S:.0f} s at {t['node']}"
+                            break
+                    rec["sr_sched"] = S.sched_summary(list(sr_scheds.values()))
             if rec["status"] != "aborted":
                 probes = start_probes(G, failure)
                 late = probes_not_ready(probes, time.monotonic() + PROBE_READY_S)
@@ -719,6 +756,21 @@ def run_episode(G, failure: str, trial: int, root: Path | None = None,
                 (root / failure / f"{trial:03d}.wrap").write_text(text)
                 got = H.parse_wrap(text)
                 rec.update({f"wrap_{k}_us": got[k] or "" for k in ("new", "wrap", "del", "new1", "wrap1", "del1")})
+            if helpers:
+                texts = []
+                for name, proc in helpers:
+                    for cmd in S.cleanup_commands(name):
+                        subprocess.run(cmd, capture_output=True, timeout=20)
+                    try:
+                        out, _ = proc.communicate(timeout=5)
+                    except subprocess.TimeoutExpired:
+                        proc.kill()
+                        out, _ = proc.communicate()
+                    texts += [f"{name} {line}" for line in (out or "").splitlines()]
+                head = [f"{name} {H.MARK} sched={sr_scheds.get(name) or 'none'}" for name, _ in helpers]
+                text = "\n".join(head + texts) + "\n"
+                (root / failure / f"{trial:03d}.sr").write_text(text)
+                rec["sr_complete"] = S.complete(S.parse(text))
             set_link(node, iface, up=True)
     if rec["status"] == "aborted":
         return rec
@@ -858,7 +910,8 @@ def main() -> int:
     ap.add_argument("--trials", type=int, default=TRIALS,
                     help=f"trials per failure location (default {TRIALS})")
     ap.add_argument("--failure", metavar="LOCATION",
-                    help="run one failure location only, for example DNVR-KSCY")
+                    help="run one failure location only, for example DNVR-KSCY; "
+                         "--phase compare takes a comma-separated list")
     ap.add_argument("--dry-run", action="store_true",
                     help="print the plan and the estimated wall time, then stop")
     ap.add_argument("--start", type=int, default=1, metavar="N",
@@ -869,14 +922,20 @@ def main() -> int:
                     help="Objective 1's calibration or evaluation trials (trial protocol)")
     ap.add_argument("--counts", metavar="F=N,...",
                     help="evaluation (or hold) trials per failure")
-    ap.add_argument("--eta", type=float, default=H.ETA_MS, metavar="MS",
-                    help=f"--phase hold: the PLR's delay after its installation (default {H.ETA_MS})")
+    ap.add_argument("--eta", type=float, default=None, metavar="MS",
+                    help=f"--phase hold: the PLR's delay after its installation (default {H.ETA_MS}; "
+                         f"{S.ETA_MS} for --phase compare)")
     ap.add_argument("--controls", type=int, default=H.CONTROLS, metavar="N",
                     help=f"--phase hold: episodes per failure at eta = 0 (default {H.CONTROLS})")
     ap.add_argument("--bench-max", type=float, metavar="MS",
                     help="stop before the first episode if the session's CPU benchmark is over MS")
     args = ap.parse_args()
     trials, only, phase = args.trials, args.failure, args.phase
+    if args.eta is None:
+        args.eta = S.ETA_MS if phase == "compare" else H.ETA_MS
+    only_set = set(only.split(",")) if only else set()
+    if len(only_set) > 1 and phase != "compare":
+        ap.error("--failure takes a list only with --phase compare")
     if phase is not None and paths.is_pilot(OUT):
         ap.error("outputs/ and capture/ hold the pilot's campaigns, which are closed. "
                  "Set THESIS_DATA=study (for example in .venv/bin/activate) so that the "
@@ -899,6 +958,12 @@ def main() -> int:
                 ap.error("--phase wrap runs only where a remote pair loops: " + ", ".join(H.WRAPS))
             if args.eta <= 0 or args.controls < 0:
                 ap.error("--eta must be positive and --controls at least 0")
+    elif phase == "compare":
+        if args.counts:
+            ap.error("--phase compare's design is fixed in src/srpaths.py (protocol Section 8.1)")
+        if args.eta <= 0:
+            ap.error("--eta must be positive")
+        counts = {f: sum(a.values()) for f, a in S.DESIGN.items()}
     elif phase == "locator":
         if not args.counts:
             ap.error("--phase locator needs --counts, for example "
@@ -925,8 +990,13 @@ def main() -> int:
         items = H.plan(counts, args.controls, args.eta, rng_for(order_stream(phase)))
         plan = [(f, t) for f, t, _ in items]
         eta_of = {(f, t): e for f, t, e in items}
+    arm_of = {}
+    if phase == "compare":
+        items = S.plan(rng_for(order_stream(phase)))
+        plan = [(f, t) for f, t, _ in items]
+        arm_of = {(f, t): a for f, t, a in items}
     if only:
-        plan = [(f, t) for f, t in plan if f == only]
+        plan = [(f, t) for f, t in plan if f in only_set]
         if not plan:
             ap.error(f"unknown failure location {only!r}" if phase != "locator"
                      else f"{only!r} is not in this locator plan")
@@ -945,7 +1015,11 @@ def main() -> int:
               f"trials = {len(plan)} episodes")
     else:
         print(f"    Objective 1, {phase}: {len(plan)} episodes ("
-              + ", ".join(f"{f} {n}" for f, n in counts.items() if not only or f == only) + ")")
+              + ", ".join(f"{f} {n}" for f, n in counts.items() if not only or f in only_set) + ")")
+        if phase == "compare":
+            print(f"    arms mixed, every timer {args.eta:g} ms: "
+                  + "; ".join(f"{f} " + ", ".join(f"{a} {n}" for a, n in S.DESIGN[f].items())
+                              for f in S.DESIGN if not only or f in only_set))
         if phase in HOLD_PHASES:
             print(f"    delay {args.eta:g} ms at the PLR"
                   + (f", and the wrap for {args.eta:g} ms at the remote pair's upstream router"
@@ -964,6 +1038,15 @@ def main() -> int:
             per[f] = per.get(f, 0) + 1
         print(f"\n    episodes per location")
         for k, v in sorted(per.items()):
+            if phase == "compare":
+                node, iface, peer = link_interface(G, k)
+                arms = {}
+                for f, t in plan[start - 1:until]:
+                    if f == k:
+                        arms[arm_of[(f, t)]] = arms.get(arm_of[(f, t)], 0) + 1
+                print(f"      {k:12}{v:>4}   fail {node}:{iface} (peer {peer})   "
+                      + ", ".join(f"{a} {arms[a]}" for a in S.ARMS if a in arms))
+                continue
             if phase == "locator":
                 print(f"      {k:12}{v:>4}   advertise {L.prefix(TB.node_index(G)[k])} on its loopback")
                 continue
@@ -991,6 +1074,8 @@ def main() -> int:
         held = {"eta_ms": eta_of[(f, t)]} if phase in HOLD_PHASES else {}
         if phase == "wrap":
             held["wrap"] = True
+        if phase == "compare":
+            held = S.arm_kwargs(arm_of[(f, t)], args.eta)
         if phase == "locator":
             rec = run_locator_episode(G, f, t, root, bench_base)
         else:
@@ -1007,7 +1092,8 @@ def main() -> int:
             load += f"  stall {rec['stall_ms']:.1f} ms"
             if rec.get("stall_sleeps"):
                 load += f", {100 * rec['stalls_over_2ms'] / rec['stall_sleeps']:.1f}% late"
-        arm = f" eta {eta_of[(f, t)]:g}" if phase in HOLD_PHASES else ""
+        arm = (f" eta {eta_of[(f, t)]:g}" if phase in HOLD_PHASES
+               else f" {arm_of[(f, t)]:8}" if phase == "compare" else "")
         print(f"    [{n:>3}/{len(plan)}] {f:12} #{t:<3}{arm} "
               f"{rec['included']:>3} installs  {rec['duration_s']:>5.1f}s{load}{flag}")
         if rec["unparsed"]:
@@ -1021,6 +1107,9 @@ def main() -> int:
             print(f"          router logs: {rec['log_problems']}")
         if rec.get("flags"):
             print(f"          flagged: {rec['flags']}")
+        if rec.get("sr_paths") and rec["status"] != "aborted" and rec.get("sr_complete") != rec["sr_paths"]:
+            print(f"          SR helpers: {rec.get('sr_complete') or 0} of {rec['sr_paths']} temporary paths "
+                  f"in and out ({rec['sr_nodes']})")
         if should_halt([r["status"] for r in rows]):
             halted_at, why = n, "ended aborted or no-recovery"
             break
@@ -1044,7 +1133,9 @@ def main() -> int:
         print(f"\n  written  {shown}  {where}/<router>/<trial>.log, .frr\n")
     else:
         print(f"\n  written  {shown}  {where}/<failure>/<trial>.log, .probe, .frr"
-              + (", .hold" if phase in HOLD_PHASES else "") + (", .wrap" if phase == "wrap" else "") + "\n")
+              + (", .hold" if phase in (*HOLD_PHASES, "compare") else "")
+              + (", .wrap" if phase in ("wrap", "compare") else "")
+              + (", .sr" if phase == "compare" else "") + "\n")
     if halted_at is not None:
         print(f"  HALTED at position {halted_at} of {len(plan)}: {HALT_AFTER} consecutive "
               f"episodes {why}.")
