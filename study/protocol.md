@@ -1,3 +1,4 @@
+
 ## 8. Addendum of 7 Nov 2026
 
 Agreed 7 Nov 2026 (Femi): one live campaign and two analyses are added to Chapter 4. This section is appended to `study/protocol.md` and committed before campaign 7's first episode; `study/outputs/addendum_record.txt` names the protocol's new sha256, the code commit and campaign 7's order. Sections 1, 2 and 4 apply unchanged unless stated here. Chapter 4 numbers campaigns 1, 3, 4, 5 and 6 as Exp. 1 to 5; campaign 7 is Exp. 6.
