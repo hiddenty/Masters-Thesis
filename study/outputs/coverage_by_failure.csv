@@ -1,0 +1,31 @@
+topology,failure,looping_destinations,local_pairs,remote_pairs,routers_rfc8333,routers_proposed,routers_sr,temporary_paths_sr,wraps_proposed,max_sids_sr,max_sids_wrap,paths_sr_two_sids,wraps_two_sids
+Abilene,ATLA-IPLS,2,2,0,2,2,6,4,0,1,0,0,0
+Abilene,ATLA-WASH,4,4,0,2,2,6,6,0,1,0,0,0
+Abilene,CHIN-IPLS,6,6,0,2,2,6,8,0,1,0,0,0
+Abilene,CHIN-NYCM,2,2,0,2,2,4,2,0,1,0,0,0
+Abilene,DNVR-KSCY,8,8,3,2,3,8,21,3,2,1,3,0
+Abilene,HSTN-LOSA,1,1,0,1,1,2,1,0,1,0,0,0
+Abilene,HSTN-KSCY,1,1,0,1,1,3,2,0,1,0,0,0
+Abilene,IPLS-KSCY,6,6,2,2,3,7,14,2,2,2,2,2
+Abilene,LOSA-SNVA,2,2,1,2,3,6,4,1,1,1,0,0
+Abilene,NYCM-WASH,2,2,0,2,2,6,4,0,1,0,0,0
+GEANT (SNDlib),at1.at-ch1.ch,4,4,0,1,1,2,4,0,1,0,0,0
+GEANT (SNDlib),at1.at-de1.de,2,2,2,1,2,4,6,2,1,1,0,0
+GEANT (SNDlib),at1.at-si1.si,15,15,0,1,1,2,15,0,1,0,0,0
+GEANT (SNDlib),be1.be-nl1.nl,2,2,0,2,2,8,6,0,1,0,0,0
+GEANT (SNDlib),ch1.ch-fr1.fr,7,6,1,2,3,10,16,1,1,1,0,0
+GEANT (SNDlib),ch1.ch-it1.it,4,4,0,2,2,11,15,0,2,0,1,0
+GEANT (SNDlib),cz1.cz-pl1.pl,8,7,4,2,4,11,18,4,2,2,4,2
+GEANT (SNDlib),cz1.cz-sk1.sk,4,4,6,2,4,10,16,6,2,1,1,0
+GEANT (SNDlib),de1.de-it1.it,4,4,0,1,1,3,8,0,1,0,0,0
+GEANT (SNDlib),de1.de-nl1.nl,9,9,0,1,1,4,25,0,1,0,0,0
+GEANT (SNDlib),es1.es-it1.it,2,2,0,1,1,2,2,0,1,0,0,0
+GEANT (SNDlib),es1.es-pt1.pt,1,1,1,1,2,7,6,1,1,1,0,0
+GEANT (SNDlib),hr1.hr-hu1.hu,5,5,0,1,1,2,5,0,1,0,0,0
+GEANT (SNDlib),hr1.hr-si1.si,2,2,0,2,2,4,2,0,1,0,0,0
+GEANT (SNDlib),hu1.hu-sk1.sk,8,8,4,2,3,8,21,4,1,1,0,0
+GEANT (SNDlib),ie1.ie-uk1.uk,1,1,1,1,2,9,8,1,1,1,0,0
+GEANT (SNDlib),il1.il-it1.it,1,1,1,1,2,9,8,1,1,1,0,0
+GEANT (SNDlib),nl1.nl-uk1.uk,3,3,0,1,1,4,8,0,1,0,0,0
+GEANT (SNDlib),ny1.ny-uk1.uk,1,1,2,1,3,13,12,2,1,1,0,0
+GEANT (SNDlib),pl1.pl-se1.se,1,1,2,1,3,6,5,2,1,1,0,0

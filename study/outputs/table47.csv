@@ -1,0 +1,9 @@
+algorithm,stream_lost_in_loops_packets,background_lost_in_loops_MB,header_bytes_added_MB,share_encapsulated_pct,background_lost_to_congestion_MB,peak_queue_ms
+None,1.83,0.99,0.00,2.0,11.37,35.9
+"RFC 8333 local delay, 7.93 ms",0.27,0.33,0.79,2.1,11.47,29.9
+"RFC 8333 local delay, 5,000 ms",0.27,0.33,69.38,1.4,11.47,35.5
+"Chained delays, 7.93 ms",0.00,0.00,1.23,2.1,11.43,24.0
+"SR micro-loop avoidance, 7.93 ms",0.00,0.00,3.93,2.3,11.42,24.2
+"SR micro-loop avoidance, 1,500 ms",0.00,0.00,581.81,19.3,92.66,50.0
+"SR micro-loop avoidance, 5,000 ms",0.00,0.00,1935.62,26.7,383.72,50.0
+"Proposed algorithm, 7.93 ms",0.00,0.00,0.87,2.1,11.43,24.0
